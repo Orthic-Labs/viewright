@@ -2,21 +2,10 @@
 // only what the app already holds: the title, the path or URL, the format, the unsaved state, and for
 // plain-text formats a short excerpt of the last text the app has for that document. No screenshots are
 // made. The card is decorative (aria-hidden): the tab itself already carries the same name as its label.
-import type { DocFormat, LoadedDocument } from "@rightkit/document-core/documents/types";
+import type { LoadedDocument } from "@rightkit/document-core/documents/types";
 import { tabLocation } from "@rightkit/document-workspace";
+import { KIND_LABEL } from "../../copy/kindLabels";
 import "./tabStripExtras.css";
-
-const FORMAT_LABEL: Record<DocFormat, string> = {
-  md: "Markdown",
-  mdx: "MDX",
-  txt: "Plain text",
-  pdf: "PDF",
-  html: "HTML",
-  docx: "Word document",
-  image: "Image",
-  web: "Web page",
-  unknown: "Document",
-};
 
 export function TabPreview({
   doc,
@@ -43,7 +32,7 @@ export function TabPreview({
     >
       <div className="vr-tab-preview-title">{title}</div>
       <div className="vr-tab-preview-meta">
-        {FORMAT_LABEL[doc.format] ?? FORMAT_LABEL.unknown}
+        {KIND_LABEL[doc.format] ?? KIND_LABEL.unknown}
         {dirty ? " · Unsaved edits" : ""}
       </div>
       <div className="vr-tab-preview-path">{location}</div>

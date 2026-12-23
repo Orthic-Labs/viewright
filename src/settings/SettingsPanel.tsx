@@ -7,7 +7,7 @@ import {
 import { AboutSection } from "./sections/AboutSection";
 import { DiagnosticsSection } from "./sections/DiagnosticsSection";
 import { EditorSection } from "./sections/EditorSection";
-import { FileAssociationsSection } from "./sections/FileAssociationsSection";
+import { FileAssociationsBlock } from "./sections/FileAssociationsBlock";
 import { PrivacySection } from "./sections/PrivacySection";
 import { ThemeSection } from "./sections/ThemeSection";
 import { TypographySection } from "./sections/TypographySection";
@@ -113,7 +113,7 @@ function settingsSections(onHistoryPurged?: () => void): SettingsSection[] {
       visible: () => showFileAssociations,
       render: () => (
         <Body subtitle={`Choose which document formats open in ${hostAppName()} by default.`}>
-          <FileAssociationsSection />
+          <FileAssociationsBlock />
         </Body>
       ),
     },

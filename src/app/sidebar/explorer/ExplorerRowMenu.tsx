@@ -1,6 +1,6 @@
 // Right-click / "…" context menu for explorer tree rows (locations, listing entries, pinned rows)
 // and recent rows: Open, Reveal in Finder/File Explorer, Pin/Unpin, Copy Path.
-// Same chrome as the document tab menu (SidebarDocumentMenu): the shell's ContextMenu with the
+// Same chrome as the document tab menu (TabContextMenu): the shell's ContextMenu with the
 // glass panel and compact rows.
 import { useMemo } from "react";
 import { ContextMenu, type MenuItem } from "@rightkit/react-shell/react";

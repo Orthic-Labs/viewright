@@ -24,9 +24,10 @@ function useRkContext(): SettingsContext {
   const { settings, update } = useSettings();
   return useMemo(() => {
     const apply = (patch: Record<string, unknown>) => {
-      if ("updates.autoInstall" in patch) {
-        update({ autoCheckUpdates: patch["updates.autoInstall"] === true });
-      }
+      const { "updates.autoInstall": autoInstall, ...unknown } = patch;
+      const keys = Object.keys(unknown);
+      if (keys.length > 0) throw new Error(`ViewRight does not store these settings: ${keys.join(", ")}`);
+      if (autoInstall !== undefined) update({ autoCheckUpdates: autoInstall === true });
     };
     return {
       values: { "updates.autoInstall": settings.autoCheckUpdates },

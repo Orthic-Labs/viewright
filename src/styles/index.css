@@ -632,8 +632,7 @@ body {
 }
 
 /* Contract 14: supported tables edit natively in place. The old duplicate grid
-   overlay and its occlusion rules are intentionally gone — markdownReadingMeasure
-   .test.ts pins their absence. The protected-table fallback keeps its own controls. */
+   overlay and its occlusion rules are intentionally gone. The protected-table fallback keeps its own controls. */
 
 .vr-markdown-table-editor-controls {
   display: flex;

@@ -5,6 +5,7 @@ import { Titlebar } from "@rightkit/react-shell/react";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";
 import { getShell, inTauri } from "@rightkit/document-core/state/tauriBridge";
 import { useTabDirty } from "@rightkit/document-workspace";
+import { KIND_LABEL } from "../copy/kindLabels";
 import { LiveTitle } from "./LiveTitle";
 import { TabStrip, type TabStripProps } from "./tabs/TabStrip";
 
@@ -13,8 +14,6 @@ interface Props {
   title: string;
   menuSlot?: ReactNode;
   modeSlot?: ReactNode;
-  /** Centre-of-toolbar slot (Wave 2 Read/Edit control) — floats inside the drag region. */
-  centerSlot?: ReactNode;
   sidebarCollapsed?: boolean;
   // When provided, the title stays live as you type an untitled doc (no App re-render). Falls back
   // to the static `title` string when absent (standalone renders/tests).
@@ -35,20 +34,6 @@ interface Props {
 
 const NO_DIRTY: ReadonlySet<string> = new Set();
 
-// Subtitle kind labels — the human format names from the Wave 1 title-bar spec. Exported for the
-// Wave 3 Info inspector, which must show the same "Kind" the title subtitle shows.
-export const KIND_LABEL: Record<LoadedDocument["format"], string> = {
-  md: "Markdown",
-  mdx: "Markdown",
-  txt: "Text",
-  pdf: "PDF Document",
-  docx: "Word Document",
-  html: "HTML",
-  image: "Image",
-  web: "Web Preview",
-  unknown: "Document",
-};
-
 const windowControlLabels = createWindowControlLabels({
   minimize: "Minimize",
   maximize: "Maximize",
@@ -65,7 +50,6 @@ function ToolbarImpl({
   title,
   menuSlot,
   modeSlot,
-  centerSlot,
   sidebarCollapsed = false,
   compute,
   subscribeEdits,
@@ -90,7 +74,6 @@ function ToolbarImpl({
     ) : (
       title
     );
-  const hasTitle = !!(tabs || centerSlot);
   // `Titlebar` owns the drag-region header, the macOS traffic-light slot (hidden here: the sidebar,
   // or the tab strip's lead spacer, already clears the lights) and the Windows/Linux caption buttons
   // (drawn only in a native window; macOS has its own overlay title bar).
@@ -104,7 +87,7 @@ function ToolbarImpl({
         side: `relative z-10 min-w-0 ${menuPadding}`,
         lights: "hidden",
         title: "relative h-full min-w-3 flex-1 self-stretch",
-        drag: hasTitle ? "hidden" : "",
+        drag: tabs ? "hidden" : "",
         end: "relative z-10",
       }}
       start={
@@ -123,18 +106,7 @@ function ToolbarImpl({
           ) : null}
         </>
       }
-      title={
-        hasTitle ? (
-          <>
-            {tabs ? <TabStrip {...tabs} /> : null}
-            {centerSlot ? (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="pointer-events-auto">{centerSlot}</div>
-              </div>
-            ) : null}
-          </>
-        ) : undefined
-      }
+      title={tabs ? <TabStrip {...tabs} /> : undefined}
       end={modeSlot ? <div className="mr-3 flex items-center">{modeSlot}</div> : undefined}
     />
   );
@@ -161,7 +133,7 @@ function ToolbarTitle({
     isDirty ?? (() => false),
     subscribeDirty ?? (() => () => {}),
   );
-  const kind = KIND_LABEL[doc.format] ?? "Document";
+  const kind = KIND_LABEL[doc.format] ?? KIND_LABEL.unknown;
   return (
     <div className="ml-2 flex min-w-0 flex-col justify-center leading-tight" data-vr-doc-title>
       <span className="truncate font-sans text-[15px] font-semibold text-paper">{titleNode}</span>

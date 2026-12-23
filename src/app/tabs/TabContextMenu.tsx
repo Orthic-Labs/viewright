@@ -1,6 +1,5 @@
 // Context menu for one tab in the title-bar strip: the tab actions (close, pin, open beside) plus the
-// path and reveal rows shared with the sidebar. The sidebar keeps its own DocumentMenu; this one adds the
-// tab-only rows. The shell's ContextMenu owns keyboard, dismissal, focus return and viewport fit.
+// path and reveal rows. The shell's ContextMenu owns keyboard, dismissal, focus return and viewport fit.
 import { useMemo } from "react";
 import { ContextMenu, type MenuItem } from "@rightkit/react-shell/react";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";

@@ -15,8 +15,6 @@ import {
 import { ExplorerTree } from "./ExplorerTree";
 import { ExplorerRowMenu } from "./ExplorerRowMenu";
 
-export type { ExplorerSectionsProps };
-
 function Section({
   id,
   label,

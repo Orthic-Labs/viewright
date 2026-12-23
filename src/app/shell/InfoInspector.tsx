@@ -15,7 +15,7 @@ import {
   useInfoInspectorModel,
   useLiveDocumentCounts,
 } from "@rightkit/document-workspace";
-import { KIND_LABEL } from "../Toolbar";
+import { KIND_LABEL } from "../../copy/kindLabels";
 
 export const InfoInspector = memo(InfoInspectorImpl);
 
@@ -65,7 +65,7 @@ function InfoInspectorImpl({
         <section className="mb-2 rounded-xl bg-paper/[0.04] px-3 py-2.5 ring-1 ring-inset ring-line">
         <h3 className="mb-2 font-sans text-chrome-sm font-semibold text-paper">Document</h3>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2">
-          <InfoRow label="Kind">{KIND_LABEL[doc.format] ?? "Document"}</InfoRow>
+          <InfoRow label="Kind">{KIND_LABEL[doc.format] ?? KIND_LABEL.unknown}</InfoRow>
           <InfoRow label="Name">{doc.displayName}</InfoRow>
           {info.location ? <LocationRow location={info.location} web={info.isWeb} /> : null}
           {info.countsVisible ? (

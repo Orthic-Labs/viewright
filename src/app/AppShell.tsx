@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { AppFrame, Plane } from "@rightkit/react-shell/react";
 import { useAppShellModel } from "@rightkit/document-workspace";
 import { Sidebar } from "./Sidebar";
@@ -10,7 +10,7 @@ import { DocumentPane } from "./DocumentPane";
 import { TitleTools } from "./shell/TitleTools";
 import { DocumentMenus, DocumentModeControls } from "./DocActionBar";
 import { FindBar } from "./FindBar";
-import { DropOverlay } from "./useFileDragOverlay";
+import { DropOverlay } from "./DropOverlay";
 import "../styles/start.css";
 import "../styles/overlays.css";
 
@@ -118,6 +118,7 @@ export function AppShell() {
     () => (modeProps ? <DocumentModeControls {...modeProps} /> : null),
     [modeProps],
   );
+  const onActivatePath = useCallback((path: string) => void activate(path), [activate]);
   const findBarEl = findBarProps ? <FindBar {...findBarProps} /> : null;
   return (
     <AppFrame>
@@ -260,7 +261,7 @@ export function AppShell() {
                 trackMdxGrant: docs.trackMdxGrant,
                 htmlPropsFor,
                 split: splitRouter,
-                onActivatePath: (path: string) => void activate(path),
+                onActivatePath,
               }}
               subscribeEdits={subscribeEdits}
               getEditSnapshot={getEditSnapshot}
