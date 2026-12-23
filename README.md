@@ -12,7 +12,7 @@ One app for Markdown, DOCX, HTML, images, and PDF — local-first, Windows and M
 
 ViewRight is a native desktop document editor and viewer for Windows and Mac. It opens the formats you actually work with, without requiring a different app for each one.
 
-Platforms: a Windows x64 installer (NSIS) and a macOS DMG for Apple silicon. The next macOS build is for Apple silicon only; Intel Macs come back when ViewRight goes live. The published macOS 0.1.123 runs on both. This repository has no iOS, iPadOS, or Android build, and no release target for Linux (`src-tauri/tauri.linux.conf.json` only supports local unsigned AppImage and deb builds).
+Platforms: a Windows x64 installer (NSIS) and a macOS DMG for Apple silicon. The next macOS build is for Apple silicon only; Intel Macs come back when ViewRight goes live. The published macOS 0.1.123 runs on both. This repository has no iOS, iPadOS, or Android build, and no release target for Linux.
 
 | Format | Edit | View |
 |---|---|---|
@@ -178,7 +178,7 @@ license-gate Worker in the `rightapps` repo (not verified from this checkout).
 is a thin-proxy Worker still in the live request path forwarding the Tauri updater manifest to
 RightApps on Hetzner — legacy compatibility endpoint, decommission after old installed app versions
 age out. `functions/api/checkout/intent.ts` is retired and only 303-redirects to `store.viewright.cc/checkout` (superseded by
-RightApps direct). `functions/_lib/` provides a shared CORS helper for the above.
+RightApps direct). Its rules are RightKit's `@rightkit/waitlist-worker/update-feed`.
 `workers/waitlist/` is a separate Cloudflare Worker for email waitlist signups, built on the `@rightkit/waitlist-worker` package. None of these
 constitute site hosting. The per-app license Workers (`functions/api/licenses/`) have been removed.
 

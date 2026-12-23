@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
-from io import BytesIO
 from pathlib import Path
-from struct import pack
 
 from PIL import Image, ImageDraw, ImageFont
+
+from ico import write_ico
 
 
 ROOT = Path(__file__).resolve().parent
@@ -177,31 +177,7 @@ def render_icon(source: Image.Image, spec: DocumentIcon, size: int) -> Image.Ima
 
 
 def save_ico(source: Image.Image, spec: DocumentIcon, path: Path) -> None:
-    frames: list[bytes] = []
-    for size in ICO_SIZES:
-        stream = BytesIO()
-        render_icon(source, spec, size).save(stream, format="PNG")
-        frames.append(stream.getvalue())
-
-    offset = 6 + (16 * len(frames))
-    entries = []
-    for size, data in zip(ICO_SIZES, frames):
-        entries.append(
-            pack(
-                "<BBBBHHII",
-                0 if size == 256 else size,
-                0 if size == 256 else size,
-                0,
-                0,
-                1,
-                32,
-                len(data),
-                offset,
-            )
-        )
-        offset += len(data)
-
-    path.write_bytes(pack("<HHH", 0, 1, len(frames)) + b"".join(entries) + b"".join(frames))
+    write_ico(path, [render_icon(source, spec, size) for size in ICO_SIZES])
 
 
 def save_icns(source: Image.Image, spec: DocumentIcon, path: Path) -> None:

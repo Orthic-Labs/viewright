@@ -7,10 +7,10 @@ Do not redraw it here; this script only creates the platform-required sizes.
 from __future__ import annotations
 
 from pathlib import Path
-from struct import pack
-from io import BytesIO
 
 from PIL import Image
+
+from ico import write_ico
 
 
 ROOT = Path(__file__).resolve().parent
@@ -31,32 +31,7 @@ def save_resized(src: Image.Image, name: str, size: int) -> None:
 
 
 def save_ico(src: Image.Image, path: Path, sizes: list[tuple[int, int]]) -> None:
-    images: list[bytes] = []
-    for size in sizes:
-        frame = src.resize(size, Image.Resampling.LANCZOS)
-        data = BytesIO()
-        frame.save(data, format="PNG")
-        images.append(data.getvalue())
-
-    offset = 6 + (16 * len(images))
-    entries = []
-    for (width, height), data in zip(sizes, images):
-        entries.append(
-            pack(
-                "<BBBBHHII",
-                0 if width == 256 else width,
-                0 if height == 256 else height,
-                0,
-                0,
-                1,
-                32,
-                len(data),
-                offset,
-            )
-        )
-        offset += len(data)
-
-    path.write_bytes(pack("<HHH", 0, 1, len(images)) + b"".join(entries) + b"".join(images))
+    write_ico(path, [src.resize(size, Image.Resampling.LANCZOS) for size in sizes])
 
 
 def save_all() -> None:
