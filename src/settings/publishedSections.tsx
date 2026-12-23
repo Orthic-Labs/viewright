@@ -68,7 +68,7 @@ const UPDATE_LABELS: Partial<UpdatesLabels> = {
       case "deferred":
         return `ViewRight ${s.version} is available as a manual download.`;
       case "ready":
-        return `ViewRight ${s.version} is installed. Restart to finish.`;
+        return "The update is installed. Restart ViewRight to finish.";
       default:
         return fallback;
     }
@@ -88,7 +88,7 @@ export function UpdatesPanel() {
           <UpdatesControls
             controller={updates}
             // The app is still open, so the restart after the install did not happen. Installing again
-            // asks for it once more, and the panel shows what comes back.
+            // only asks for the restart once more.
             onRestart={updates.install}
             labels={UPDATE_LABELS}
             upgradeHint="Activate an update license below."

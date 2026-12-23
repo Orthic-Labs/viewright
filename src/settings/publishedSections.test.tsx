@@ -18,7 +18,7 @@ import { UpdatesPanel } from "./publishedSections";
 
 afterEach(cleanup);
 
-it("offers the restart again when the app did not restart after an install, and shows the answer", async () => {
+it("keeps offering the restart while an installed update waits for it", async () => {
   const user = userEvent.setup();
   client.check.mockResolvedValue({
     kind: "available",
@@ -26,15 +26,17 @@ it("offers the restart again when the app did not restart after an install, and 
     tier: "patch",
     eligible: true,
   });
-  client.install
-    .mockResolvedValueOnce({ kind: "ready", version: "1.0.1", tier: "patch" })
-    .mockResolvedValueOnce({ kind: "error", message: "The restart was refused." });
+  // What the update flow answers when the app refuses to restart, the first time and again.
+  client.install.mockResolvedValue({ kind: "ready", version: "1.0.1", tier: "patch" });
   render(<UpdatesPanel />);
 
   await user.click(screen.getByRole("button", { name: "Check for updates" }));
   await user.click(await screen.findByRole("button", { name: "Install & relaunch" }));
   await user.click(await screen.findByRole("button", { name: "Restart now" }));
 
-  expect(await screen.findByText("The restart was refused.")).toBeTruthy();
   expect(client.install).toHaveBeenCalledTimes(2);
+  expect(await screen.findByRole("button", { name: "Restart now" })).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe(
+    "The update is installed. Restart ViewRight to finish.",
+  );
 });
