@@ -9,13 +9,15 @@ This file is a running log, newest first. Only the first sections describe the p
 
 - Source 0.1.166 on `main` now uses the shared document packages with the new look. Last published: macOS 0.1.111 and Windows 0.1.43.
 - Release audit: 123 of 141 findings fixed, 18 kept with reasons (`docs/audit/2026-12-23-release-audit-leftovers.md`).
-- Last build with all five parts passing before this entry: `c52537da` (Mac, 209 s).
-- A signed, notarised and stapled Mac installer was made from `91fe67a3` and accepted by Gatekeeper: `ViewRight_0.1.165_universal.dmg`, 38,676,402 bytes, SHA-256 `12b93e17bb7252193d2e3e4923dd12f7bdeb24eef01c50ab08bbcc533f5a695b`, seal `viewright-0.1.165-91fe67a3`. It is not published. Later commits need a new one.
+- Build of `9e87b043`, all five parts passing: Mac (390 s of work) and Windows (907 s of work).
+- Mac installer from `9e87b043`, signed, notarised, stapled and accepted by Gatekeeper: `ViewRight_0.1.166_universal.dmg`, 38,700,789 bytes, SHA-256 `93ae483d3b4ce7ee3ddd7df215fa8bca3ce8f9f9c252257af915a9f457e563df`, seal `viewright-0.1.166-9e87b043`. Not published. The packaged app itself was not opened; the journeys ran in a test build of `0a756af7`.
+- Windows installer from the same commit, Authenticode valid, checked on the Dell: `ViewRight_0.1.166_x64-setup.exe`, 15,618,080 bytes, SHA-256 `941d8f552c229ec43a68f3b269675cc0bcf60f74b838947b7edc18b856b179ef`. Not published, not installed, not opened.
+- Do not open 0.1.166 on a computer whose `%APPDATA%\ViewRight` holds a signing key: the first launch copies that whole folder into the new one (`src-tauri/src/r2_upgrade.rs`, `migrate_at_launch`, no exclusions). The Dell is one. Windows journeys are blocked by this and by the credential snapshot (bogusyogi/rightkit#1552).
 - What was checked, per platform: `docs/qa/ACCEPTANCE.md`.
 - Mac checks run in a signed test build on sample files, with the app's real data restored and compared after every session.
 - Library advisories: none left in what ships. The gate does not check them; run `pnpm audit --prod` and compare the Rust locks with RustSec before each release.
 - The old test path (`src-tauri/qa-e2e`, feature `qa-native`) stays until `viewright-dev` is qualified on Windows too (#393).
-- Not done: Windows checks, the signed Windows installer, the upgrade from the published versions, and publication.
+- Not done: Windows checks, the upgrade from the published versions, and publication.
 
 ## Owed checks reconciled 2026-10-12
 

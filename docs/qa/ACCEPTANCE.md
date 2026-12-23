@@ -2,7 +2,7 @@
 
 The one list of what was checked in the real app, on which platform and at which commit. Update the row when a check runs again. The steps are in `docs/qa/journeys/`.
 
-Mac results are from signed test builds driven through their control port, on sample files, with the app's real data restored and compared afterwards. Windows: the source builds and its automated checks pass at `0d8c0fe5`. The app has not been run there, so every Windows row is "not run".
+Mac results are from signed test builds driven through their control port, on sample files, with the app's real data restored and compared afterwards. Windows: the source builds and its automated checks pass at `9e87b043`. The app has not been run there, so every Windows row is "not run".
 
 | Check | Mac | Last passing commit | Windows |
 |---|---|---|---|
@@ -30,7 +30,7 @@ Mac results are from signed test builds driven through their control port, on sa
 | Word: type and save in 16 sample files; nothing else in the file changes | pass | `332a4989` | not run |
 | Word: bold, undo, new paragraph, table cell, alignment, suggestion, lists | pass | `7eced028` | not run |
 | Images: 6 to 48 megapixels open; a file over the limit is refused with a message | pass | `03afa69d` | not run |
-| Installer: Developer ID signature, notarisation, both processor types | pass | `91fe67a3` | not run |
+| Installer: signature valid (Mac: Developer ID, notarisation, both processor types) | pass | `9e87b043` | pass at `9e87b043` |
 | Upgrade from the last published version keeps settings and recent files | not run | | not run |
 | Saved Word files opened in Microsoft Word | not run: Word is not on this Mac | | not run |
 | Printing on paper | not run | | not run |
