@@ -65,6 +65,23 @@ The Rust journeys still launch a `qa-native` build, so that feature and `src-tau
 - Speed and memory of the installed app.
 - Printing on paper.
 
+## Checks the Go journeys cannot make yet
+
+The journeys in `qa/go/journeys` replace the Rust journeys one for one: 65 of 65 are written, none has been compiled or run yet. They drive `viewright-dev` through `right-ctl qa`, which takes no page script. Eight checks need something it does not answer. Each stays in its Rust journey, which is deleted only after its Go journey has passed on the installed app and these checks have a new place.
+
+| Go test | Check | Why | Rust test that keeps it |
+|---|---|---|---|
+| `TestUnsavedTextEditIsRestoredAfterRelaunch` | the draft is stored before the app stops | the storage key holds the file's path, and only fixed keys can be read | `drafts_toolbar.rs` `unsaved_text_edit_is_restored_after_relaunch` |
+| `TestPDFTextEditSavesThroughTheRealEngine` | page 1 is not rotated before the edit | the engine's page rotation is not shown | `pdf_edit.rs` `pdf_text_edit_saves_through_the_real_engine` |
+| `TestPDFUndoAndRedoAfterZoomChanges` | the app log has no history error | the log cannot be read | `pdf_reading.rs` `pdf_undo_and_redo_after_zoom_changes` |
+| `TestShellStaysResponsiveAndDrivesSidebarAndTabs` | the window has its earlier size and place after two maximise toggles | window size and place are not reported | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+| same | a file on a private pasteboard pastes as that one path | no private pasteboard | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+| same | an image on it pastes as a temporary PNG | same | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+| same | an empty one pastes nothing | same | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+| same | the system pasteboard's names are refused | same | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+
+Orders `right-ctl qa` lacks for them: storage by key prefix, app log, window size and place, private pasteboard, PDF page rotation. The restore of the draft itself is checked on screen.
+
 ## Files a journey may touch
 
 These rules date from 11 October 2026, when a test opened a person's own recent files:
