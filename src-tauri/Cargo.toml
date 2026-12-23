@@ -80,7 +80,7 @@ rightkit-device = { version = "=0.5.3", features = ["license-client"] }
 rightkit-credentials = "=0.5.16"
 # OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr), published by RightKit. Native
 # only: no ONNX fallback, no models. ViewRight deliberately ships no PP-OCR fallback (~83 MB).
-rightkit-ocr = { version = "=0.3.0", default-features = false, features = ["native"] }
+rightkit-ocr = { version = "=0.3.0", default-features = false, features = ["page"] }
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
 # local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).
 rightkit-pdf = { version = "=0.3.9", features = ["host", "forms", "redact"] }
