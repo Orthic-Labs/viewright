@@ -1,0 +1,15 @@
+{
+  "contract": "15-MACOS-MARKDOWN-FILE-ASSOCIATION-CONTRACT",
+  "utis": ["net.daringfireball.markdown", "io.typora.markdown"],
+  "subject": {
+    "key": "viewright",
+    "label": "ViewRight",
+    "path": "/Applications/ViewRight.app",
+    "bundleId": "app.viewright"
+  },
+  "rival": {
+    "key": "typora",
+    "label": "Typora",
+    "path": "/Applications/Typora.app"
+  }
+}
