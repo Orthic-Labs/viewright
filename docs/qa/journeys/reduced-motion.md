@@ -1,24 +1,22 @@
 # Motion setting reduces and restores the app's motion, survives a restart, the file untouched
 Covers: #355 · Platforms: Mac, Windows
 App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
-Sample files: `docs/motion.md` in a scratch folder, text sample at `docs/qa/fixtures/reduced-motion/motion.md` (source `src-tauri/qa-e2e/tests/reduced_motion.rs:53` and `143`). Its exact content is the heading `# Motion title`, a blank line, the paragraph `paragraph for the reduced motion journey`, and a final newline. Precondition (`reduced_motion.rs:9-10`): note the operating system's reduce-motion setting before starting. The `full` option overrides it only when that OS setting is on.
+Sample files: `docs/qa/fixtures/reduced-motion/motion.md` (57 bytes, SHA-256 `5082a626e09b568a62d6f728660a480c2650cde88eb1696f138531be59c3ef64`). Its content is `# Motion title`, a blank line, `paragraph for the reduced motion journey`, and a final newline. Note the operating system's reduce-motion setting before starting. The `full` option overrides it, which shows only when that OS setting is on.
 
 ## 1. The Motion setting reduces and restores the app's motion, survives a restart, the file untouched
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Create `docs/motion.md` in a scratch folder from the sample. Record its SHA-256. Open it with File > Open. | The tab `motion.md` is selected. The rendered page shows the heading `Motion title` and the paragraph `paragraph for the reduced motion journey`. |
-| 2 | Click the Settings button in the sidebar (`button[aria-label="Settings"]`). | The Settings dialog opens. |
-| 3 | Click `Editor` in the Settings navigation. | The Editor section shows a Motion group with three options: `system`, `reduced`, `full`. |
-| 4 | Click `reduced`. | The `reduced` option is selected in the Motion control. |
-| 5 | Click `Close settings`. | The Settings dialog closes. |
-| 6 | Open Settings again (`button[aria-label="Settings"]`), click `Editor`, and click `full`. Then click `Close settings`. | The `full` option was selected in the Motion control before the dialog closed. |
-| 7 | Open Settings again, click `Editor`, and click `reduced`. Then click `Close settings`. | The `reduced` option is selected before the dialog closes. |
-| 8 | Quit ViewRight (Cmd+Q on Mac, or close the window on Windows). Open `docs/motion.md` with File > Open again, then open Settings and click `Editor`. | The `reduced` option is still selected after the restart. |
-| 9 | Compare the SHA-256 of `docs/motion.md` with step 1. | The hash is unchanged. |
+| 1 | Copy `motion.md` into a scratch folder `docs`. Open it with `right-ctl viewright open <path>`. Accept the terms if they are shown. | Within 90 seconds the selected tab (`[data-vr-tab-path][aria-selected="true"]`) has a `data-vr-tab-path` ending `/docs/motion.md` (read `\` as `/`). Within 60 seconds `[data-vr-pane-state="active"] .vr-pm-markdown-doc` is present, showing `Motion title` and the paragraph. |
+| 2 | Click `button[aria-label="Settings"]`. | Within 20 seconds `[role="dialog"]` is present. |
+| 3 | Click the dialog's `Editor` button. | `[role="radiogroup"][aria-label="Motion"]` shows three options (`button[role="radio"]`): `system`, `reduced`, `full`. |
+| 4 | Click `reduced`. | `reduced` has `aria-checked="true"`. Within 10 seconds `html[data-motion="reduce"]` is present. |
+| 5 | Click `button[aria-label="Close settings"]`. | Within 20 seconds `[role="dialog"]` is absent. |
+| 6 | Open Settings and `Editor` again, and click `full`. | `full` has `aria-checked="true"`. Within 10 seconds `html[data-motion="full"]` is present. |
+| 7 | Click `Close settings`. | The dialog is gone. |
+| 8 | Open Settings and `Editor`, click `reduced`, then click `Close settings`. | `reduced` had `aria-checked="true"`, `html[data-motion="reduce"]` is present, and the dialog is gone. |
+| 9 | Blocked until a session can restart the app: quit ViewRight, start it again in the same data and open the same `motion.md`. | The tab is selected within 90 seconds and the document is shown within 60 seconds. Within 30 seconds `html[data-motion="reduce"]` is present. |
+| 10 | Blocked until a session can restart the app: open Settings and click `Editor`. | `reduced` has `aria-checked="true"`: the stored choice survived. |
+| 11 | Compare the file with the sample (`cmp`, or SHA-256). This runs even while steps 9 and 10 are blocked. | It is byte for byte unchanged. |
 
-**Not observable from outside**
-- The computed transition duration of the app chrome `.vr-chrome`: under 1 ms when reduced, at least 100 ms at full, and the baseline at its own timing (`reduced_motion.rs:58-74`, `148-164`, `179-180`). A tester cannot read computed styles; the motion itself is too brief to judge by eye. The reduced-versus-full difference is not checked visually.
-- The root attribute `data-motion` (`reduced_motion.rs:109-111`, `175`): not visible.
-- The stored settings document `vr.settings.v1` in local storage (`reduced_motion.rs:56`, `106`, `175`): not on disk as a file; step 8 shows the same choice survived as the visible selection.
-- Settings dialog open checks (`reduced_motion.rs:94-98`, `123-130`): the dialog's appearance and disappearance are visible in steps 2 and 5.
-- The unverified selector notes (`reduced_motion.rs:16-18`): source commentary, not a check.
+## Not observable from outside
+- The transition duration of the app chrome `.vr-chrome` cannot be read, so these are lost: at least 100 ms in some property before any choice and again at `full`, and under 1 ms in every property when `reduced`, also after a restart.

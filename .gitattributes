@@ -27,3 +27,5 @@ legal/** -text whitespace=-trailing-space
 *.toml text eol=lf
 Cargo.lock text eol=lf
 pnpm-lock.yaml text eol=lf
+# Journey sample files: their SHA-256 is on each page.
+docs/qa/fixtures/** -text

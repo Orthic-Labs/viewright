@@ -3,66 +3,63 @@
 Covers: none · Platforms: Mac, Windows
 App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 
-Sample files:
-- `docs/qa/fixtures/formats/edit.md`: text, exact bytes in the fixture (source: `src-tauri/qa-e2e/tests/formats.rs:74`)
-- `docs/qa/fixtures/formats/note.txt`: text, exact bytes in the fixture (source: `src-tauri/qa-e2e/tests/formats.rs:79`)
-- `docs/qa/fixtures/formats/page.html`: text, exact bytes in the fixture (source: `src-tauri/qa-e2e/tests/formats.rs:81`)
-- `docs/qa/fixtures/formats/deck.mdx`: text, exact bytes in the fixture (source: `src-tauri/qa-e2e/tests/formats.rs:76`)
-- `pic.png`: binary PNG, described under "Sample files for binary sources" below (source: `src-tauri/qa-e2e/tests/formats.rs:201-237`)
-- `doc.docx`: binary DOCX, described under "Sample files for binary sources" below (source: `src-tauri/qa-e2e/tests/formats.rs:240-311`)
+Sample files, in `docs/qa/fixtures/formats/`:
 
-Sample files for binary sources (the tester creates them, or copies them from the fixtures; nothing is built by hand):
-- `docs/pic.png`: an 8 × 8 pixel truecolor PNG (8-bit RGB, no interlace). Pixel at column x, row y is RGB (x × 32, y × 32, 160): red rises left to right, green rises top to bottom, blue is constant 160. It has a visible diagonal gradient, not a blank image. (source: `src-tauri/qa-e2e/tests/formats.rs:202-237`)
-- `docs/doc.docx`: a one-paragraph Word package written as a ZIP with uncompressed (stored) entries in this order: `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`. The document has one paragraph whose only text is `Docx hello paragraph`. The page size is 12240 × 15840 twips (US Letter, 8.5 × 11 in). It has one page. The `word/document.xml` body is `<w:p><w:r><w:t>Docx hello paragraph</w:t></w:r></w:p>` with `<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>`. The byte size is not measured. (source: `src-tauri/qa-e2e/tests/formats.rs:240-311`, text at line 66)
+| File | Content | Bytes | SHA-256 |
+|---|---|---|---|
+| `edit.md` | `# Title`, empty line, `first paragraph`, newline | 25 | `2073464072302b63f5606a3c12b2d2851d1a7ca5973abf98d7d6e2a2ee5f2bb8` |
+| `note.txt` | `plain note text`, newline | 16 | `c36454ffc620ecc4dbab11bd3bcb763bee8598ddb443fedba6a57f303a0d2806` |
+| `page.html` | `<!doctype html><title>t</title><main><h1>Hello page</h1><p>para</p><p><a href="/next.html">next</a></p></main>`, no newline | 110 | `d75002d3191334c887b88eba220d7fe8e6e1605ecbee57427d93efe1b63c32b1` |
+| `deck.mdx` | `# MDX preview heading`, empty line, `mdx body paragraph`, newline | 42 | `588c4507e0051c9d41001e16fce7a612837a9a66312ac629b81d94c5ebadeb42` |
+| `pic.png` | 8 × 8 pixels, 8-bit RGB, no interlace. Pixel (x, y) is RGB (x × 32, y × 32, 160) | 166 | `db1bd039b30a6860554c888cacf2c1a978bb496fb99d25003825398f2741b897` |
+| `doc.docx` | See below | 1348 | `2bdb904c0e72a7b86cd860ad0d3d00a4b5d8a3a61db25c9043eb2a4cab51c5d4` |
+
+`doc.docx` is a ZIP with stored (uncompressed) entries, in this order: `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`. The document body is `<w:p><w:r><w:t>Docx hello paragraph</w:t></w:r></w:p>` then `<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>`.
 
 ## 1. Main document formats open, edit and save in the real app
 
 | Step | Do | Expected |
 |---|---|---|
-| 0 | Set up a test folder with a `docs` folder in it, with the sample files: `docs/edit.md`, `docs/note.txt`, `docs/pic.png`, `docs/doc.docx`, `docs/page.html`, `docs/deck.mdx`. Start ViewRight and open `docs/edit.md` with File > Open. | The app window shows. (source: `formats.rs:319-332`) |
-| 1 | If the legal gate appears: choose the Individual option (`.rk-legal-gate input[type="radio"][value="individual"]`), tick the checkbox (`.rk-legal-gate input[type="checkbox"]`), then press the agree button (`.rk-legal-gate__agree`). | The gate closes and the workspace shows. (source: `common/mod.rs:103-138`) |
-| 2 | Look at the tab strip (`[role="tablist"] [data-vr-tab-path]`). | The tab for `edit.md` is selected (`aria-selected="true"`) and ends in `/docs/edit.md`. (`formats.rs:336-337`) |
-| 3 | Press the view toggle `button[aria-label="Show raw Markdown source"]` (the Source button in the document bar at the bottom). | The Source button is pressed and the raw source shows `# Title`, `first paragraph`. (`formats.rs:338-346`, the text `first paragraph` must be visible) |
-| 4 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows). | The button reads Done. Editing is on. |
-| 5 | Click at the very end of the source text (the empty last line below `first paragraph`) and type `VRQA-markdown-7f3a91`. | The text `VRQA-markdown-7f3a91` shows at the end of the source. The tab shows a dirty dot (`[data-vr-tab-dirty-indicator]`) and the title bar shows a Save button (`.vr-save`, aria-label "Unsaved changes. Save"). (`formats.rs:119-151`) |
-| 6 | Press Save: Cmd+S on Mac, Ctrl+S on Windows. Then open `docs/edit.md` in a text editor. | Within 90 seconds the file contains `VRQA-markdown-7f3a91`. Removing that one string leaves the file byte-identical to `# Title`, empty line, `first paragraph`, newline. (`formats.rs:348-353`) |
-| 7 | Check the tab and title bar after the save. | The dirty dot is gone (`[data-vr-tab-dirty-indicator]` absent) and the title bar shows `Saved` (`[data-vr-doc-status-bar]`). (`formats.rs:354`) |
-| 8 | Check for error messages on screen. | No error toast (`[role="alert"]`) and no crashed-view card appears. (`formats.rs:356`) |
-| 9 | Click the `note.txt` row in the sidebar (`aside [role="treeitem"][data-vr-tree-path]` whose path ends `/docs/note.txt`). | Its tab is selected and the editor shows `plain note text`. (`formats.rs:361-363`) |
-| 10 | Press Edit (`[data-vr-edit-toggle]`). Click at the end of the text and type `VRQA-text-2c8d44`. | The text `VRQA-text-2c8d44` shows in the editor, the tab shows the dirty dot, and the Save button shows. (`formats.rs:364`) |
-| 11 | Press Save (Cmd+S or Ctrl+S). Open `docs/note.txt` in a text editor. | Within 90 seconds the file contains `VRQA-text-2c8d44`. Removing that string leaves exactly `plain note text` followed by a newline. (`formats.rs:365-369`) |
-| 12 | Check the tab and title bar. | The dirty dot is gone and `Saved` shows. No error message appears. (`formats.rs:370`, `372`) |
-| 13 | Click the `pic.png` row in the sidebar. | Its tab is selected, and the picture shows in the viewer as a small 8 × 8 pixel image: a gradient with red increasing left to right, green increasing top to bottom, and a blue tint. The image is decoded, not blank. (`formats.rs:377-380`, selector `[data-vr-pane-state="active"] img.rk-iv-img`) |
-| 14 | Check the image size: compare with the sample description above. | The image is 8 × 8 pixels. The source reads `naturalWidth` and `naturalHeight` from the DOM; the tester sees only the rendered picture. (see "Not observable from outside") |
-| 15 | Check for error messages. | No error toast or crashed-view card. (`formats.rs:385`) |
-| 16 | Click the `doc.docx` row in the sidebar. | Its tab is selected. The paged editor shows a page with the paragraph `Docx hello paragraph`. The page container is `[data-vr-pane-state="active"] .paged-editor__pages`. (`formats.rs:390-394`) |
-| 17 | Press Edit. Click at the end of `Docx hello paragraph` on the page and type ` DOCXSAVED` (leading space). | The page shows `Docx hello paragraph DOCXSAVED`. The source's editing surface is `.paged-editor__hidden-pm .ProseMirror[contenteditable="true"]`, which the tester does not see; the tester types on the visible paragraph. The tab shows the dirty dot and the Save button. (`formats.rs:403-416`) |
-| 18 | Press Save (Cmd+S or Ctrl+S). Read `docs/doc.docx` from disk. | Within 90 seconds the file changes. It is a valid ZIP package: its first bytes are `PK` 0x03 0x04 and it has an end-of-central-directory record (`PK` 0x05 0x06). It is no longer byte-identical to the generated original. (`formats.rs:417-434`) |
-| 19 | Check the tab and title bar. | The dirty dot is gone and `Saved` shows. (`formats.rs:435-436`) |
-| 20 | In the saved file (for example `unzip -l docs/doc.docx` or a ZIP reader), list the entries. | The entries `[Content_Types].xml`, `_rels/.rels` and `word/document.xml` all appear by name. (`formats.rs:438-443`) |
-| 21 | Check for error messages. | No error toast or crashed-view card. (`formats.rs:437`) |
-| 22 | Close the `doc.docx` tab (Cmd+W on Mac, Ctrl+W on Windows). | The `doc.docx` tab is gone from the tab strip. (`formats.rs:445-448`) |
-| 23 | Click the `doc.docx` row in the sidebar again. | The paged editor mounts and the paragraph shows `DOCXSAVED` in it. (`formats.rs:449-453`) |
-| 24 | Check for error messages. | No error toast or crashed-view card. (`formats.rs:454`) |
-| 25 | Click the `page.html` row in the sidebar. | Its tab is selected. A preview frame (titled `Interactive HTML preview` or `HTML preview`) mounts in the active pane. (`formats.rs:458-460`, selector `[data-vr-pane-state="active"] iframe[title="HTML preview"]` or `iframe[title="Interactive HTML preview"]`) |
-| 26 | Look at the preview frame. | The page shows a heading `Hello page` and a paragraph `para`. The source records this as evidence only and does not fail on it. (`formats.rs:461-468`) |
-| 27 | Check for error messages. | No error toast or crashed-view card. (`formats.rs:469`) |
-| 28 | Look at the active pane for a notice. | A status line `Site root not detected — root-relative links may not load.` shows with a `Choose site root…` button (`[data-vr-site-root-notice]`). The folder has no site marker and the page has a link that starts with `/`, so this notice must appear. (`formats.rs:475-476`) |
-| 29 | Click the `deck.mdx` row in the sidebar. | Its tab is selected. A preview frame titled `MDX preview` shows the rendered page with the heading `MDX preview heading` and paragraph `mdx body paragraph`. (`formats.rs:479-481`) |
-| 30 | Wait 2 seconds and look at the preview. | No MDX error card appears (`[data-vr-mdx-error-card]` absent). (`formats.rs:482-488`) |
-| 31 | Check for error messages. | No error toast or crashed-view card. (`formats.rs:489`) |
-| 32 | Click the `page.html` row in the sidebar again. | The `page.html` tab is selected. (`formats.rs:490`) |
-| 33 | Look at the tab strip. | There are exactly 6 tabs, one for each opened file: `edit.md`, `note.txt`, `pic.png`, `doc.docx`, `page.html`, `deck.mdx`. Each tab path ends with its `/docs/<name>` suffix (`[role="tablist"] [data-vr-tab-path]`). (`formats.rs:494-507`) |
-| 34 | Check which tab is selected. | The `page.html` tab has `aria-selected="true"`. (`formats.rs:508-509`) |
-| 35 | Check for error messages. | No error toast or crashed-view card appears after all formats are open. (`formats.rs:510`) |
-| 36 | Take a screenshot of the whole window. | Optional audit evidence only (the source writes it only when `VIEWRIGHT_QA_VISUAL=1`). The tester judges the screenshot. (`formats.rs:522-527`) |
+| 0 | Copy the six files into the scratch folder's `docs` folder. Set the window to 1440 × 900 (`set_viewport`). Open `docs/edit.md` with `right-ctl viewright open <absolute path>`. | The window shows. |
+| 1 | If the terms are shown (`.rk-legal-gate`): click `.rk-legal-gate input[type="radio"][value="individual"]`, click `.rk-legal-gate input[type="checkbox"]`, then click `.rk-legal-gate__agree:enabled`. | The radio and checkbox read checked. The workspace (`[data-vr-content-plane]`) shows and the gate is gone. |
+| 2 | Look at the selected tab (`[data-vr-tab-path][aria-selected="true"]`). | Within 90 seconds its path ends `/docs/edit.md` (read `\` as `/` in every path on this page). |
+| 3 | Click `button[aria-label="Show raw Markdown source"]`. | The button has `aria-pressed="true"`. Within 30 seconds the source editor (`[data-vr-pane-state="active"] .cm-content`, one `.cm-line` per line) shows `first paragraph`. |
+| 4 | If the Edit toggle (`[data-vr-edit-toggle]`) reads Edit, press it (Cmd+E on Mac, Ctrl+E on Windows). | It reads Done. |
+| 5 | Click the empty last line below `first paragraph` and type `VRQA-markdown-7f3a91`. | Within 15 seconds the editor shows `VRQA-markdown-7f3a91`. |
+| 6 | Press Cmd+S or Ctrl+S. Read `docs/edit.md` from disk. | Within 90 seconds the file contains `VRQA-markdown-7f3a91`. With CRLF read as a newline, removing that one string leaves exactly `# Title`, empty line, `first paragraph`, newline. |
+| 7 | Look at the tab for up to 30 seconds. | Record whether the dirty dot (`[data-vr-tab-dirty-indicator]` in the selected tab) goes. This is evidence only, not a pass or fail. |
+| 8 | Check for error messages. | No error toast (`[role="alert"]`) and no crashed-view card. This is what "no error" means below. |
+| 9 | Click the `note.txt` row in the sidebar (`aside [role="treeitem"][data-vr-tree-path]` whose path ends `/docs/note.txt`). | Its tab is selected. Within 30 seconds the editor shows `plain note text`. |
+| 10 | If the Edit toggle reads Edit, press it. Click the empty line below the text and type `VRQA-text-2c8d44`. | Within 15 seconds the editor shows `VRQA-text-2c8d44`. |
+| 11 | Press Cmd+S or Ctrl+S. Read `docs/note.txt` from disk. | Within 90 seconds the file contains `VRQA-text-2c8d44`. With CRLF read as a newline, removing that string leaves exactly `plain note text` and a newline. |
+| 12 | Look at the tab for up to 30 seconds. Check for errors. | Record whether the dirty dot goes (evidence only). No error. |
+| 13 | Click the `pic.png` row in the sidebar. | Its tab is selected. Within 60 seconds `[data-vr-pane-state="active"] img.rk-iv-img` is there, fully loaded: a screenshot shows the gradient (red rising left to right, green rising top to bottom, blue tint), not a blank or broken image. |
+| 14 | Check for errors. | No error. |
+| 15 | Click the `doc.docx` row in the sidebar. | Its tab is selected. Within 90 seconds `[data-vr-pane-state="active"] .paged-editor__pages` is there. Within 60 more seconds the active pane (`[data-vr-pane-state="active"]`) shows `Docx hello paragraph`. |
+| 16 | Check for errors. | No error. |
+| 17 | If the Edit toggle reads Edit, press it. Click just past the end of `Docx hello paragraph` on the page and type ` DOCXSAVED` (leading space). | Within 15 seconds the active pane shows `DOCXSAVED`. |
+| 18 | Press Cmd+S or Ctrl+S. Read `docs/doc.docx` from disk. | Within 90 seconds the file differs from the original and is not empty. It starts with the bytes `50 4B 03 04` and contains the end record `50 4B 05 06`. |
+| 19 | Look at the tab. Check for errors. | Within 30 seconds the dirty dot is gone. No error. |
+| 20 | List the saved file's entries (for example `unzip -l docs/doc.docx`). | `[Content_Types].xml`, `_rels/.rels` and `word/document.xml` are all there. |
+| 21 | Press Cmd+W or Ctrl+W. | Within 30 seconds no tab path ends `/docs/doc.docx`. |
+| 22 | Click the `doc.docx` row in the sidebar again. | Its tab is selected. Within 90 seconds `.paged-editor__pages` is there, and within 60 more seconds the active pane shows `DOCXSAVED`. |
+| 23 | Check for errors. | No error. |
+| 24 | Click the `page.html` row in the sidebar. | Its tab is selected. Within 60 seconds the active pane has `iframe[title="HTML preview"]` or `iframe[title="Interactive HTML preview"]`. |
+| 25 | Take a screenshot. Check for errors. | Record whether the frame shows `Hello page` (evidence only). No error. |
+| 26 | `dom` `[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]` and read `src`. | Within 30 seconds the frame is there and `src` starts `viewright-preview://` or `http://viewright-preview.localhost/`. |
+| 27 | `wait` for `[data-vr-pane-state="active"] [data-vr-site-root-notice]`. | Within 30 seconds the site-root notice is there. The folder has no site marker. |
+| 28 | Click the `deck.mdx` row in the sidebar. | Its tab is selected. Within 60 seconds `[data-vr-pane-state="active"] iframe[title="MDX preview"]` is there with `src` starting `viewright-preview://` or `http://viewright-preview.localhost/`. |
+| 29 | Wait 2 seconds. | No `[data-vr-mdx-error-card]` anywhere. |
+| 30 | Check for errors. | No error. |
+| 31 | Click the `page.html` row in the sidebar again. | Its tab is selected. |
+| 32 | `dom` `[role="tablist"] [data-vr-tab-path]` with `all`. | Exactly 6 tabs. Each of `/docs/edit.md`, `/docs/note.txt`, `/docs/pic.png`, `/docs/doc.docx`, `/docs/page.html` and `/docs/deck.mdx` ends one tab path. |
+| 33 | Look at the selected tab. | Within 10 seconds it is `/docs/page.html` (`aria-selected="true"`). |
+| 34 | Check for errors. | No error. |
 
-## Not observable from outside
+## Also check by eye
 
-- `formats.rs:233` · `ctl.record_page_errors()`: page errors are recorded by the harness, not shown in the UI.
-- `formats.rs:378-383` · `naturalWidth` and `naturalHeight` of `img.rk-iv-img` are read from the DOM. The rendered picture is visible (step 13), but the exact natural size is only read from the DOM.
-- `formats.rs:473` · the preview frames' `src` must start with `viewright-preview://` or `http://viewright-preview.localhost/`. The tester sees the rendered frame, not its `src` attribute.
-- `formats.rs:462-468` · the frame's text is read through the frame's own document. The tester reads the visible text (step 26), which the source records as evidence only.
-- `formats.rs:518-520` · `formats-metrics.json` is written by the harness into the scenario folder. It is not part of the app.
-- `formats.rs:523-527` · the final screenshot is written only in a visual run and only as audit evidence.
-- `formats.rs:36-100` · the failure report (page errors, app log tail, state of tabs and panes) is written by the harness when a step fails. It is not shown in the app.
+- After each save the dirty dot is gone and the title bar shows `Saved`.
+- The saved `doc.docx` is a whole ZIP: it starts with `PK` 0x03 0x04 and has an end-of-central-directory record (`PK` 0x05 0x06).
+- The site-root notice reads `Site root not detected — root-relative links may not load.` and has a `Choose site root…` button.
+- `page.html` shows the heading `Hello page` and the paragraph `para`.
+- `deck.mdx` shows the heading `MDX preview heading` and the paragraph `mdx body paragraph`.

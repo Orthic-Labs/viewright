@@ -2,23 +2,29 @@
 Covers: #178 · Platforms: Mac, Windows
 App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
 Sample files:
-- `docs/start.md`: fixture `docs/qa/fixtures/markdown-open-time/start.md` (38 bytes): "# Start tab" and "the tab opened at launch". Opened at launch.
+- `docs/start.md`: fixture `docs/qa/fixtures/markdown-open-time/start.md` (38 bytes): "# Start tab" and "the tab opened at launch". Opened first.
 - `docs/large.md`: fixture `docs/qa/fixtures/markdown-open-time/large.md` (99022 bytes): heading "Open time document" and 1000 paragraphs "Paragraph 00000 of the open-time document, long enough to give the renderer real text to lay out." to "Paragraph 00999 ...". Its tab has never been opened in the session.
-Keys: Cmd = Cmd on Mac, Ctrl on Windows. Source: `src-tauri/qa-e2e/tests/markdown_open_time.rs`.
 
-The limit is 3600 ms from the click to the first paragraph shown. The source prints the measured time and fails above that limit. Time it with a stopwatch or a screen recording from the click frame to the frame where the first paragraph shows, and report the figure as approximate.
+SHA-256:
+- `start.md`: `0a3731ae3b3b853c6dec74146f67b05355f3abf424ea1a55a175c24ca1d6dcf1`
+- `large.md`: `9dd9230fa03ea913e828ce888b9e084d94b5d646cc6d1f3b61a125ada121a034`
 
-## 1. First open of a 1,000-paragraph Markdown tab takes under 3.6 s from the sidebar click, and the file is untouched
+Keys: Cmd = Cmd on Mac, Ctrl on Windows.
+Copy the samples into a scratch folder, keeping the `docs/` folder. "Open" means `right-ctl viewright open <absolute path>`.
+Window: size it to 1440 x 900 with `set_viewport` before step 1.
+Selectors: the live page is `[data-vr-pane-state="active"] .vr-pm-markdown-doc`. The active tab is `[data-vr-tab-path][aria-selected="true"]`.
+
+The limit is 3600 ms from the click until the `large.md` tab is active and its first paragraph is shown. Put the click and the wait in one `qa do` list, so nothing comes between them. Record the elapsed time you see, as approximate.
+
+## 1. First open of a 1,000-paragraph Markdown tab takes 3.6 s or less from the sidebar click, and the file is untouched
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Launch ViewRight and open `docs/start.md` with File > Open | Tab `start.md` is active. The page shows "Start tab" and "the tab opened at launch". The live Markdown surface is shown. |
-| 2 | In the sidebar, find the row `large.md` (`aside [role="treeitem"][data-vr-tree-path]` whose path ends `/docs/large.md`). Scroll the sidebar so the row is fully visible | The `large.md` row is visible and fully inside the sidebar. No `large.md` tab is open. |
-| 3 | Start the timer and click the `large.md` row once | The `large.md` tab opens and becomes the active tab (`[data-vr-tab-path][aria-selected="true"]` ending `/docs/large.md`). |
-| 4 | Stop the timer when the first paragraph "Paragraph 00000 of the open-time document, long enough ..." is visible on the page | The first paragraph is on screen. Elapsed time from step 3 to step 4 is 3600 ms or less. |
+| 1 | Start ViewRight and open `docs/start.md` | Within 90 s tab `start.md` is active. Within 60 s the live page is shown with "Start tab" and "the tab opened at launch". |
+| 2 | In the sidebar, find the row `large.md` (`aside [role="treeitem"][data-vr-tree-path]` whose path ends `/docs/large.md`). Scroll the sidebar so the row is fully visible | Within 20 s the `large.md` row is visible and fully inside the sidebar. No `large.md` tab is open. |
+| 3 | In one `qa do` list: `click` the centre of the `large.md` row once, then `wait` for `[data-vr-pane-state="active"] .vr-pm-markdown-doc p`, state `text`, `equals` "Paragraph 00000 of the open-time document, long enough to give the renderer real text to lay out.", `timeoutMs` 3600 | The `wait` succeeds: the first paragraph is shown within 3600 ms of the click. |
+| 4 | Read `[data-vr-tab-path][aria-selected="true"]` | Its `data-vr-tab-path` ends `/docs/large.md`, and the first paragraph is on screen. |
 | 5 | Scroll to the end of the page | The last paragraph "Paragraph 00999 ..." is on screen. No error or alert message is shown. |
-| 6 | Open `docs/large.md` outside ViewRight and compare it with the fixture | The file is byte-identical to `markdown-open-time/large.md` (99022 bytes). |
+| 6 | Take the SHA-256 of the scratch copy of `large.md` | It is 99022 bytes with the SHA-256 above. |
 
 ## Not observable from outside
-- Step 3 and step 4, the exact elapsed time in milliseconds: the source measures it from its own clock in the app's process (`markdown_open_time.rs:107-123`) and prints it (`:125-130`). A person can only time it approximately, from the screen recording.
-- Step 4, the source waits for the first paragraph to be present in the document text (`markdown_open_time.rs:115-122`). Visible on screen as the paragraph text.
-- The "generous limit" reasoning (3600 ms, the 836 ms baseline, and the 2.0 to 3.7 s audit range) is in the source header (`markdown_open_time.rs:6-11`). It is not checked by the journey beyond the 3600 ms value.
+- The exact elapsed time in milliseconds: only pass or fail against 3600 ms and an approximate figure.

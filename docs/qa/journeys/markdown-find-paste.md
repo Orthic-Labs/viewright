@@ -8,77 +8,87 @@ Sample files:
 - `docs/outline.md`: fixture `docs/qa/fixtures/markdown-find-paste/outline.md` (166 bytes): headings "Outline heading one", "Outline heading two", "Outline heading three" with body text.
 - `docs/a.md`, `docs/b.md`, `docs/c.md`: fixtures `docs/qa/fixtures/markdown-find-paste/a.md`, `b.md`, `c.md` (22 bytes each): "# Tab a" / "body of a.md" (and b, c).
 
-Keys: Cmd = Cmd on Mac, Ctrl on Windows. Source: `src-tauri/qa-e2e/tests/markdown_find_paste.rs`.
+SHA-256:
+- `rows.md` and `large.md`: `635f77d0d9b4ac3415032ab1b02bf602736b026ef5e1458d41b819b19268eb54`
+- `note.txt`: `3d26de7104ed6b165902c9584a0407d3bb4dc48c9724727262c9f8c02ad2d9c3`
+- `outline.md`: `cc9a741b66ead91f7b4accdde84eb5c9058f98d23704ef9910f594e02067431a`
+- `a.md`: `0f6001092095a4c89072c85f7f08d642b03f7a238b89a2eafde9c03aaf74833a`
+- `b.md`: `9afcc98159c9f17e5c4670ee8d2a5677baeb98c05075144f424f551fffe80868`
+- `c.md`: `786c319db66d2ac4956532fe0ea59dbd960761b3fae47f02ff9b445077d6cb34`
+
+Keys: Cmd = Cmd on Mac, Ctrl on Windows.
+Copy the samples into a scratch folder, keeping the `docs/` folder. "Open" means `right-ctl viewright open <absolute path>`.
+Window: size it to 1440 x 900 with `set_viewport` before step 1 of each section.
+Selectors: the live page is `[data-vr-pane-state="active"] .vr-pm-markdown-doc`. The TXT editor is `[data-vr-pane-state="active"] .cm-content`. The active tab is `[data-vr-tab-path][aria-selected="true"]`. The dirty dot is `[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]`.
+Every file opened, by order or sidebar row, must have its tab active within 90 s and its page shown within 60 s.
 
 Find bar: press Cmd+F or the Find button in the title bar (`[aria-label="Find in document"]`). The bar is `[role="search"][aria-label="Find in document"]`. Its query field is `[aria-label="Find text"]`, its Regex toggle is `button[aria-label="Regex"]` (`aria-pressed` true or false), its status line is `[role="status"]` in the bar, and its next button is `button[aria-label="Next match"]`.
+Cmd+F must put the focus in the query field (`dom` shows `focused`). If it has not after 6 s, press again, three presses at most. Click the Regex toggle only while `aria-pressed` is wrong, three clicks at most, 8 s each. Escape must remove the bar within 10 s. Before typing into a query field that already holds text, press Cmd+A.
 
 ## 1. Regex find in Markdown and TXT honours the Regex toggle, Enter steps matches, literal mode finds nothing, and no file is written
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Open `docs/rows.md` with File > Open | Tab `rows.md` is active and its page is shown. |
-| 2 | Scroll to the bottom of the page | The paragraph "Row 0239 holds a sentence long enough ..." is visible. |
+| 1 | Open `docs/rows.md` | Tab `rows.md` is active and its page is shown. |
+| 2 | Scroll to the bottom of the page | Within 60 s the paragraph "Row 0239 holds a sentence long enough ..." is in the page and visible. |
 | 3 | Press Cmd+F | The Find bar opens with the query field focused. |
 | 4 | Click the Regex toggle (`button[aria-label="Regex"]`) until it is on (`aria-pressed` true) | The toggle shows as pressed. |
-| 5 | Type `Row [0-9]{4} holds` in the Find text field | The status line reads `Match n of 240` for some n (the first match may already be active, so n can be any number from 1 to 240). |
-| 6 | Click in the Find text field, then press Enter | The status line reads exactly `Match 2 of 240`. The page scrolls to the second match. |
-| 7 | Click the Regex toggle to turn it off | The status line reads exactly `No matches`. The same characters are a literal search and find nothing. |
-| 8 | Click the Regex toggle to turn it on again | The status line reads `Match n of 240` again. |
+| 5 | Type `Row [0-9]{4} holds` in the Find text field | Within 30 s the status line reads `Match n of 240` for some n (the first match may already be active, so n can be any number). |
+| 6 | Click in the Find text field, then press Enter | Within 10 s the status line reads exactly `Match 2 of 240`. The page scrolls to the second match. |
+| 7 | Click the Regex toggle to turn it off | Within 30 s the status line reads exactly `No matches`. The same characters are a literal search and find nothing. |
+| 8 | Click the Regex toggle to turn it on again | Within 30 s the status line reads `Match n of 240` again. |
 | 9 | Press Escape | The Find bar closes. |
-| 10 | In the sidebar, click the row `note.txt` (path ending `/docs/note.txt`) | Tab `note.txt` opens and its plain-text source editor shows the three lines "alpha 101 beta", "alpha 202 beta" and "alpha 303 beta". |
-| 11 | Press Cmd+F. Click the Regex toggle until it is on. Type `alpha [0-9]+ beta` | The status line reads `Match n of 3` for some n. |
-| 12 | Click the Regex toggle to turn it off | The status line reads exactly `No matches`. |
+| 10 | In the sidebar, click the row `note.txt` (`aside [role="treeitem"][data-vr-tree-path]` ending `/docs/note.txt`) | Tab `note.txt` opens and its plain-text source editor shows the three lines "alpha 101 beta", "alpha 202 beta" and "alpha 303 beta". |
+| 11 | Press Cmd+F. Click the Regex toggle until it is on. Type `alpha [0-9]+ beta` | Within 30 s the status line reads `Match n of 3` for some n. |
+| 12 | Click the Regex toggle to turn it off | Within 30 s the status line reads exactly `No matches`. |
 | 13 | Press Escape | The Find bar closes. |
 | 14 | Look at both tabs (`rows.md` and `note.txt`) | Neither tab shows a dirty dot. |
-| 15 | Open `docs/rows.md` and `docs/note.txt` outside ViewRight and compare with the fixtures | `rows.md` is byte-identical to `markdown-find-paste/rows.md` (21386 bytes). `note.txt` is byte-identical to `markdown-find-paste/note.txt` (45 bytes). |
+| 15 | Take the SHA-256 of the scratch copies of `rows.md` and `note.txt` | `rows.md` is 21386 bytes and `note.txt` 45 bytes, each with the SHA-256 above. |
 
 ## 2. Cmd+F focuses Find, Enter splits a paragraph quickly, pasted text lands and one Undo removes only it, and nothing is saved
-Note: the source marks this test `#[ignore]` because it replaces the real clipboard ("run it by name on a machine nobody is using"). Run it only on an idle machine.
+This section replaces the real clipboard. Run it only on a machine nobody is using.
 
-Edit is needed for this journey because Enter, typing, paste and undo change the document. Press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows) before step 4 and leave it on.
+Edit is needed because Enter, typing, paste and undo change the document. Press Edit before step 5 and leave it on. To count paragraphs, use `dom` with `all` on `[data-vr-pane-state="active"] .vr-pm-markdown-doc p`.
 
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Open `docs/large.md` with File > Open | Tab `large.md` is active. |
-| 2 | Scroll until the paragraph "Row 0120 holds a sentence long enough ..." is on screen | The paragraph is visible. |
-| 3 | Press Cmd+F, then Escape | The Find bar opens with its query field focused, then closes. Focus returns to the document. |
-| 4 | Press Edit (`[data-vr-edit-toggle]`) | The button reads "Done". |
-| 5 | Click once in the left third of the paragraph "Row 0120 " (`.vr-pm-markdown-doc p`). Click again if no caret appears, up to three times | A text caret blinks inside "Row 0120 holds ...". |
-| 6 | Press Enter | The paragraph splits at the caret into two paragraphs. The new paragraph appears within 1.5 s of Enter, with the rest of the text after the caret in it. Only one paragraph is added. |
-| 7 | Type `NEWLINE-MARK-7731` | The text `NEWLINE-MARK-7731` appears in the new paragraph. The `large.md` tab shows a dirty dot. |
-| 8 | Press Cmd+F. Type `PASTE-SRC-5519` into the Find text field | The Find text field holds exactly `PASTE-SRC-5519`. Its caret is inside the field. |
+| 1 | Open `docs/large.md` | Tab `large.md` is active. |
+| 2 | Scroll until the paragraph "Row 0120 holds a sentence long enough ..." is on screen | Within 60 s the paragraph is in the page and visible. |
+| 3 | Press Cmd+F, then Escape | The Find bar opens with its query field focused, then closes. |
+| 4 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E) | The button reads "Done". |
+| 5 | Click the paragraph "Row 0120 " at its vertical middle, 30% of its width from its left edge (at most 200 px in). Click again if no caret appears within 6 s, up to three times. Count the paragraphs | A text caret blinks inside "Row 0120 holds ...". |
+| 6 | In one `qa do` list: `key` Enter, then `wait` for `[data-vr-pane-state="active"] .vr-pm-markdown-doc p:nth-of-type(N)`, state `present`, `timeoutMs` 1500, where N is the count from step 5 plus one | The `wait` succeeds: the new paragraph appears within 1.5 s. The paragraph splits at the caret, with the rest of the text in the new paragraph. The count is exactly one more than in step 5. |
+| 7 | Type `NEWLINE-MARK-7731` | Within 10 s the text appears in the new paragraph, and the `large.md` tab shows a dirty dot. |
+| 8 | Press Cmd+F. Type `PASTE-SRC-5519` into the Find text field | Within 5 s the field's `value` is exactly `PASTE-SRC-5519` and `dom` shows it `focused`. |
 | 9 | Press Cmd+A (select all in the field), then Cmd+C (copy) | The field text is selected, then copied. |
 | 10 | Press Escape | The Find bar closes. |
-| 11 | Click in the left third of the paragraph "Row 0120 " again, up to three times if needed | A caret blinks inside the paragraph. |
-| 12 | Press Cmd+V | The text `PASTE-SRC-5519` appears at the caret in the document. |
-| 13 | Press Cmd+Z once | `PASTE-SRC-5519` disappears from the document. `NEWLINE-MARK-7731` is still there, and the paragraph split from step 6 is still there. The paragraph count is the same as just before the paste. |
-| 14 | Do not press Cmd+S. Open `docs/large.md` outside ViewRight | The file is byte-identical to `markdown-find-paste/large.md` (21386 bytes). It does not contain `NEWLINE-MARK-7731` or `PASTE-SRC-5519`. |
+| 11 | Click the paragraph "Row 0120 " as in step 5, up to three times. Count the paragraphs | A caret blinks inside the paragraph. |
+| 12 | Press Cmd+V | Within 5 s `PASTE-SRC-5519` appears at the caret in the document. |
+| 13 | Press Cmd+Z once. Count the paragraphs | Within 5 s `PASTE-SRC-5519` is gone from the document. `NEWLINE-MARK-7731` and the split from step 6 are still there. The paragraph count equals the count in step 11. |
+| 14 | Do not press Cmd+S. Take the SHA-256 of the scratch copy of `large.md` | It is 21386 bytes with the SHA-256 above. It does not contain `NEWLINE-MARK-7731` or `PASTE-SRC-5519`. |
 
 ## 3. Outline button of the Markdown source drawer overlaps nothing at window widths down to 700 px
+The window width is the width of the box of `html`. The overlap check: read with `dom` and `all` the boxes of `button`, `.cm-line` and `.cm-scroller`. The "Jump to heading" button's left edge is 0 or more and its right edge is no more than the window width. It overlaps no other visible button and no visible source line. A source line counts only for the part inside its `.cm-scroller`. Buttons that contain the outline button, or sit inside it, do not count. An overlap is more than 1 px both across and down.
+
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Open `docs/outline.md` with File > Open | Tab `outline.md` is active. |
-| 2 | Click the Source button (`button[aria-label="Show raw Markdown source"]`, the "Source" segment in the bottom bar) | The raw Markdown source drawer opens. Its toolbar shows the outline button "Jump to heading" (`button[aria-label="Jump to heading"]`). |
-| 3 | Look at the outline button and the window | The "Jump to heading" button is visible and fully inside the window. |
-| 4 | Resize the window to 1200 px wide (height 900 px) | At 1200 px the "Jump to heading" button does not cover any other button or any visible source line. It is fully inside the window. |
-| 5 | Resize the window to 900 px wide | The same check as step 4 passes. |
-| 6 | Resize the window to 700 px wide | The same check as step 4 passes. |
-| 7 | Resize the window to 560 px wide, then 480 px. If the window will not go that narrow, stop at the narrowest width it reaches | Each reached width passes the same check. The narrowest width reached is 700 px or less. A window that cannot reach 700 px or less fails this journey. |
+| 1 | Open `docs/outline.md` | Tab `outline.md` is active. |
+| 2 | Click the Source button (`button[aria-label="Show raw Markdown source"]`, the "Source" segment in the bottom bar). If nothing opens within 8 s, click again, three clicks at most | The raw Markdown source drawer opens. Its toolbar shows the outline button "Jump to heading" (`button[aria-label="Jump to heading"]`). |
+| 3 | Read the box of the outline button | Within 20 s the "Jump to heading" button is shown, with a width and height above 0. |
+| 4 | `set_viewport` 1200 x 900. Wait, 10 s at most, until the window width is 1202 or less. Run the overlap check | The overlap check passes. |
+| 5 | The same at 900 x 900 (width 902 or less) | The overlap check passes. |
+| 6 | The same at 700 x 900 (width 702 or less) | The overlap check passes. |
+| 7 | The same at 560 x 900, then 480 x 900. If the window is still more than 2 px wider than the target after 10 s, stop there and note its width | Each reached width passes the overlap check. The narrowest width reached is 700 px or less. A window that cannot reach 700 px or less fails this journey. |
 
 ## 4. Cmd+W on the active tab activates the most recently used tab, not the tab beside it
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Open `docs/a.md` with File > Open | Tab `a.md` is active and shows "Tab a". |
+| 1 | Open `docs/a.md` | Tab `a.md` is active and shows "Tab a". |
 | 2 | In the sidebar, click the row `b.md` (path ending `/docs/b.md`) | Tab `b.md` opens and is active. |
 | 3 | In the sidebar, click the row `c.md` (path ending `/docs/c.md`) | Tab `c.md` opens and is active. The strip order is a, b, c. |
-| 4 | Click the `b.md` tab, then the `c.md` tab, then the `a.md` tab, then the `b.md` tab | After the last click tab `b.md` is active. Use the tab strip (`[role="tablist"] [data-vr-tab-path]`). |
+| 4 | Click the `b.md` tab, then the `c.md` tab, then the `a.md` tab, then the `b.md` tab. Use the tab strip (`[role="tablist"] [data-vr-tab-path]`) | Each click activates its tab. After the last click tab `b.md` is active. |
 | 5 | Press Cmd+W | Tab `b.md` closes. |
-| 6 | Look at the tab strip and the active tab | Tab `b.md` is gone. Tab `a.md` is the active tab. Tab `c.md` is still open but not active. |
+| 6 | Look at the tab strip and the active tab | Within 10 s tab `b.md` is gone and tab `a.md` is the active tab. Tab `c.md` is still open but not active. |
 
-## Not observable from outside
-- Section 1, steps 5 and 8: the source accepts any active match number with the right total, as a regular expression over the status text (`markdown_find_paste.rs:95-101`). The visible status text is the same string.
-- Section 2, step 6: the source times the Enter from key press to a new paragraph in the DOM and keeps the 1500 ms budget (`markdown_find_paste.rs:77-78`, `:473-495`). The source prints the elapsed time as a note only. A stopwatch or screen recording gives an approximate time.
-- Section 2, step 6 and step 13: the exact paragraph count is read from the DOM (`markdown_find_paste.rs:200-207`, `:472`, `:526`, `:560-569`). A person can see the split and the single extra paragraph, but cannot count 241 paragraphs exactly.
-- Section 2, step 8 and step 9: the source checks the Find field's focus and value through `document.activeElement` (`markdown_find_paste.rs:213`, `:514-518`). Only the caret in the field and the visible text are checked here.
-- Section 3, steps 4 to 7: the outline button's box is intersected with every visible button and source line (`markdown_find_paste.rs:135-165`). Overlap of 1 px or less is ignored. A person sees a visible overlap or a clear gap, but a 1 px overlap is not measurable by eye.
-- Section 3, the source checks that the outline button is inside the viewport horizontally (`markdown_find_paste.rs:162`, `:642`). Visible as the button fully inside the window.
-- Section 4: the source reads the tab order and the active tab from the DOM (`markdown_find_paste.rs:699-716`). The visible tab strip shows the same result.
+## Also check by eye
+
+- After Escape closes the Find bar, focus returns to the document.

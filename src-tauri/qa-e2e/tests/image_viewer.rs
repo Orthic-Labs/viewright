@@ -71,33 +71,6 @@ fn png() -> Vec<u8> {
     }
     rightkit_qa::media::encode_png_rgb(WIDTH, HEIGHT, &rgb).expect("encode the fixture PNG")
 }
-    let mut raw = Vec::new();
-    for y in 0..HEIGHT {
-        raw.push(0u8); // filter type: none
-        for x in 0..WIDTH {
-            raw.extend_from_slice(&[(x * 16) as u8, (y * 32) as u8, 160]);
-        }
-    }
-    let (mut a, mut b) = (1u32, 0u32);
-    for &byte in &raw {
-        a = (a + u32::from(byte)) % 65521;
-        b = (b + a) % 65521;
-    }
-    let mut zlib = vec![0x78, 0x01, 0x01];
-    zlib.extend_from_slice(&(raw.len() as u16).to_le_bytes());
-    zlib.extend_from_slice(&(!(raw.len() as u16)).to_le_bytes());
-    zlib.extend_from_slice(&raw);
-    zlib.extend_from_slice(&((b << 16) | a).to_be_bytes());
-    let mut ihdr = Vec::new();
-    ihdr.extend_from_slice(&WIDTH.to_be_bytes());
-    ihdr.extend_from_slice(&HEIGHT.to_be_bytes());
-    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]); // 8 bit, truecolor, deflate, no filter, no interlace
-    let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-    chunk(&mut out, b"IHDR", &ihdr);
-    chunk(&mut out, b"IDAT", &zlib);
-    chunk(&mut out, b"IEND", &[]);
-    out
-}
 
 /// Launches with `docs/pic.png`, waits until the image is decoded in the active pane and warms the
 /// stage up with one click (the first click into a hidden WebView2 can be spent on activating the

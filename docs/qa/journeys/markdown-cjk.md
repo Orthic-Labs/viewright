@@ -13,27 +13,28 @@ Body paragraph
 | --- | --- |
 | Cell | 1 |
 ```
-Keys: Cmd = Cmd on Mac, Ctrl on Windows. Typing needs an input method for Korean (Hangul), Japanese (kana) and Chinese (Han) text. The source sends committed characters only and does not drive an IME composition session, so composition-specific caret behaviour is not covered. Source: `src-tauri/qa-e2e/tests/markdown_cjk.rs`.
+SHA-256: `b221d08aba0110873fea6506bbac1c442286407dd10a5041b0b12eb390ed954b`
+
+Keys: Cmd = Cmd on Mac, Ctrl on Windows. Send the text with the `type` order; no input method is needed.
+Copy the sample into a scratch folder, keeping the `docs/` folder. "Open" means `right-ctl viewright open <absolute path>`.
+Window: size it to 1440 x 900 with `set_viewport` before step 1.
+Selectors: the live page is `[data-vr-pane-state="active"] .vr-pm-markdown-doc`. The active tab is `[data-vr-tab-path][aria-selected="true"]`.
 
 ## 1. Korean, Japanese and Chinese text typed into a heading, paragraph, list item and table cell reaches the file, and undo removes it
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Open `docs/cjk.md` with File > Open | Tab `cjk.md` is active. The page shows "Title", "Body paragraph", "List item" and a table with "Column", "Value", "Cell", "1". The Edit button (`[data-vr-edit-toggle]`) reads "Edit". |
+| 1 | Open `docs/cjk.md` | Within 90 s tab `cjk.md` is active. Within 60 s the page shows "Title", "Body paragraph", "List item" and a table with "Column", "Value", "Cell", "1". The Edit button (`[data-vr-edit-toggle]`) reads "Edit". |
 | 2 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows) | The button reads "Done". The document accepts typing. |
-| 3 | Click just inside the right edge of the heading "Title" (`.vr-pm-markdown-doc h1`), then type `한국어입력` | The caret sits at the end of the heading. The heading reads "Title한국어입력". |
-| 4 | Click just inside the right edge of the paragraph "Body paragraph" (`.vr-pm-markdown-doc p`), then type `日本語入力` | The paragraph reads "Body paragraph日本語入力". |
-| 5 | Click just inside the right edge of the list item "List item" (`.vr-pm-markdown-doc li`), then type `中文输入法` | The list item reads "List item中文输入法". |
-| 6 | Click just inside the right edge of the table cell "Cell" (`.vr-pm-markdown-doc td`), then type `한글표입력` | The cell reads "Cell한글표입력". |
+| 3 | Click just inside the right edge of the heading "Title" (`.vr-pm-markdown-doc h1`), then type `한국어입력` | The caret is in the heading. Within 15 s the heading reads "Title한국어입력". |
+| 4 | Click just inside the right edge of the paragraph "Body paragraph" (`.vr-pm-markdown-doc p`), then type `日本語入力` | The caret is in the paragraph. Within 15 s it reads "Body paragraph日本語入力". |
+| 5 | Click just inside the right edge of the list item "List item" (`.vr-pm-markdown-doc li`), then type `中文输入法` | The caret is in the list item. Within 15 s it reads "List item中文输入法". |
+| 6 | Click just inside the right edge of the table cell "Cell" (`.vr-pm-markdown-doc td`), then type `한글표입력` | The caret is in the cell. Within 15 s it reads "Cell한글표입력". |
 | 7 | Press Cmd+S (Ctrl+S on Windows) | The title bar status (`[data-vr-doc-status-bar]`) reads "Saved". |
-| 8 | Open `docs/cjk.md` in a viewer or editor outside ViewRight | The file has a line `# Title한국어입력`. It has a line containing both "Body paragraph" and `日本語入力`. It has a line `- List item中文输入法`. It has a line containing both "| Cell" and `한글표입력`. |
-| 9 | In ViewRight, press Cmd+Z (Ctrl+Z on Windows) once, then again, up to 12 presses in total, pausing about 0.4 s between presses | After some presses the page shows none of `한국어입력`, `日本語入力`, `中文输入法`, `한글표입력`. The page shows "Title", "Body paragraph", "List item" and "Cell" again. |
+| 8 | Read `docs/cjk.md` from disk | Within 60 s of step 7 the file holds all of `한국어입력`, `日本語入力`, `中文输入法`, `한글표입력`. One line contains both `# Title` and `한국어입력`. One contains both "Body paragraph" and `日本語入力`. One contains both `- List item` and `中文输入法`. One contains both "\| Cell" and `한글표입력`. |
+| 9 | Press Cmd+Z (Ctrl+Z on Windows), waiting 0.4 s after each press. Stop as soon as the page shows none of the typed runs. At most 12 presses | Within 5 s of the last press the page shows none of `한국어입력`, `日本語入力`, `中文输入法`, `한글표입력`. It shows "Title", "Body paragraph", "List item" and "Cell". |
 | 10 | Press Cmd+S (Ctrl+S on Windows) | The status reads "Saved". |
-| 11 | Open `docs/cjk.md` outside ViewRight | None of `한국어입력`, `日本語入力`, `中文输入法`, `한글표입력` is in the file. It still contains `# Title`, `Body paragraph`, `- List item`, `| Cell |` and `| Column | Value |`. |
+| 11 | Read `docs/cjk.md` from disk | Within 60 s of step 10 none of `한국어입력`, `日本語入力`, `中文输入法`, `한글표입력` is in the file. It still contains `# Title`, `Body paragraph`, `- List item`, `\| Cell \|` and `\| Column \| Value \|`. |
 
 ## Not observable from outside
-- Step 3 to step 6, exact caret placement: the source checks that the selection anchor is inside the target block (`markdown_cjk.rs:78-86`, `:155-158`). Only a visible caret at the end of the block can be checked.
-- Step 3 to step 6, the typed text must reach the page within 15 s (`markdown_cjk.rs:161-162`). Visible on screen.
-- Step 9, the source tests the page text (`markdown_cjk.rs:188-202`), not the screen. The text on screen matches it.
-- Step 8 and step 11, the source checks whole-line containment, not the exact table padding (`markdown_cjk.rs:173-185`). The table padding of the saved row is not checked.
-- Dirty indicator of the tab is not checked by the source (`markdown_cjk.rs:33`, `:165-170`). The status read in step 7 and step 10 covers the save.
-- Composition events (compositionstart, compositionupdate, compositionend): not driven by the source (`markdown_cjk.rs:8-10`). Not covered.
+- Input method composition (compositionstart, compositionupdate, compositionend) is not covered: `type` sends committed characters.
+- That the selection is inside the target block before typing cannot be read; it is judged by where the text lands.

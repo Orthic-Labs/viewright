@@ -1,7 +1,7 @@
 # Markdown table row commands reach the saved file
 Covers: #374 · Platforms: Mac, Windows
 App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
-Sample files: `docs/table.md` (fixture `docs/qa/fixtures/markdown-table-rows/table.md`, 93 bytes):
+Sample files: `docs/table.md` (fixture `docs/qa/fixtures/markdown-table-rows/table.md`, 93 bytes, SHA-256 `2190f6d336f42efe87c978593ddcaaf53ef763eeb6131dc3e2f0ff910a8816f0`). Copy it into a scratch folder named `docs`:
 ```
 # Table journey
 
@@ -12,27 +12,28 @@ Sample files: `docs/table.md` (fixture `docs/qa/fixtures/markdown-table-rows/tab
 
 Closing paragraph.
 ```
-Keys: Cmd = Cmd on Mac, Ctrl on Windows. Source: `src-tauri/qa-e2e/tests/markdown_table_rows.rs`.
+Keys: Cmd = Cmd on Mac, Ctrl on Windows. Open the file with `right-ctl viewright open <absolute path>`.
 
-The table toolbar has a "Row" menu button (`button[aria-label="Row"][aria-haspopup="menu"]`). Its menu (`[role="menu"][aria-label="Row"]`) has the items "Insert below", "Insert above" and "Delete row".
+Selectors:
+- Rows: `[data-vr-pane-state="active"] .vr-pm-markdown-doc tr` (`dom` with `all` counts them, header included).
+- Cells: `[data-vr-pane-state="active"] .vr-pm-markdown-doc td` or `th`, picked by trimmed text. Click the centre of the cell's `box`; it must be fully on screen.
+- The table toolbar's "Row" menu button: `button[aria-label="Row"][aria-haspopup="menu"]`. Its menu `[role="menu"][aria-label="Row"]` has "Insert below", "Insert above" and "Delete row".
+- Dirty dot: `[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]`.
 
 ## 1. Markdown table Insert below, Insert above and Delete row reach the saved file
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Open `docs/table.md` with File > Open | Tab `table.md` is active. The table shows the header "Name | Qty", then "apple | 1" and "pear | 2". |
-| 2 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows) | The button reads "Done". Table commands are available. |
-| 3 | Click the "pear" cell (`.vr-pm-markdown-doc td` or `th` with text "pear") | A caret blinks in the "pear" cell. The table toolbar shows the "Row" button. |
-| 4 | Click the "Row" button, then "Insert below" | The table now shows four rows: header, "apple", "pear", and a new empty row under "pear". |
-| 5 | Click the "apple" cell | A caret blinks in the "apple" cell. |
-| 6 | Click the "Row" button, then "Insert above" | The table now shows five rows: header, a new empty row, "apple", "pear", and the empty row under "pear". |
-| 7 | Click the "pear" cell | A caret blinks in the "pear" cell. |
-| 8 | Click the "Row" button, then "Delete row" | The "pear" row is removed. The table shows four rows: header, an empty row, "apple", and an empty row. |
-| 9 | Press Cmd+S (Ctrl+S on Windows) | The file is saved. The tab's dirty dot goes away within 20 s, and the title bar status reads "Saved". |
-| 10 | Open `docs/table.md` outside ViewRight | The file has exactly five lines that start with `|`: `| Name | Qty |`, then a delimiter row whose cells contain `---`, then one row whose cells are all empty, then `| apple | 1 |`, then one row whose cells are all empty. |
-| 11 | In the same file, check the rest of the text | The text "# Table journey" and "Closing paragraph." are unchanged. The word "pear" does not appear anywhere in the file. |
+| 1 | Open `docs/table.md` | Within 90 s the selected tab's `data-vr-tab-path` ends `/docs/table.md`. Within 60 s there are 3 rows: "Name, Qty", "apple, 1", "pear, 2". |
+| 2 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E) | The button reads "Done". |
+| 3 | Click the "pear" cell | The caret is in "pear" (screenshot). The "Row" button shows. |
+| 4 | Click "Row" (its menu appears within 10 s), then "Insert below" | Within 10 s there are 4 rows; the new empty one is under "pear". |
+| 5 | Click the "apple" cell | The caret is in "apple". |
+| 6 | Click "Row", then "Insert above" | Within 10 s there are 5 rows: header, empty, "apple", "pear", empty. |
+| 7 | Click the "pear" cell | The caret is in "pear". |
+| 8 | Click "Row", then "Delete row" | Within 10 s there are 4 rows: header, empty, "apple", empty. |
+| 9 | Press Cmd+S | Within 60 s the file on disk differs from the fixture. Within 20 s the dirty dot is absent and the title bar status reads "Saved". |
+| 10 | Read `docs/table.md`; take the lines that, after leading spaces, start with `|`; split each at `|` and trim the cells | Exactly 5 lines: `Name, Qty`; a delimiter row where every cell contains `---`; a row whose cells are all empty; `apple, 1`; a row whose cells are all empty. |
+| 11 | Check the rest of the file | It contains `# Table journey` and `Closing paragraph.`. `pear` appears nowhere. |
 
 ## Not observable from outside
-- Steps 4, 6 and 8: the source counts the `tr` elements of the live table (`markdown_table_rows.rs:130-149`). A person counts the visible rows instead, which gives the same numbers (3, 4, 5, 4).
-- Step 10: the source reads the saved table by splitting each line into cells and trimming them (`markdown_table_rows.rs:107-113`, `:173-194`). The empty row is written by the app with empty cells; the exact spacing inside the empty cells is not checked by the source and is not part of the expected result.
-- Step 3, step 5 and step 7: the source checks that the selection anchor is inside the target cell (`markdown_table_rows.rs:66-74`, `:81-92`). Visible only as the blinking caret.
-- Step 9: the source waits for the file on disk to change from the fixture (`markdown_table_rows.rs:152-164`). Visible through the saved status and the file.
+- The exact caret position in a cell cannot be read; only the blinking caret and the row that each command changes show it.

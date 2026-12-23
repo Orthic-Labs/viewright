@@ -10,7 +10,7 @@ A tester, a person or an agent, runs the pages in `journeys/` against `viewright
 4. Send orders: `right-ctl qa do --app viewright` reads a JSON list of `{"method", "params"}` from standard input and stops at the first one that fails.
 5. `right-ctl qa close --app viewright` ends the app and puts the data back. Its report must say the restore is verified.
 
-A page that relaunches the app quits it and starts it again in the same data; `qa close` followed by `qa open` does not do that, because it puts the earlier data back. Until a session can restart the app, record those steps as blocked.
+A page that relaunches the app quits it and starts it again in the same data; `qa close` followed by `qa open` does not do that, because it puts the earlier data back. Until a session can restart the app, record those steps as blocked ([#393](https://github.com/bogusyogi/viewright/issues/393)).
 
 ## Orders
 
@@ -20,7 +20,7 @@ A page that relaunches the app quits it and starts it again in the same data; `q
 | `dom` | `selector`, `role` or `text`; `all`; `styles` | text, attributes, position, checked, disabled, value, open, focused, and a few colours and outlines |
 | `ax` | nothing | the controls with their names and positions |
 | `screenshot` | `mask` | a picture of the window |
-| `click`, `move`, `drag`, `pointer`, `wheel` | `x`, `y` in window points (`drag`: `x1`, `y1`, `x2`, `y2`) | real pointer input |
+| `click`, `move`, `drag`, `pointer`, `wheel` | `x`, `y` in window points (`drag`: `x1`, `y1`, `x2`, `y2`); `count` 2 for a double-click | real pointer input |
 | `key`, `type` | `key` such as `cmd+z`; `text` | real keyboard input |
 | `set_viewport`, `set_position`, `focus` | size or place | moves or sizes the window |
 | `timing` | nothing | page load times |

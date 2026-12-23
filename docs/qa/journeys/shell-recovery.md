@@ -1,20 +1,19 @@
 # The page refuses eval and remote scripts under its content security policy
 Covers: #65 · Platforms: both
 App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
-Sample files: `docs/qa/fixtures/shell-recovery/docs/a.md` (bytes `# Policy`, a blank line, `body`, and a newline).
+Sample files: `docs/qa/fixtures/shell-recovery/docs/a.md` (`# Policy`, a blank line, `body`, a newline; 15 bytes, SHA-256 `82b535a7ff484b385a1d975b20de926e3a8966c9c351a2acfc329317f3299428`).
+
+Setup: if the terms are shown (`.rk-legal-gate`): click `.rk-legal-gate input[type="radio"][value="individual"]` and `.rk-legal-gate input[type="checkbox"]` until each is checked (up to three clicks each), wait up to 10 seconds for `.rk-legal-gate__agree:enabled`, click it, and wait up to 30 seconds until `[data-vr-content-plane]` is present and `.rk-legal-gate` is absent. Set the window to 1440 × 900 points (`set_viewport`). When a step says a path "ends" with something, read the attribute with `dom` and read every `\` as `/`.
 
 ## 1. The main page refuses eval and a remote script
 
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Create `docs/a.md` from the fixture. | The file exists with the fixture bytes. |
-| 2 | Open `a.md` with File > Open. | The tab `a.md` is selected (path ending `/docs/a.md`). The page shows "Policy" and "body". The app keeps working: the document is readable and the window responds to clicks. |
+| 1 | Copy `docs/a.md` into a scratch `docs/` folder and open it. | Within 90 seconds the selected tab (`[data-vr-tab-path][aria-selected="true"]`) has a path ending `/docs/a.md`. |
 
-The policy checks themselves are run inside the page with JavaScript. A mouse and keyboard tester has no visible way to see them, so their outcome is not judged here. They are listed below.
+This step only shows that the page came up. The two policy checks below need script run inside the page, so this journey cannot pass them: record them as not run.
 
 ## Not observable from outside
 
-- Run-time string evaluation: the policy must make indirect `eval` and `new Function` throw. The probe returns `{"eval": true, "function": true}`. Source: `src-tauri/qa-e2e/tests/shell_recovery.rs:69-84`.
-- A remote script (`https://127.0.0.1:9/viewright-csp-probe.js`) injected into the page must be blocked by a `securitypolicyviolation` for `script-src`, and it must never load. Source: `shell_recovery.rs:86-127`. If the policy were missing the script would error instead, which the source treats as a failure. The tester sees no visible effect either way.
-- Not driven, per the source header (`shell_recovery.rs:13-21`): issue #248, a forced panic logged through the crash sink (no panic trigger is registered in the qa-native build); issue #245, a real OCR pass (no scanned-page fixture, and the OCR version is unpublished); issue #380, the legal receipt write (the native receipt write fails startup by design, so no failure can be injected in a running session).
-- MDX rendering under the production policy is a separate journey, `mdx_preview.rs`, per `shell_recovery.rs:10-11`.
+- `eval` (called indirectly) and `new Function` must both throw in the main page.
+- A script element added to the page with source `https://127.0.0.1:9/viewright-csp-probe.js` must, within 15 seconds, raise a `securitypolicyviolation` for a `script-src` directive and must never load.

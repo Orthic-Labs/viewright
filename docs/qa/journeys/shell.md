@@ -1,34 +1,54 @@
 # App shell: 5,000-file folder, sidebar, tabs and window controls
 Covers: #390 · Platforms: both
 App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
-Sample files: `docs/qa/fixtures/shell/docs/a.md`, `docs/qa/fixtures/shell/docs/b.md`, `docs/qa/fixtures/shell/docs/note.txt`, `docs/qa/fixtures/shell/docs/big/target.md`, and `docs/qa/fixtures/shell/docs/pasted-from-board.txt` (used only by the not-observable paste check at the end). Not stored, generate them: `docs/big/file-0000.md` to `docs/big/file-4999.md` (5,000 files, each one line `# File n`, n unpadded from 0 to 4999, then a newline) and the self link `docs/big/loop` (step 1).
+Sample files in `docs/qa/fixtures/shell/`:
 
-Setup: the app is a qa-native build at a window size of 1440 × 900 points. Commands are Cmd on Mac; Windows uses Ctrl where a key is named.
+| File | Size | SHA-256 |
+|---|---|---|
+| `docs/a.md` | 14 | `f6dd2d671e8ad57cb99a2f0d3c34d70f0bee35dc54c3084a905639ca529cfe06` |
+| `docs/b.md` | 14 | `fddd64d3db6f7067d33ce8f201aad28e7174d1ef63c56f4b6e1d5ca1f6eea423` |
+| `docs/note.txt` | 11 | `b34592d11481f3e8f2086c619409a9d839e7c20acf8e8cb18dcc0b53d15178c5` |
+| `docs/big/target.md` | 31 | `c6225830509226cd98236888499f2d6a0b3346323f09dd96780912b4c7356bf5` |
+| `a-external-edit.md` (`# Alpha`, blank line, `external edit`, newline) | 23 | `b34d8a9bc652a12cfcf428cd547bcbe8437f781897e190fa3d12ed361686136d` |
+| `sibling-new.md` (`# Sibling`, newline) | 10 | `7cdd83743305f8fa21fd401124a707ca8d587c4668cb7ac17f56215e9442d35c` |
+| `docs/pasted-from-board.txt` (`pasted body`, newline; only for the paste check listed at the end) | 12 | `27c9ac4a60e497b9b3fc4fdaff0b9bf7dfa86e47b649e871b4fa9476c4651e27` |
+| `make-big.py` | 523 | `574d1f412ee7236d6b55ae2905cface93b11aa2b99bb0a3d6cc1e04f56110371` |
+
+The 5,000 sibling files and the self link are not stored. `make-big.py` makes them: `file-0000.md` to `file-4999.md`, each `# File n` and a newline (n not padded), 58,890 bytes together, and `loop`, a link to `big/` itself (Windows: a junction).
+
+Setup: make the scratch folder inside your Home folder, so the sidebar's Home location holds it. If the terms are shown (`.rk-legal-gate`): click `.rk-legal-gate input[type="radio"][value="individual"]` and `.rk-legal-gate input[type="checkbox"]` until each is checked (up to three clicks each), wait up to 10 seconds for `.rk-legal-gate__agree:enabled`, click it, and wait up to 30 seconds until `[data-vr-content-plane]` is present and `.rk-legal-gate` is absent. Set the window to 1440 × 900 points (`set_viewport`). Commands are Cmd on Mac; Windows uses Ctrl where a key is named. When a step says a path "ends" with something, read the attribute with `dom` and read every `\` as `/`.
 
 ## 1. The app stays responsive with a 5,000-file folder revealed, and the sidebar and tabs work
 
 | Step | Do | Expected |
 |---|---|---|
-| 1 | In a test folder, create `docs/` with `a.md`, `b.md` and `note.txt` from the fixtures. Create `docs/big/` with `file-0000.md` to `file-4999.md` (each `# File n`), `target.md` from the fixtures, and a self link `loop` that points at `big/` itself (Mac: `ln -s . loop` in `docs/big/`; Windows: `mklink /J loop` pointing at `big`). Set the window to 1440 × 900 points. | `docs/big/` holds 5,001 `.md` files (5,000 `file-` files and `target.md`) and the `loop` link. |
-| 2 | Open `docs/big/target.md` with File > Open. | The tab named `target.md` is selected (`[data-vr-tab-path][aria-selected="true"]`). The page shows the heading "Target" and the text "opened document body". |
-| 3 | Click in the document text 10 times, pausing about 0.3 s between clicks. | Every click is answered within about 2 seconds. The window never freezes. |
-| 4 | Scroll the sidebar Explorer (`aside [role="treeitem"][data-vr-tree-path]`) through the `big` folder, which the reveal expands. Scroll to its end. | The file rows of `big` are listed. A row ending `/big/target.md` is present after them. The `loop` link does not nest `big` inside itself again, so the tree does not recurse without end. |
-| 5 | Click the `a.md` row under `docs` (row path ending `/docs/a.md`). If the tab is not selected after the click, click again, up to three clicks in all. | A new tab `a.md` is added and selected. The page shows "Alpha" and "first". The source records this text check as evidence only, so it is not a failure. |
-| 6 | Click the `b.md` row under `docs` the same way. | A tab `b.md` is added and selected. The page shows "Beta" and "second". |
-| 7 | Count the tabs in the tab strip (`[role="tablist"] [data-vr-tab-path]`). | Exactly three tabs are shown, named `target.md`, `a.md` and `b.md`. The order is not checked here. |
-| 8 | Click the tab named `target.md` (the tab whose path ends `/big/target.md`), the first tab in the strip. | That tab becomes selected and the page shows "Target". |
-| 9 | From a terminal, write exactly `# Alpha`, a blank line, `external edit`, and a newline to `docs/a.md.tmp-editor`. Then rename it over the file: `mv docs/a.md.tmp-editor docs/a.md`. | The rename succeeds. No dialog appears in the app. |
-| 10 | Click the `a.md` tab. | `a.md` is selected and the page shows "external edit". The clean tab reloaded the file from disk. |
-| 11 | Create `docs/sibling-new.md` containing `# Sibling` and a newline. Watch the sidebar. | Within 30 seconds a row ending `/docs/sibling-new.md` appears under `docs`. |
-| 12 | Rename `docs/sibling-new.md` to `docs/sibling-renamed.md` (`mv`). Watch the sidebar. | Within 30 seconds a row ending `/docs/sibling-renamed.md` appears under `docs`. No row for `sibling-new.md` remains. |
-| 13 (Mac only) | Click the `Collapse sidebar` button (`aside[data-vr-sidebar="expanded"] button[aria-label="Collapse sidebar"]`). Repeat up to three clicks until the sidebar is a rail (`aside[data-vr-sidebar="rail"]`). Compare screenshots before and after. | The sidebar becomes a narrow rail of icons. The tab strip gains a clear lead space at its left (`.vr-tabstrip-lead-lights`). The three window buttons (close, minimise, zoom) stay where they were before collapsing. |
-| 14 (Mac only) | Click the rail's `Show sidebar` button (`aside[data-vr-sidebar="rail"] button[aria-label^="Show sidebar"]`), or press Cmd+\\. | The sidebar expands. The lead space at the left of the tab strip goes away. The window buttons stay where they were. |
-| 15 | Click the window's maximise (zoom) control, then click it again. | The window fills the screen, then returns to its previous size. The app keeps responding. |
+| 1 | In the scratch folder, copy the fixture `docs/` (`a.md`, `b.md`, `note.txt`, `big/target.md`). Run `python3 make-big.py <scratch>/docs/big`. | `docs/big/` holds 5,001 `.md` files (5,000 `file-` files and `target.md`) and the `loop` link. |
+| 2 | Open `docs/big/target.md` with `right-ctl viewright open`. | Within 90 seconds the selected tab (`[data-vr-tab-path][aria-selected="true"]`) has a `data-vr-tab-path` ending `/target.md`. Within 60 seconds the text of `[data-vr-content-plane]` includes `Target`. |
+| 3 | Ten times, 0.3 seconds apart, send `dom` for `[data-vr-content-plane]` and time each call from the terminal. Note the longest time. | All ten answer, each within 2 seconds. |
+| 4 | Read the sidebar tree rows (`dom` with `all` on `aside [role="treeitem"]`). Wait up to 60 seconds. | At least one row is present. |
+| 5 | Read the rows `aside [role="treeitem"][data-vr-tree-path]` (scroll the Explorer if needed). Wait up to 60 seconds. | A row whose `data-vr-tree-path` ends `/big/target.md` is present, although `big` holds more than 5,000 files. |
+| 6 | Click the row ending `/docs/a.md`. If its tab is not selected, click again, up to three clicks in all. | The selected tab's path ends `/docs/a.md`. Note whether the content plane shows `Alpha` within 30 seconds; this text is a note only, not a failure. |
+| 7 | Click the row ending `/docs/b.md` the same way. | The selected tab's path ends `/docs/b.md`. Note whether the content plane shows `Beta` within 30 seconds (note only). |
+| 8 | Read all tabs (`[role="tablist"] [data-vr-tab-path]`). | Exactly three tabs. One path ends `/big/target.md`, one `/docs/a.md`, one `/docs/b.md`. |
+| 9 | Click the tab whose path ends `/big/target.md` (up to three clicks). | The selected tab's path ends `/big/target.md`. |
+| 10 | Copy `a-external-edit.md` to `docs/a.md.tmp-editor`, then rename it over the file: `mv docs/a.md.tmp-editor docs/a.md`. | The rename succeeds. |
+| 11 | Click the tab whose path ends `/docs/a.md` (up to three clicks). | It is selected. Within 30 seconds the content plane includes `external edit`. |
+| 12 | Copy `sibling-new.md` into `docs/`. | Within 30 seconds a tree row ending `/docs/sibling-new.md` is present. |
+| 13 | `mv docs/sibling-new.md docs/sibling-renamed.md`. | Within 30 seconds a row ending `/docs/sibling-renamed.md` is present. Within 30 seconds no row ends `/docs/sibling-new.md`. |
+| 14 (Mac only) | Take a screenshot and note where the close, minimise and zoom buttons are. Click `aside[data-vr-sidebar="expanded"] button[aria-label="Collapse sidebar"]`. If the sidebar is still expanded after 8 seconds, click again, up to three clicks. | `aside[data-vr-sidebar="rail"]` is present. Within 10 seconds `.vr-tabstrip-lead-lights` is present. A new screenshot shows the three buttons in the same place, with the same size. |
+| 15 (Mac only) | Click `aside[data-vr-sidebar="rail"] button[aria-label^="Show sidebar"]` (up to three clicks, 8 seconds each). | `aside[data-vr-sidebar="expanded"]` is present. Within 10 seconds `.vr-tabstrip-lead-lights` is absent. The three buttons are where they were in the first screenshot. |
+| 16 | Maximise the window, then restore it: double-click an empty part of the top bar, then do it again (Windows: click the maximise button, then click it again). Wait up to 30 seconds after each. | The window maximises, then returns to its earlier size and place. |
+
+If a screenshot does not show the window buttons, record the button positions in steps 14 and 15 as not run.
+
+## Also check by eye
+
+- The three window buttons stay where they were when the sidebar collapses.
+- The window never freezes during the clicks: each is answered within about 2 seconds.
 
 ## Not observable from outside
 
-- The ten timed `eval` probes and their 2 second limit, with the maximum latency written to `shell-metrics.json`. A tester sees only the responsiveness of step 3. Source: `src-tauri/qa-e2e/tests/shell.rs:399-415` and `:431-441`.
-- The paste from a private named pasteboard: a staged file URL to `docs/pasted-from-board.txt` (bytes `pasted body` and a newline) gives kind `files`, a staged test image gives a PNG, an empty private board gives kind `empty`, and the system pasteboard names are refused. These run only through the debug-only commands `viewright.stage_board` and `viewright.paste_from_board`. The general clipboard is never touched. Source: `shell.rs:148-259` and `:532-534` (macOS only).
-- The exact window button frames (x, y, width, height, hidden, windowVisible) read by `viewright.traffic_lights` with a 0.5 point tolerance. Only the visual result of steps 13 and 14 is observable. Source: `shell.rs:76-119` and `:265-347` (macOS only).
-- The `rk_shell_window` command and its resolution, and the retired core minimize command, which must be denied. Source: `shell.rs:539-548`. Step 15 is only a user-level approximation of the maximise toggle, and the retired minimize grant cannot be exercised with a mouse.
-- The final screenshot is audit evidence only, taken when `VIEWRIGHT_QA_VISUAL=1`, and is not a check. Source: `shell.rs:550-555`.
+- Window buttons (Mac): exact frames, to within 0.5 point, before collapse, collapsed and after expand. Only what a screenshot shows is judged.
+- Paste (Mac), from a private named pasteboard, never the general clipboard: a staged file gives kind `files` with that one path; a staged image gives kind `image` with a temporary PNG file; an empty pasteboard gives kind `empty`; the names `Apple CFPasteboard general`, `apple cfpasteboard drag` and the empty name are refused, both for pasting and for staging.
+- The window's maximise toggle command resolving, twice; step 16 sees only the window.
+- The core window minimize command being denied to the page.

@@ -1,55 +1,63 @@
 # A refused text save keeps the file on disk and the unsaved edit
 Covers: #246 · Platforms: both
 App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
-Sample files: `docs/qa/fixtures/shell-files/docs/keep.md` (bytes `# Keep`, a blank line, `first paragraph`, and a newline). The marker typed in step 5 is `VRQA-refused-3c81d2`.
+Sample files in `docs/qa/fixtures/shell-files/`:
 
-Setup: the file is refused by the file system. Mac: remove write permission from `docs/keep.md` and from its folder `docs/` (`chmod a-w`), and note the original modes first. Windows: set the Read-only attribute on `keep.md`. Restore the original modes in step 11.
+| File | Size | SHA-256 |
+|---|---|---|
+| `docs/keep.md` (`# Keep`, blank line, `first paragraph`, newline) | 24 | `6442e5c3d3352625908e05dc68a0c71be68ae4ecfc9bcba55921f6eafffd2d7a` |
+| `conflict.md` (`first line`, blank line, `second`, newline) | 19 | `b990040fa942871323f8fefcc62b4f4ddce09cd74a8a9f232266809b3c9c0814` |
+| `conflict.txt` (same bytes) | 19 | `b990040fa942871323f8fefcc62b4f4ddce09cd74a8a9f232266809b3c9c0814` |
+| `conflict-theirs.txt` (`first line THEIRS`, blank line, `second`, newline) | 26 | `861643b211e9dbe6b55429c26152d148e63b77457c7698606bfb2779befc78dc` |
+| `make-large-text.py` | 261 | `9b78e7f0ff0585f8b37036c1fbc9a7120684b6e0e7d159852c7f44b966fb6517` |
+
+`large.txt` is over 1 MB and is not stored. The script writes 4,000,000 bytes, SHA-256 `2f350b86c6c40135b3d25f2b9c36c1af61ec3de6d33f9a5144d9c7f09e97c4dc`.
+
+The marker typed in journey 1 is `VRQA-refused-3c81d2`.
+
+Setup: if the terms are shown (`.rk-legal-gate`): click `.rk-legal-gate input[type="radio"][value="individual"]` and `.rk-legal-gate input[type="checkbox"]` until each is checked (up to three clicks each), wait up to 10 seconds for `.rk-legal-gate__agree:enabled`, click it, and wait up to 30 seconds until `[data-vr-content-plane]` is present and `.rk-legal-gate` is absent. Set the window to 1440 × 900 points (`set_viewport`). When a step says a path "ends" with something, read the attribute with `dom` and read every `\` as `/`.
+
+In journey 1 the file system refuses the write. Mac: remove write permission from `docs/keep.md` and from its folder `docs/` (`chmod a-w`), and note the original modes first. Windows: set the Read-only attribute on `keep.md`. Restore the original modes in step 9, even if a step fails.
 
 ## 1. A text save the file system refuses keeps the previous file and the edit
 
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Create `docs/keep.md` from the fixture. Note its modes (Mac) so they can be restored. | The file exists with the fixture bytes. |
-| 2 | Open `keep.md` with File > Open. | The tab `keep.md` is selected (path ending `/docs/keep.md`). The page shows "Keep" and "first paragraph". |
-| 3 | Click the Source button (`button[aria-label="Show raw Markdown source"]`). If it is not pressed after the click, click again, up to three clicks in all. | The Source button reads as pressed (`aria-pressed="true"`). The raw Markdown text, including "first paragraph", is on screen. |
-| 4 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E; Ctrl+E on Windows). | The button reads "Done". Done or Esc ends editing. |
-| 5 | Click at the very end of the document, on its last line. If that line is empty, click on it. Type `VRQA-refused-3c81d2`. | The marker appears in the source text at the end of the document. The `keep.md` tab shows the unsaved-changes dot (`[data-vr-tab-dirty-indicator]`). |
-| 6 | Make the file refuse writes. Mac: `chmod a-w docs/keep.md docs/`. Windows: open the file's Properties and tick Read-only. | The file and, on Mac, its folder are no longer writable. |
-| 7 | Press Cmd+S (Ctrl+S on Windows). | Within 30 seconds the dialog titled "Something went wrong" appears (`[aria-label="Something went wrong"]`), with an error message and a close control labelled "Close error". |
-| 8 | Read the source text, and look at the `keep.md` tab. | The marker is still in the source text, so the unsaved edit is kept. The tab still shows the unsaved-changes dot. |
-| 9 | From a terminal, run `cmp docs/keep.md` against the fixture file. | `cmp` reports no difference (exit status 0). The file is byte for byte the original `# Keep`, blank line, `first paragraph`, newline. It does not contain the marker. |
-| 10 | Click the close control `button[aria-label="Close error"]` on the error dialog. | The dialog closes. |
-| 11 | Make the file writable again. Mac: restore the original modes of `docs/` and `docs/keep.md`. Windows: untick Read-only. | The file is writable again. |
-| 12 | Press Cmd+S (Ctrl+S on Windows) again. Then, from a terminal, run `grep VRQA-refused-3c81d2 docs/keep.md`. Allow up to 60 seconds. | The save completes and `grep` finds the marker `VRQA-refused-3c81d2` in `docs/keep.md`. |
-| 13 | Press Done (or Esc) to end editing. | The document returns to reading mode. |
+| 1 | Copy `docs/keep.md` into a scratch `docs/` folder and open it. Note the modes (Mac). | Within 90 seconds the selected tab (`[data-vr-tab-path][aria-selected="true"]`) has a path ending `/docs/keep.md`. |
+| 2 | Press Edit (`[data-vr-edit-toggle]`, Cmd+E; Ctrl+E on Windows). Then click `button[aria-label="Show raw Markdown source"]`; if it is not pressed within 8 seconds, click again, up to three clicks. | The button has `aria-pressed="true"`. Within 30 seconds the lines of `[data-vr-pane-state="active"] .cm-content .cm-line` include `first paragraph`. |
+| 3 | Click at the end of the last line in the editor (`[data-vr-pane-state="active"] .cm-content`; if that line is empty, click on it). Type `VRQA-refused-3c81d2`. | Within 15 seconds the editor lines include `VRQA-refused-3c81d2`. |
+| 4 | Make the file refuse writes (Setup). Press Cmd+S (Ctrl+S on Windows). | Within 30 seconds `[aria-label="Something went wrong"]` is present. |
+| 5 | Read the editor lines. | They still include `VRQA-refused-3c81d2`. |
+| 6 | Look at the selected tab. | Within 10 seconds it holds `[data-vr-tab-dirty-indicator]` (the unsaved-changes dot). |
+| 7 | Compare `docs/keep.md` with the fixture (`cmp`, or SHA-256). | Byte for byte the original: 24 bytes, SHA-256 `6442e5c3d3352625908e05dc68a0c71be68ae4ecfc9bcba55921f6eafffd2d7a`. |
+| 8 | Click `button[aria-label="Close error"]`. | The dialog closes. |
+| 9 | Restore write access: the original modes of `docs/` and `docs/keep.md` (Windows: untick Read-only). | The file is writable again. |
+| 10 | Press Cmd+S (Ctrl+S on Windows) again. | Within 60 seconds `docs/keep.md` contains `VRQA-refused-3c81d2`. |
 
 ## 2. A file changed by another program is never replaced without an answer
+
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Open a new Markdown file that reads `first line`, a blank line, `second`. Press Edit and type ` MINE` at the end of the first line. | The unsaved-changes dot shows. |
-| 2 | From a terminal, write `first line THEIRS`, a blank line, `second` to the same file. | Within 5 seconds the dialog "File changed on disk" appears. The page still shows `MINE`. |
+| 1 | Open a fresh copy of `conflict.md`. Press Edit (`[data-vr-edit-toggle]`), click Source (`button[aria-label="Show raw Markdown source"]`) and type ` MINE` at the end of the first line. | The unsaved-changes dot shows. |
+| 2 | Copy `conflict-theirs.txt` over the same file. | Within 5 seconds the dialog "File changed on disk" (`[aria-label="File changed on disk"]`) appears. The page still shows `MINE`. |
 | 3 | Press Escape, or click outside the dialog. Then press Cmd+S (Ctrl+S on Windows). | The dialog appears again. The file on disk still reads `THEIRS`. |
 | 4 | Choose "Keep my changes", then save. | The file reads `first line MINE`. |
 | 5 | Repeat steps 1 and 2 with a new file and choose "Reload from disk". | The page shows `THEIRS` and the unsaved-changes dot is gone. |
-| 6 | Repeat steps 1 to 5 with a `.txt` file. | The same results. |
+| 6 | Repeat steps 1 to 5 with fresh copies of `conflict.txt` (no Source click). | The same results. |
+
 ### A file that was moved or deleted
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Open a Markdown file, edit a word, rename the file in Finder or Explorer, and press `Cmd+S` or `Ctrl+S` | A dialog `File not found` says the edits are safe in the tab and offers `Keep editing` and `Save as…`. It does not offer to reload |
+| 1 | Open a fresh copy of `conflict.md`, press Edit, click Source, edit a word, rename the file (`mv`), and press `Cmd+S` or `Ctrl+S` | A dialog `File not found` (`[aria-label="File not found"]`) says the edits are safe in the tab and offers `Keep editing` and `Save as…`. It does not offer to reload |
 | 2 | Press `Keep editing` | The edit is still in the tab |
 
 ## 3. Stopping the app during a save leaves a whole file
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Open a text file of about 4 MB in its own folder and type a word in it. | The unsaved-changes dot shows. |
+| 1 | In a folder of its own, run `python3 make-large-text.py <folder>/large.txt`. Keep a copy elsewhere. Open `large.txt`, press Edit and type a word in it. | The unsaved-changes dot shows. |
 | 2 | Watch the folder from a script, press Cmd+S (Ctrl+S on Windows) and force the app to stop the moment a second file appears beside the document. | The app is gone while the temporary file exists. |
 | 3 | Read the document. | It is byte for byte the old text or the new text, never a part of either. |
-## Not observable from outside
 
-- The caret placement by DOM selection and the JavaScript that types through the editor's internal state, in `shell_files.rs:117-149`. The tester clicks and types instead, and the visible result is checked in steps 5 and 8.
-- The internal state read on failure (tabs, dirty flag, and alert list in `shell_files.rs:37`). The tester judges the visible tab dot and dialog instead.
-- The text paste. The source does not drive it: `viewright.stage_board` stages only a file URL or a test PNG, and the general clipboard is never touched. Source: `shell_files.rs:15-16`.
+## Also check by eye
 
-## Not in this journey
-
-The source's header says these are covered elsewhere and are not repeated here (`shell_files.rs:10-14`): the successful text, DOCX and image saves (`formats.rs`, issue #246); the 5,000-entry folder (`shell.rs`, issue #219); tab switching without stale panes (`sidebar_tabs.rs`, issue #254); and the file and image paste from a private board plus the window buttons (`shell.rs`, issue #249).
+- Pressing Done returns the document to reading mode.
