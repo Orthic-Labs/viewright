@@ -12,7 +12,7 @@
 //   - Bearer valid, no published paid release yet           -> 204
 //   - Bearer valid, a release is published                  -> 200 + Tauri updater manifest JSON
 
-import { clientIp, hitRateLimit } from "../_lib/rateLimit";
+import { clientIp, hitRateLimit } from "@rightkit/waitlist-worker/rate-limit";
 import { corsHeaders } from "../_lib/cors";
 import { jsonWithCors, noContentWithCors } from "../_lib/responses";
 
