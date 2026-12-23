@@ -25,7 +25,7 @@ Data rule for journeys (Adrian, 2026-11-03, GC-A10): they run on the live instal
 | Version, identity and update-channel facts | `pnpm release:truth` |
 | Checkout and update routes in `functions/` | `scripts/qa-functions-consolidation.mjs` (suite `checkout-http`) |
 
-There is no `pnpm test` yet: no frontend test exists since 3 November 2026. Add the script with the first one, so an empty run never passes for a test. In Rust, only the command-line tool has tests below the journeys (two, in `src-tauri/cli/src/main.rs`).
+`pnpm test` runs the frontend tests in `src`. The first one, the restart after an update (`src/settings/publishedSections.test.tsx`), has not run yet: its packages come with the lockfile refresh after the RightKit release. In Rust, only the command-line tool has tests below the journeys (two, in `src-tauri/cli/src/main.rs`).
 
 ## Journeys
 

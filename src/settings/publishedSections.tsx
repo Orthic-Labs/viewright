@@ -6,6 +6,7 @@ import {
   UpdatesControls,
   aboutSection,
   legalSection,
+  useUpdates,
   type UpdatesLabels,
   type SettingsContext,
   type SettingsSection,
@@ -67,7 +68,7 @@ const UPDATE_LABELS: Partial<UpdatesLabels> = {
       case "deferred":
         return `ViewRight ${s.version} is available as a manual download.`;
       case "ready":
-        return "Restarting ViewRight...";
+        return `ViewRight ${s.version} is installed. Restart to finish.`;
       default:
         return fallback;
     }
@@ -79,12 +80,16 @@ export function UpdatesPanel() {
   const { settings, update } = useSettings();
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   const client = useMemo(() => createViewRightUpdatesAdapter(refresh), []);
+  const updates = useUpdates(client);
   return (
     <div className="vr-rk">
       <SettingsGroup>
         <SettingRow id="updates.status" label={`ViewRight ${APP_VERSION}`}>
           <UpdatesControls
-            client={client}
+            controller={updates}
+            // The app is still open, so the restart after the install did not happen. Installing again
+            // asks for it once more, and the panel shows what comes back.
+            onRestart={updates.install}
             labels={UPDATE_LABELS}
             upgradeHint="Activate an update license below."
             showStatus
