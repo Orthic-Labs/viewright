@@ -24,7 +24,9 @@ use rightkit_pdf::host::redact_apply::{self, RedactAreaInput};
 use rightkit_pdf::host::searchable_layer::{self, SearchablePage, SearchableReport};
 use rightkit_pdf::model::{document_sha256, PdfEditError};
 use rightkit_pdf::redact::{RedactError, RedactReport};
-use rightkit_pdf::save::{stage_prepared_save, PdfSaveTokenStore, PreparedPdfSaveMeta};
+use rightkit_pdf::save::{
+    stage_prepared_save, stage_prepared_save_against_base, PdfSaveTokenStore, PreparedPdfSaveMeta,
+};
 
 /// A refusal from one of these commands. `code` is stable; `message` is plain English.
 #[derive(Debug, Serialize)]
@@ -269,11 +271,12 @@ pub async fn pdf_forms_prepare_save(
             let actual = require_current(&source, &expected_source_sha256)?;
             let outcome = forms_fill::fill(&source, &inputs, &FormOptions::default())?;
             let report = FormFillReport::from(&outcome);
-            let meta = stage_prepared_save(
+            let meta = stage_prepared_save_against_base(
                 &tokens,
                 &source_path,
                 &expected_source_sha256,
                 &actual,
+                &source,
                 outcome.bytes,
                 Vec::new(),
                 Vec::new(),
@@ -320,11 +323,12 @@ pub async fn pdf_redact_prepare_save(
             let outcome = redact_apply::apply(&source, &areas)?;
             redact_apply::verify_saved(&outcome.bytes, &areas)?;
             let report = outcome.report;
-            let meta = stage_prepared_save(
+            let meta = stage_prepared_save_against_base(
                 &tokens,
                 &source_path,
                 &expected_source_sha256,
                 &actual,
+                &source,
                 outcome.bytes,
                 report.pages.clone(),
                 Vec::new(),
@@ -389,11 +393,12 @@ pub async fn pdf_searchable_prepare_save(
             let actual = require_current(&source, &expected_source_sha256)?;
             let outcome = searchable_layer::add_text_layer(&source, &pages)?;
             let report = outcome.report;
-            let meta = stage_prepared_save(
+            let meta = stage_prepared_save_against_base(
                 &tokens,
                 &source_path,
                 &expected_source_sha256,
                 &actual,
+                &source,
                 outcome.bytes,
                 report.pages.clone(),
                 Vec::new(),
