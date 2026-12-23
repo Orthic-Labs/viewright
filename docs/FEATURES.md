@@ -2,7 +2,7 @@
 
 Updated: 2026-12-23 (source 0.1.167, unpublished; customers have macOS 0.1.123 and Windows 0.1.48, see [state.md](../state.md)).
 
-ViewRight is a local-first desktop (Windows and macOS) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps. Linux has only a local unsigned AppImage and deb build config and no release target, and there is no iOS, iPadOS, or Android build.
+ViewRight is a local-first desktop (Windows and macOS) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps. Linux has no build and no release target, and there is no iOS, iPadOS, or Android build.
 
 ## Product Promise
 
