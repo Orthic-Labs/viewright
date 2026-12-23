@@ -92,8 +92,8 @@ const ITEMS_JS: &str = "const host = document.querySelector('[data-vr-image-host
 const FOCUS_PROBE: &str = "if (window.__vrqaFocusSeq === undefined) { window.__vrqaFocusSeq = 0; document.addEventListener('focusin', () => { window.__vrqaFocusSeq += 1; }, true); } return window.__vrqaFocusSeq;";
 
 /// True when the focused control shows the keyboard focus ring: `:focus-visible`, and a box-shadow in
-/// `--copper` (#0c6aa5 = 12, 106, 165) with a 2px spread. The stage uses an inset ring of the same shape.
-const RING_JS: &str = "return (() => { const el = document.activeElement; if (!el || !el.matches(':focus-visible')) return false; const shadow = getComputedStyle(el).boxShadow; return shadow.includes('12, 106, 165') && shadow.includes('2px'); })();";
+/// `--copper` (#246f60 = 36, 111, 96) with a 2px spread. The stage uses an inset ring of the same shape.
+const RING_JS: &str = "return (() => { const el = document.activeElement; if (!el || !el.matches(':focus-visible')) return false; const shadow = getComputedStyle(el).boxShadow; return shadow.includes('36, 111, 96') && shadow.includes('2px'); })();";
 
 const UNDO_REDO_DISABLED: &str = "return (() => { const u = document.querySelector('[data-vr-image-host] button[aria-label=\"Undo last edit\"]'); const r = document.querySelector('[data-vr-image-host] button[aria-label=\"Redo edit\"]'); return !!u && u.disabled && !!r && r.disabled; })();";
 
@@ -102,7 +102,7 @@ const UNDO_ENABLED: &str = "return (() => { const b = document.querySelector('[d
 /// JS (function body) that finds the Adjust panel's brightness slider label and then runs `body`.
 fn brightness_js(body: &str) -> String {
     format!(
-        "return (() => {{ const lab = [...document.querySelectorAll('[data-vr-image-host] label.rk-iv-slider')].find((l) => (l.querySelector('.rk-iv-slider-label')?.textContent ?? '').trim() === 'brightness'); {body} }})();"
+        "return (() => {{ const lab = [...document.querySelectorAll('[data-vr-image-host] label.rk-iv-slider')].find((l) => (l.querySelector('.rk-iv-slider-label')?.textContent ?? '').trim() === 'Brightness'); {body} }})();"
     )
 }
 
@@ -249,6 +249,7 @@ fn focus_item(
 
 /// Presses Tab from the top of the page until focus enters the image viewer.
 fn reach_viewer(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
+    start_editing(&FAIL, ctl, ws, sc);
     ctl.eval("if (document.activeElement && document.activeElement !== document.body) { document.activeElement.blur(); } return true;")
         .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "clear focus before Tab", &e.0));
     for _ in 0..120 {
@@ -545,7 +546,7 @@ fn controls(h: &Harness) {
                 sc,
                 "adjust panel",
                 &panel,
-                &["brightness", "contrast"],
+                &["Brightness", "Contrast"],
             );
             let _ = ctl.stop();
         },

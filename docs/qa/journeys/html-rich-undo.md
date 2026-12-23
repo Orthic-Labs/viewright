@@ -1,6 +1,6 @@
 # Undo, redo and copy for HTML block edits: insert, move, delete, restyle
 Covers: #347 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/html-rich-undo/page.html` (199 bytes, SHA-256 `aebb15920ef7b857f191e3894d62c91260c31225e3c2877b89aca87168563f2a`), used by all five journeys.
 
 Setup for every journey: create `docs/` in a new scratch folder and copy the fixture to `docs/page.html`. Open it with `right-ctl viewright open <absolute path>`. Accept the terms if they are shown (`.rk-legal-gate input[type="radio"][value="individual"]`, `.rk-legal-gate input[type="checkbox"]`, then `.rk-legal-gate__agree` once it is enabled); `.rk-legal-gate` goes away and `[data-vr-content-plane]` is present. Size the window with `set_viewport` 1440 x 900.
@@ -66,13 +66,13 @@ Editing: press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows) b
 | 6 | Focus, press Cmd+Z, save | `docs/page.html` is byte-identical to ORIGINAL |
 
 ## 5. Copy puts the selected paragraph on the clipboard (run by hand only)
-This journey replaces the system clipboard. Run it only on a machine nobody else is using, and not as part of a default run.
+This journey replaces the system clipboard. Run it only on a machine nobody else is using, and not as part of a default run. The door cannot reach the clipboard: set and read it by hand.
 | Step | Do | Expected |
 |---|---|---|
 | 1 | In a plain text editor outside ViewRight, type `VRQA-347-clipboard-sentinel`, select it and copy it | The clipboard holds the sentinel text |
 | 2 | Open `docs/page.html` per the setup (scripts off), press Edit (`[data-vr-edit-toggle]`) | The Safe frame shows "Undo target paragraph" |
 | 3 | Double-click "Undo target paragraph" in the Safe frame | The block draft opens and shows "Undo target paragraph" (within 15 s) |
-| 4 | Triple-click the paragraph inside the draft (`.ProseMirror p`) | The whole paragraph "Undo target paragraph" is selected |
+| 4 | Triple-click the paragraph inside the draft (`.ProseMirror p`; `click` with `count` 3) | The whole paragraph "Undo target paragraph" is selected |
 | 5 | Press Cmd+C (Ctrl+C on Windows) | Within 15 s, paste into the text editor: it contains "Undo target paragraph", not the sentinel |
 
 ## Not observable from outside

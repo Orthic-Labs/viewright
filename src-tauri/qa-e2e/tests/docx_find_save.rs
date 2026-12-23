@@ -383,6 +383,7 @@ fn find_replace_save(h: &Harness) {
             .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Next match reaches Match 2 of 3", &e.0));
 
             // c. Replace current match: the second "Alpha" becomes "Gamma", the other two stay.
+            start_editing(&FAIL, &ctl, &ws, sc);
             ctl.click_until(
                 "button[title=\"Show replace field\"]",
                 "return !!document.querySelector('[data-vr-find-replace-row]')",

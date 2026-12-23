@@ -233,6 +233,7 @@ fn pdf_edit(h: &Harness) {
         let _ = ctl.eval("document.querySelector('[data-page=\"1\"]').scrollIntoView({block: 'start'}); return true");
 
         // c. Enter text edit mode (toolbar button), then edit one existing word.
+        start_editing(&FAIL, &ctl, &ws, sc);
         ctl.click_selector("[aria-label=\"Edit PDF text\"]").unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click Edit PDF text", &e.0));
         ctl.wait_eval(
             "return document.querySelector('[aria-label=\"Edit PDF text\"]')?.getAttribute('aria-pressed') === 'true'",

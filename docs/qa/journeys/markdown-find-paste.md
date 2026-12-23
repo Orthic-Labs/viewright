@@ -1,6 +1,6 @@
 # Markdown and TXT find, Markdown newline, paste and undo, Cmd+W tab choice, outline button width
 Covers: #91, #303, #339, #233 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files:
 - `docs/rows.md`: fixture `docs/qa/fixtures/markdown-find-paste/rows.md` (21386 bytes). Heading "Find and paste journey", then 240 paragraphs "Row 0000 holds a sentence long enough to give the editor real text to search and split." to "Row 0239 ...".
 - `docs/large.md`: fixture `docs/qa/fixtures/markdown-find-paste/large.md` (21386 bytes, same bytes as `rows.md`).
@@ -67,7 +67,7 @@ Edit is needed because Enter, typing, paste and undo change the document. Press 
 | 14 | Do not press Cmd+S. Take the SHA-256 of the scratch copy of `large.md` | It is 21386 bytes with the SHA-256 above. It does not contain `NEWLINE-MARK-7731` or `PASTE-SRC-5519`. |
 
 ## 3. Outline button of the Markdown source drawer overlaps nothing at window widths down to 700 px
-The window width is the width of the box of `html`. The overlap check: read with `dom` and `all` the boxes of `button`, `.cm-line` and `.cm-scroller`. The "Jump to heading" button's left edge is 0 or more and its right edge is no more than the window width. It overlaps no other visible button and no visible source line. A source line counts only for the part inside its `.cm-scroller`. Buttons that contain the outline button, or sit inside it, do not count. An overlap is more than 1 px both across and down.
+The window width is the width of the box of `html`. The overlap check: read with `dom` and `all` the boxes of `button`, `.cm-line` and `.cm-scroller`. The "Jump to heading" button's left edge is 0 or more and its right edge is no more than the window width. It overlaps no other button and no source line whose box has a width and height above 0. A source line counts only for the part inside its `.cm-scroller`. Buttons that contain the outline button, or sit inside it, do not count. An overlap is more than 1 px both across and down.
 
 | Step | Do | Expected |
 |---|---|---|

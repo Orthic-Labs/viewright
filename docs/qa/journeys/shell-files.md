@@ -1,6 +1,6 @@
 # A refused text save keeps the file on disk and the unsaved edit
 Covers: #246 · Platforms: both
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files in `docs/qa/fixtures/shell-files/`:
 
 | File | Size | SHA-256 |

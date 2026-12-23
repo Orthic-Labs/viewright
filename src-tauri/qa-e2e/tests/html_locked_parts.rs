@@ -171,6 +171,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, text: &str) {
 
 /// Double-clicks the point `point_js` finds until the rich draft opens.
 fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, point_js: &str) {
+    start_editing(&FAIL, ctl, ws, sc);
     for _ in 0..3 {
         let point = ctl
             .wait_eval(point_js, Duration::from_secs(20))

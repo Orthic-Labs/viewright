@@ -1,6 +1,6 @@
 # Regex find in an interactive HTML page
 Covers: #91 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: `docs/page.html`: fixture `docs/qa/fixtures/find-regex/page.html`, 103 bytes, SHA-256 `1e54602f1e1aa5695af5befa33b8652fd0bf13d016b66ebf71f2d47f41095c32`. Copy it into a scratch folder named `docs`. It has no trailing newline:
 ```
 <!doctype html><title>t</title><main><h1>Local HTML page</h1><p>Another Local HTML paragraph</p></main>

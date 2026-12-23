@@ -1,7 +1,7 @@
 # DOCX with a zero page size shows visible text
 
 Covers: #265 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 
 Sample files:
 - `docs/qa/fixtures/docx-ink/wechat-like.docx`: 7090 bytes, SHA-256 `d77317b06182973106805390efbd392f806ef4c6b982be43b43203aca67bebca`. A synthetic WeChat-style Word package, written as a ZIP with stored (uncompressed) entries, in this order: `[Content_Types].xml`, `_rels/.rels`, `word/_rels/document.xml.rels`, `word/styles.xml`, `word/document.xml`. It has no `w:docDefaults`. The styles part has one paragraph style, `Normal`. The section's page size is 0 × 0 (no content width). It is opened only, never edited.
@@ -23,7 +23,7 @@ Sample files:
 | 2 | Look at the selected tab (`[data-vr-tab-path][aria-selected="true"]`). | Within 90 seconds its path ends `/docs/wechat-like.docx` (read `\` as `/`). |
 | 3 | `wait` for `[data-vr-pane-state="active"] .paged-editor__pages .layout-page`. | Within 90 seconds at least one page is there. |
 | 4 | `dom` that selector with `all`. Take a screenshot. | Within 60 seconds at least one page has a box with width and height above 0, and the page text is not blank. |
-| 5 | `dom` `[data-vr-pane-state="active"] .paged-editor__pages .layout-page span` with `all` and `styles`. Look at the screenshot; scroll to any further page. | At least one piece of non-blank text paints ink: it has a box with width and height above 0, is visible, has opacity above 0, and its colour is neither transparent nor near-white (near-white: red, green and blue all 245 or higher). |
+| 5 | `dom` `[data-vr-pane-state="active"] .paged-editor__pages .layout-page span` with `all` and `styles`. Look at the screenshot; scroll to any further page. | At least one piece of non-blank text paints ink: it has a box with width and height above 0, is visible, has opacity above 0, and its colour is neither transparent nor near-white (near-white: red, green and blue all 245 or higher). If no `span` does, check the other elements on the page (`.layout-page *`) the same way. |
 | 6 | Read the text of all pages. | It contains `SYN-2026-0265` and `示例贸易有限公司`. |
 | 7 | Check for error messages. | No error toast (`[role="alert"]`) and no crashed-view card. |
 | 8 | Record the SHA-256 of the copy again. | It is unchanged. Opening did not write to the file. |

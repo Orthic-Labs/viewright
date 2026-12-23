@@ -101,6 +101,7 @@ fn show_markdown_source(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
 /// synthetic Cmd/Ctrl+End is a menu key equivalent in a hidden webview), then types `marker` with
 /// real key events and waits for the editor to show it.
 fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, marker: &str) {
+    start_editing(&FAIL, ctl, ws, sc);
     ctl.wait_eval(
         &format!("return !!document.querySelector('{CM_CONTENT}')"),
         Duration::from_secs(30),

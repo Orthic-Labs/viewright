@@ -1,6 +1,6 @@
 # HTML preview: Interactive and Safe modes, Find, local links, drafts and assets
 Covers: #220, #366 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files:
 
 | File under `docs/qa/fixtures/html-preview/` | Bytes | SHA-256 |
@@ -83,6 +83,7 @@ Setup for every journey: create `docs/` in a new test folder, copy the listed fi
 | 4 | Compare `docs/page.html` with `5-relative-assets/page.html` | Byte-identical |
 
 ## Not observable from outside
+- Journey 1, step 1: that the app's page cannot read the document inside the Interactive frame. Only the `sandbox` attribute is checked.
 - Journey 5: the exact computed colour and font size in the Safe frame are lost; a screenshot shows them only by eye.
 - Journey 5: that the image's natural width is above 0 is lost; a 1x1 image is judged only by the missing broken-image mark.
 

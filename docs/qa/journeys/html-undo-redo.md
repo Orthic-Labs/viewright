@@ -1,6 +1,6 @@
 # HTML block edits: undo and redo reach the file for text, block type and attribute edits
 Covers: #347 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/html-undo-redo/page.html` (168 bytes, SHA-256 `1ef3445faba3a749c1a0d2175582fe7e2275e2678e8c1d3d1647b112b358f5dc`).
 
 Setup: create `docs/` in a new scratch folder and copy the fixture to `docs/page.html`. Open it with `right-ctl viewright open <absolute path>`. Accept the terms if they are shown (`.rk-legal-gate input[type="radio"][value="individual"]`, `.rk-legal-gate input[type="checkbox"]`, then `.rk-legal-gate__agree` once it is enabled); `.rk-legal-gate` goes away and `[data-vr-content-plane]` is present. Size the window with `set_viewport` 1440 x 900.
@@ -34,7 +34,7 @@ Editing: press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows) b
 | 12 | Focus, press Cmd+Shift+Z, save | `docs/page.html` contains `</h2>` again |
 | 13 | Focus, press Cmd+Z, save | `docs/page.html` no longer contains `</h2>`, and contains `<p id="target">Undo target paragraph</p>` again |
 | 14 | Double-click "Undo target paragraph" in the Safe frame. Click More (`button[aria-label="More"][aria-haspopup="menu"]`), then click "Properties" in the menu `[role="menu"][aria-label="More"]` | Within 10 s the Properties panel opens, with the field "Attribute name" (`[aria-label="Attribute name"]`) |
-| 15 | Click "Attribute name" and type `data-note`; click "Attribute value" (`[aria-label="Attribute value"]`) and type `vrqa-347-attr` | Both fields show the typed text |
+| 15 | Click "Attribute name" and type `data-note`; click "Attribute value" (`[aria-label="Attribute value"]`) and type `vrqa-347-attr` | Each field shows its typed text within 5 s |
 | 16 | Click Apply properties (`button[aria-label="Apply properties"]`); the panel closes. Then click Done (`button[aria-label="Done"]`) and save | Within 60 s `docs/page.html` contains `data-note="vrqa-347-attr"` |
 | 17 | Focus, press Cmd+Z, save | `docs/page.html` no longer contains `data-note="vrqa-347-attr"`. It contains `<p id="target">Undo target paragraph</p>` and `<h1 id="heading">Undo heading</h1>` |
 | 18 | Focus, press Cmd+Shift+Z, save | `docs/page.html` contains `data-note="vrqa-347-attr"` again |

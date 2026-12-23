@@ -145,6 +145,7 @@ fn cjk_markdown(h: &Harness) {
                 .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "document shows its blocks", &e.0));
 
             // Type into each block with the caret placed by a real click at its end.
+            start_editing(&FAIL, &ctl, &ws, sc);
             for (selector, text, typed) in BLOCKS {
                 let point = end_point_js(selector, text);
                 let caret = caret_in_js(selector, text);

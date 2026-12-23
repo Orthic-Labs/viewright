@@ -96,6 +96,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, page: &str) {
 
 /// Double-clicks `selector` in the Safe frame until the rich draft opens.
 fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, selector: &str) {
+    start_editing(&FAIL, ctl, ws, sc);
     for _ in 0..3 {
         let point = ctl
             .wait_eval(&frame_point_js(selector), Duration::from_secs(20))

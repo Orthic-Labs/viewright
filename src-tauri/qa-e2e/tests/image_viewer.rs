@@ -334,7 +334,8 @@ fn rotate(h: &Harness) {
                 );
             }
 
-            // Right: 90 degrees, width and height swap.
+            // Right: 90 degrees, width and height swap. The rotate buttons are editing tools.
+            start_editing(&FAIL, &ctl, &ws, sc);
             press(&ctl, &ws, sc, ROTATE_RIGHT);
             let (w1, h1) = wait_width(
                 &ctl,

@@ -156,6 +156,22 @@ pub fn launch_before_legal_gate(
     ctl
 }
 
+/// A document opens for reading. Presses Edit, unless it is already being edited, and waits for the
+/// button to read Done. Every journey that changes a document calls this first.
+pub fn start_editing(f: &Fail, ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
+    let editing = "return !!document.querySelector('[data-vr-edit-toggle=\"done\"]')";
+    if ctl.eval(editing).unwrap_or_default() == json!(true) {
+        return;
+    }
+    ctl.click_until(
+        "[data-vr-edit-toggle=\"edit\"]",
+        editing,
+        3,
+        Duration::from_secs(8),
+    )
+    .unwrap_or_else(|e| f.fail(ctl, ws, sc, "Edit starts editing", &e.0));
+}
+
 /// Clicks the first enabled `button` inside `scope` whose trimmed text is `text` and returns once
 /// the click was delivered (the caller waits for the resulting state).
 pub fn qa_click_button_text(

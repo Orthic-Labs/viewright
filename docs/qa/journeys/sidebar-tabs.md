@@ -1,6 +1,6 @@
 # Sidebar file list and tab strip
 Covers: none · Platforms: both
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/sidebar-tabs/docs/a.md` (bytes `# a.md`, a blank line, `Paragraph holding alpha-token-one and nothing else.`, and a newline), `docs/qa/fixtures/sidebar-tabs/docs/b.md` (the same shape, with `bravo-token-two`), and `docs/qa/fixtures/sidebar-tabs/docs/c.md` (the same shape, with `charlie-token-three`). Each file's text contains only its own token.
 
 Sizes and SHA-256: `a.md` 60 bytes `7e0f6c08fe67115ac7932fb1207cf4c428aab2a91aaeb9f6776e7bf1f6e810d8`; `b.md` 60 bytes `0b9c63d3851747ac69017202e4b0ddc519c65902b088b4c04faaac7f34e5fb39`; `c.md` 64 bytes `bbaa9f854ac920c8edf48879d3f55e781a412264c3ac52306cd929d4091b50d9`.
@@ -32,11 +32,11 @@ Setup for every journey: copy `docs/` with the three fixture files to a scratch 
 | 4 | Click the `b.md` tab. | The page shows only `b.md`. |
 | 5 | Click the `a.md` tab. | The page shows only `a.md`. |
 | 6 | Click the `b.md` tab. | The page shows only `b.md`. |
-| 7 | Click the selected `b.md` tab to focus it, then send `key` `right`. | The page shows only `c.md`. |
+| 7 | Click the selected `b.md` tab. If `dom` does not show it `focused`, press `tab` or `shift+tab` until it is. Then send `key` `right`. | The page shows only `c.md`. |
 
 ## 3. Dragging a tab reorders the strip
 
-For each drag, read the boxes of both tabs with `dom`; both must lie fully inside the window's width. Start at the dragged tab's left edge plus one third of its width (no more than 30 points), at mid height. End at the target tab's left edge plus the stated share of its width, at mid height.
+For each drag, read the boxes of both tabs with `dom`. Within 20 seconds both have a width and height above 0, and both must lie fully inside the window's width. Start at the dragged tab's left edge plus one third of its width (no more than 30 points), at mid height. End at the target tab's left edge plus the stated share of its width, at mid height.
 
 | Step | Do | Expected |
 |---|---|---|

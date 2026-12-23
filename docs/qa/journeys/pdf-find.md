@@ -1,6 +1,6 @@
 # PDF Find: double-space phrases, highlights and regular expressions
 Covers: #370, #91, #100, #245 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/pdf-find/find-spacing.pdf` (journey 1) and `docs/qa/fixtures/pdf-find/find-regex.pdf` (journey 2), the same bytes: 598 bytes, SHA-256 `c719c302a7765e9ae3a0b79fa5e8301e647b5161cd5364019a8a7710b590a2fa`. One page, 612 x 792 pt, whose only text is `Alpha  Beta gamma delta` (two spaces between `Alpha` and `Beta`) in Helvetica 24 pt at x 72, y 700. Use a scratch copy.
 The Turkish and Greek page cases of #370 are journey 3, with a fixture of their own.
 This page runs the same steps on Mac and Windows.
@@ -22,9 +22,9 @@ This page runs the same steps on Mac and Windows.
 | 2 | Press Cmd+F (Ctrl+F on Windows). If the bar does not open, press again (up to three times). | The Find bar opens (`[role="search"][aria-label="Find in document"]`). |
 | 3 | Click `button[aria-label="Regex"]` (title `Regular expression (Alt+R)`). If it is not pressed, click again (up to three times). | The button has `aria-pressed="true"`. |
 | 4 | Click `[aria-label="Find text"]`, select its text, and type `Alp[a-z]+\s+Be[a-z]+`. | The counter reads `1 / 1`. Within 30 s the status `[role="search"][aria-label="Find in document"] [role="status"]` reads exactly `Match 1 of 1`. |
-| 5 | Click the Regex button to turn it off. If the counter does not update, retype the same pattern. | The button has `aria-pressed="false"`. The counter reads `0 / 0`. The status reads exactly `No matches`. |
-| 6 | Click the Regex button to turn it on again. If the counter does not update, retype the pattern. | The button has `aria-pressed="true"`. The counter reads `1 / 1`. The status reads exactly `Match 1 of 1`. |
-| 7 | Select the field's text and type `(Alpha`. | The counter reads `Invalid`, the field is marked invalid, and the status reads exactly `Invalid regular expression`. It is not shown as no match. |
+| 5 | Click the Regex button to turn it off. Do not retype the pattern. | The button has `aria-pressed="false"`. Within 30 s, without retyping, the counter reads `0 / 0`. The status reads exactly `No matches`. |
+| 6 | Click the Regex button to turn it on again. Do not retype the pattern. | The button has `aria-pressed="true"`. Within 30 s, without retyping, the counter reads `1 / 1`. The status reads exactly `Match 1 of 1`. |
+| 7 | Select the field's text and type `(Alpha`. | Within 30 s the counter reads `Invalid`, the field is marked invalid, and the status reads exactly `Invalid regular expression`. It is not shown as no match. |
 | 8 | Compare the SHA-256 of the copy with step 1. | The hash is unchanged. |
 | 9 | Select the field's text and type `.*foo.*bar`. | The counter reads `Too complex`, not `Invalid`: the pattern is valid but could take too long. The window stays responsive. |
 

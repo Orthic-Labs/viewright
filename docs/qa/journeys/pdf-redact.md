@@ -1,7 +1,7 @@
 # Blacking out PDF content
 
 Covers: #372 · Platforms: macOS, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: any PDF with selectable text, in a scratch folder. Record its SHA-256 first.
 
 Redaction removes the content from a new copy. The open file is never written.

@@ -513,6 +513,7 @@ fn link_keeps_draft(h: &Harness) {
                 "return !!document.querySelector({})?.contentDocument?.querySelector('.ProseMirror')",
                 json!(SAFE_FRAME)
             );
+            start_editing(&FAIL, &ctl, &ws, sc);
             frame_click_until(&ctl, &ws, sc, "paragraph (double click)", "#target", true, &editor_open);
 
             // UNVERIFIED: the editor holds focus, so real key events type into it.

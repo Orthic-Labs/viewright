@@ -1,6 +1,6 @@
 # PDF outline entries go to their pages
 Covers: #288 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: a copy of `docs/qa/fixtures/pdf/outline-two-page.pdf` (1200 bytes, SHA-256 `95ee120ac9e6086efc6084aea0c83d8f554848dd2dd8b9a0bb9ccbf2edb21017`). Two pages, 612 x 792 pt. Page 1 text: `Page one marker` (24 pt). Page 2 text: `Page two marker` (24 pt). The outline has two entries: `Chapter One` goes to page 1 and `Chapter Two` goes to page 2.
 
 ## 1. Chapter Two shows page 2, Chapter One shows page 1, the PDF bytes unchanged

@@ -1,6 +1,6 @@
 # Distraction-free reading hides the chrome, and Escape restores it
 Covers: #354 · Platforms: both
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/distraction-free/docs/a.md` (59 bytes, SHA-256 `02672f4d5cf2a2cd44532e3c87ea57f732e706ab626a5f10a2d44b3909fe11c3`): `# Focus journey`, a blank line, `Body paragraph for distraction-free mode.`, and a newline.
 
 "The chrome" is these five, each found by `dom`: the sidebar (`aside`), the toolbar (`.vr-chrome`), the tab strip (`[role="tablist"]`), the document bar (`[data-vr-doc-bar]`) and the title bar status (`[data-vr-doc-status-bar]`). "The document is shown" means `[data-vr-pane-state="active"] .vr-pm-markdown-doc` is present and its text contains `Body paragraph for distraction-free mode.`.

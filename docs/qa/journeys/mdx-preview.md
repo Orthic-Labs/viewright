@@ -1,6 +1,6 @@
 # MDX preview renders, finds and reports errors
 Covers: none · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files (copy into a scratch folder named `docs`):
 - `docs/deck.mdx`: fixture `docs/qa/fixtures/mdx-preview/deck.mdx`, 249 bytes, SHA-256 `a995aa1f97d71f57e8190129a121a14f404ccf8e5789ec6a1709f413e884a2fe`. Its source:
 ```

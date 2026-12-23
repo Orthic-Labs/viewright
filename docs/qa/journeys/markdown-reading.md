@@ -1,6 +1,6 @@
 # Markdown reading width, font size and line spacing
 Covers: #353 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files (copy them to a scratch folder; keep `read.md` in a folder named `docs`):
 - `docs/read.md`: fixture `docs/qa/fixtures/markdown-reading/read.md`, 74 bytes, SHA-256 `0018496d0e1a958c1b6e6a5dea98111155bd66e8296b6243cf9f07106522a006`:
 ```
@@ -32,7 +32,7 @@ CSS variables: read them in the `style` attribute that `dom` gives for `html`. `
 | Step | Do | Expected |
 |---|---|---|
 | 1 | Open `docs/read.md` | Within 90 s the tab is selected: `[data-vr-tab-path][aria-selected="true"]` has a `data-vr-tab-path` ending `/docs/read.md` (either separator). Within 60 s DOC is present. |
-| 2 | `dom` on `html` | The `style` attribute has no `--md-measure`, no `--md-size` and no `--md-leading`. |
+| 2 | `dom` on `html`. If one of the three names below is there, an earlier choice is stored: clear it as in steps 14 to 18, then start again | The `style` attribute has no `--md-measure`, no `--md-size` and no `--md-leading`. |
 | 3 | `dom` on DOC and on the second paragraph; take a screenshot | Record the baseline: paragraph `box` height, and left padding (paragraph `box.x` minus DOC `box.x`). |
 | 4 | Click the Settings button | The dialog `[role="dialog"]` is present. |
 | 5 | Click the "Typography" button in the dialog | The "Markdown font size" slider is present, with the other two. |
@@ -43,7 +43,7 @@ CSS variables: read them in the `style` attribute that `dom` gives for `html`. `
 | 10 | Close the dialog | `[role="dialog"]` is absent. |
 | 11 | Within 30 s, `dom` on `html` | `style` has `--md-size: 28px`, `--md-measure: 480px`, `--md-leading: 1.2`. |
 | 12 | `dom` on DOC and the second paragraph; screenshot | The one-line paragraph's `box` height is 33.6 (28 x 1.2) within 0.6, and differs from step 3. The left padding is greater than in step 3. The text is larger and the column narrower; the words are the same. |
-| 13 | Blocked until a session can restart the app. Restart it in the same data and open `docs/read.md` | Tab and DOC as in step 1. Within 60 s `style` on `html` has `--md-size: 28px`, `--md-measure: 480px`, `--md-leading: 1.2`. The settings document still holds 28, 1.2, 480. |
+| 13 | Blocked until a session can restart the app. Restart it in the same data and open `docs/read.md` | Tab and DOC as in step 1. Within 60 s `style` on `html` has `--md-size: 28px`, `--md-measure: 480px`, `--md-leading: 1.2`. Within 30 s the settings document holds 28, 1.2, 480. |
 | 14 | Open Settings, click "Typography" (if step 13 is blocked, do this in the same run) | The sliders read `28`, `1.2`, `480`. |
 | 15 | Scroll to and click `button[aria-label="Markdown font size: follow Typography"]` (up to 3 clicks, 8 s each) | `style` on `html` no longer has `--md-size`; `markdownFontSizePx` is null or absent in the settings document. The button goes and the readout ends "(follows the settings above)". |
 | 16 | The same with `Markdown line spacing: follow Typography` | `--md-leading` is gone; `markdownLineHeight` is null or absent. Same readout ending. |

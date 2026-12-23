@@ -112,6 +112,7 @@ fn assert_no_alert(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, after: &str) 
 /// (as pdf_edit.rs does for its inline editor: a synthetic Cmd/Ctrl+End is a menu key equivalent in a
 /// hidden webview), then types `marker` with real key events and waits for the editor to show it.
 fn type_marker_at_end(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, marker: &str) {
+    start_editing(&FAIL, ctl, ws, sc);
     ctl.wait_eval(
         &format!("return !!document.querySelector('{CM_CONTENT}')"),
         Duration::from_secs(30),
@@ -313,6 +314,7 @@ fn formats(h: &Harness) {
              if (!last) return false; const r = document.createRange(); r.setStart(last, last.textContent.length); r.collapse(true); \
              const s = getSelection(); s.removeAllRanges(); s.addRange(r); return e.contains(s.anchorNode); }})()"
         );
+        start_editing(&FAIL, &ctl, &ws, sc);
         ctl.wait_eval(&docx_caret, Duration::from_secs(30))
             .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "docx: caret at end of paragraph", &e.0));
         ctl.type_text(" DOCXSAVED")

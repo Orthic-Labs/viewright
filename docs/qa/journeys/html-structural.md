@@ -1,6 +1,6 @@
 # HTML structure: table column, list item and image source change the file only where they should
 Covers: #196 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files, under `docs/qa/fixtures/html-structural/`:
 
 | File | Bytes | SHA-256 |
@@ -23,7 +23,7 @@ Check, in this order:
 
 What is inside the preview frame (page text, the block draft and its editor `.ProseMirror`) is not visible to `dom` or `wait`: check it in a `screenshot` and click it at its place in the picture. For block toolbar buttons, menus and prompts try `dom` first; if it finds nothing, they are drawn inside the frame, so use a `screenshot`. Click a toolbar button up to three times, 8 s each, until the Expected result appears. A menu entry is the enabled button whose text is exactly the quoted words.
 
-Editing: press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows) first. Double-click the element in the Safe frame to open its block draft; if the editor has not appeared after 8 s, double-click again, three times at most. Done in the block draft is `button[aria-label="Done"]`, which is separate from the document's Edit toggle; after it the editor is gone. Save with Cmd+S (Ctrl+S) and wait up to 60 s for the file to match.
+Editing: press Edit (`[data-vr-edit-toggle]`, Cmd+E on Mac, Ctrl+E on Windows) first. Double-click the element in the Safe frame to open its block draft (on Mac an image takes one click); if the editor has not appeared after 8 s, double-click again, three times at most. Done in the block draft is `button[aria-label="Done"]`, which is separate from the document's Edit toggle; after it the editor is gone. Save with Cmd+S (Ctrl+S) and wait up to 60 s for the file to match.
 
 ## 1. Insert table column adds one cell per row and keeps the rest of the file
 | Step | Do | Expected |

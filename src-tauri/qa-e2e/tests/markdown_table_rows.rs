@@ -125,6 +125,8 @@ fn markdown_table_rows(h: &Harness) {
             ctl.wait_eval(&rows_js(3), Duration::from_secs(60))
                 .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "table shows header, apple and pear", &e.0));
 
+            start_editing(&FAIL, &ctl, &ws, sc);
+
             // Insert below pear: 4 rows.
             caret_in(&FAIL, &ctl, &ws, sc, "pear");
             row_command(&ctl, &ws, sc, "Insert below");

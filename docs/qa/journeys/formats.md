@@ -1,7 +1,7 @@
 # Main document formats: open, edit and save
 
 Covers: none · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 
 Sample files, in `docs/qa/fixtures/formats/`:
 
@@ -37,7 +37,7 @@ Sample files, in `docs/qa/fixtures/formats/`:
 | 14 | Check for errors. | No error. |
 | 15 | Click the `doc.docx` row in the sidebar. | Its tab is selected. Within 90 seconds `[data-vr-pane-state="active"] .paged-editor__pages` is there. Within 60 more seconds the active pane (`[data-vr-pane-state="active"]`) shows `Docx hello paragraph`. |
 | 16 | Check for errors. | No error. |
-| 17 | If the Edit toggle reads Edit, press it. Click just past the end of `Docx hello paragraph` on the page and type ` DOCXSAVED` (leading space). | Within 15 seconds the active pane shows `DOCXSAVED`. |
+| 17 | If the Edit toggle reads Edit, press it. Click just past the end of `Docx hello paragraph` on the page. When the text cursor is there, type ` DOCXSAVED` (leading space). | The text cursor shows within 30 seconds. Within 15 seconds of typing the active pane shows `DOCXSAVED`. |
 | 18 | Press Cmd+S or Ctrl+S. Read `docs/doc.docx` from disk. | Within 90 seconds the file differs from the original and is not empty. It starts with the bytes `50 4B 03 04` and contains the end record `50 4B 05 06`. |
 | 19 | Look at the tab. Check for errors. | Within 30 seconds the dirty dot is gone. No error. |
 | 20 | List the saved file's entries (for example `unzip -l docs/doc.docx`). | `[Content_Types].xml`, `_rels/.rels` and `word/document.xml` are all there. |
@@ -58,8 +58,12 @@ Sample files, in `docs/qa/fixtures/formats/`:
 
 ## Also check by eye
 
-- After each save the dirty dot is gone and the title bar shows `Saved`.
+- After each save the title bar shows `Saved`. For `edit.md` and `note.txt` the dirty dot is evidence only (steps 7 and 12).
 - The saved `doc.docx` is a whole ZIP: it starts with `PK` 0x03 0x04 and has an end-of-central-directory record (`PK` 0x05 0x06).
 - The site-root notice reads `Site root not detected — root-relative links may not load.` and has a `Choose site root…` button.
 - `page.html` shows the heading `Hello page` and the paragraph `para`.
 - `deck.mdx` shows the heading `MDX preview heading` and the paragraph `mdx body paragraph`.
+
+## Not observable from outside
+
+- That `pic.png` is decoded, with its natural width above 0: judged only from the screenshot.

@@ -1,7 +1,7 @@
 # Printing from Windows
 
 Covers: #390 · Platforms: Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: any short Markdown file with one heading and one paragraph, in a scratch folder
 
 On Windows, printing opens a second window titled "ViewRight Print" that shows the document and then opens the system print panel. The window starts hidden and must show itself.

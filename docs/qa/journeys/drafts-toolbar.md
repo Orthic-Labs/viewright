@@ -1,6 +1,6 @@
 # Unsaved edits, the close prompt, draft restore and toolbar popovers
 Covers: none · Platforms: both
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: `docs/qa/fixtures/drafts-toolbar/docs/draft.md` (bytes `# Title`, a blank line, `first paragraph`, and a newline), and `docs/qa/fixtures/drafts-toolbar/docs/note.txt` (bytes `plain note text` and a newline). Markers typed during the journeys: `VRQA-draft-4b1e07` into `draft.md`, and `VRQA-restore-9d2c55` into `note.txt`. Auto save is off by default, so an edit stays unsaved until the user saves it.
 
 Sizes and SHA-256: `draft.md` 25 bytes `2073464072302b63f5606a3c12b2d2851d1a7ca5973abf98d7d6e2a2ee5f2bb8`; `note.txt` 16 bytes `c36454ffc620ecc4dbab11bd3bcb763bee8598ddb443fedba6a57f303a0d2806`.

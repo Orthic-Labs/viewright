@@ -1,6 +1,6 @@
 # Markdown table row commands reach the saved file
 Covers: #374 · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 Sample files: `docs/table.md` (fixture `docs/qa/fixtures/markdown-table-rows/table.md`, 93 bytes, SHA-256 `2190f6d336f42efe87c978593ddcaaf53ef763eeb6131dc3e2f0ff910a8816f0`). Copy it into a scratch folder named `docs`:
 ```
 # Table journey
@@ -32,7 +32,7 @@ Selectors:
 | 7 | Click the "pear" cell | The caret is in "pear". |
 | 8 | Click "Row", then "Delete row" | Within 10 s there are 4 rows: header, empty, "apple", empty. |
 | 9 | Press Cmd+S | Within 60 s the file on disk differs from the fixture. Within 20 s the dirty dot is absent and the title bar status reads "Saved". |
-| 10 | Read `docs/table.md`; take the lines that, after leading spaces, start with `|`; split each at `|` and trim the cells | Exactly 5 lines: `Name, Qty`; a delimiter row where every cell contains `---`; a row whose cells are all empty; `apple, 1`; a row whose cells are all empty. |
+| 10 | Read `docs/table.md`; take the lines that, after leading spaces, start with `\|`; split each at `\|` and trim the cells | Exactly 5 lines: `Name, Qty`; a delimiter row where every cell contains `---`; a row whose cells are all empty; `apple, 1`; a row whose cells are all empty. |
 | 11 | Check the rest of the file | It contains `# Table journey` and `Closing paragraph.`. `pear` appears nowhere. |
 
 ## Not observable from outside

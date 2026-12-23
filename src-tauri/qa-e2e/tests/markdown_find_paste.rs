@@ -463,6 +463,7 @@ fn markdown_newline_paste_undo(h: &Harness) {
             close_find(&ctl, &ws, sc);
 
             // b. Enter splits the target paragraph; the new paragraph appears within the budget.
+            start_editing(&FAIL, &ctl, &ws, sc);
             place_caret_in_target(&ctl, &ws, sc);
             let before = para_count(&ctl, &ws, sc);
             let started = Instant::now();

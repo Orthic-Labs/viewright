@@ -1,7 +1,7 @@
 # Image viewer: keyboard focus, brightness save, reopen and dirty close
 
 Covers: #356, #228, #172, #246 (image part) · Platforms: Mac, Windows
-App state: run on the installed app's real data under a snapshot, and restore and verify it afterwards (`docs/TESTING.md`, data rule). Never use a separate Home folder, profile or data folder.
+App state: run `viewright-dev` in a `right-ctl qa` session, which sets the app's data aside and puts it back. `../README.md` says how, and holds the shared steps and time limits. Never use a separate Home folder, profile or data folder.
 
 Sample files:
 - `docs/qa/fixtures/image-save-focus/docs/pic.png` (460 bytes, SHA-256 `a377686c2758b6168f62eff019e8675afc214161a7f766db43945cefc9bf65ba`): a 16 × 8 pixel 8-bit RGB PNG, no interlace. The pixel at column x, row y is RGB (x × 16, y × 32, 160): red rises left to right, green rises top to bottom, blue is 160.
@@ -18,7 +18,9 @@ Start every journey with a new copy of `pic.png` in a new scratch folder `docs`,
 
 **The viewer's Tab stops** are the enabled, visible controls found by `[data-vr-image-host] :is(button, select, input, textarea, [tabindex])` with a `tabindex` not below 0, in page order. An open tool panel comes before the row of buttons. There is at least one.
 
-**Walk the controls** means: take each Tab stop in order and reach it with `tab` or `shift+tab`, within (number of stops + 8) presses. On each one, within 3 seconds, `dom` `{"selector": "[data-vr-image-host] :focus-visible", "styles": ["box-shadow"]}` finds it, and its `box-shadow` contains `36, 111, 96` (the copper `#246f60`) and `2px`.
+**Reach** a control means: press `tab` or `shift+tab` until it has the focus, within (number of Tab stops + 8) presses.
+
+**Walk the controls** means: reach each Tab stop in order. On each one, within 3 seconds, `dom` `{"selector": "[data-vr-image-host] :focus-visible", "styles": ["box-shadow"]}` finds it, and its `box-shadow` contains `36, 111, 96` (the copper `#246f60`) and `2px`.
 
 ## 1. Every image viewer control is reached by Tab and shows the focus ring
 
@@ -47,7 +49,7 @@ Start every journey with a new copy of `pic.png` in a new scratch folder `docs`,
 | Step | Do | Expected |
 |---|---|---|
 | 1 | Do the common steps. | Focus is inside the viewer. |
-| 2 | Reach `Adjust` by keyboard and press `enter`. | `button[aria-label="Adjust"]` has `aria-pressed="true"`. The slider labelled `Brightness` is on screen within 20 seconds. |
+| 2 | Reach `Adjust` by keyboard and press `enter`. | Within 10 seconds `button[aria-label="Adjust"]` has `aria-pressed="true"`. The slider labelled `Brightness` is on screen within 20 seconds. |
 | 3 | `dom` the `box` of the `Brightness` slider's `input[type="range"]`. `drag` from 50% to 90% of its width, at half its height. | Within 10 seconds its `.rk-iv-slider-value` reads a number above 100. |
 | 4 | `dom` the tab and the Undo button. | Within 30 seconds `[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]` is present and the title bar shows `.vr-save`. Within 10 seconds `[data-vr-image-host] button[aria-label="Undo last edit"]` is enabled. |
 | 5 | Walk the controls. | Every stop shows the copper ring. `Undo last edit` is among the stops. |
@@ -107,9 +109,9 @@ It checks: still 16 × 8; every pixel opaque; no channel more than 1 below the o
 
 | Step | Do | Expected |
 |---|---|---|
-| 1 | Do the common steps. Reach `Adjust` by keyboard, press `enter`, and drag `Brightness` as in journey 3, step 3. | The slider reads above 100. The dirty indicator is on the selected tab and `Undo last edit` is enabled. |
+| 1 | Do the common steps. Reach `Adjust` by keyboard, press `enter`, and drag `Brightness` as in journey 3, step 3. | Within 10 seconds `Adjust` has `aria-pressed="true"`. The slider is on screen within 20 seconds and reads above 100 within 10 seconds of the drag. Within 30 seconds the dirty indicator is on the selected tab. Within 10 seconds `Undo last edit` is enabled. |
 | 2 | Press `cmd+w` (`ctrl+w` on Windows). | Within 20 seconds `[role="alertdialog"][aria-label="Save changes?"]` is present. |
-| 3 | Click the dialog's `Cancel` button. | Within 20 seconds the dialog is gone. The `pic.png` tab is still selected and still has the dirty indicator. |
+| 3 | Click the dialog's `Cancel` button. | Within 20 seconds the dialog is gone. Within 10 seconds the `pic.png` tab is selected, and within 10 seconds it has the dirty indicator. |
 | 4 | Press `cmd+w` (`ctrl+w`) again. | Within 20 seconds the `Save changes?` dialog is back. |
 | 5 | Click the dialog's `Don't save` button. | Within 30 seconds no `[data-vr-tab-path]` ends `/docs/pic.png`. |
 | 6 | Take the file's SHA-256. | It equals the sample's: the file is byte for byte unchanged. |
