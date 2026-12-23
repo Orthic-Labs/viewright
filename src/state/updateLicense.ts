@@ -2,7 +2,9 @@ import { nativeIpc, openExternal } from "@rightkit/document-core/state/tauriBrid
 import { createLicenseClient, type LicenseClient } from "@rightkit/license";
 import {
   createPersistedCheckCache,
-  isNewerVersion as semverIsNewer,
+  isNewerVersion,
+  parseVersion,
+  proUpdateVersion,
   type AutoUpdateStatus,
   type CheckCacheStore,
   type PersistedCheckResult,
@@ -105,17 +107,6 @@ function fetchCurrentReleaseStatus() {
   return updates().releaseStatus();
 }
 
-async function latestProUpdateVersion(): Promise<string | null> {
-  try {
-    const status = await fetchCurrentReleaseStatus();
-    return status.updateVersion && isNewerVersion(status.updateVersion, APP_VERSION)
-      ? status.updateVersion
-      : null;
-  } catch {
-    return null;
-  }
-}
-
 // ── Last-known-good update-check cache (@rightkit/app-update createPersistedCheckCache). A
 //    network hiccup after an earlier good check shows that result instead of "failed". Only
 //    results that need no process-local handle are persisted. ──
@@ -176,7 +167,7 @@ function applyCached(
 
 async function resultFromCheck(view: UpdateCheckView): Promise<UpdateCheckResult> {
   if (!view.available) {
-    const nudge = await latestProUpdateVersion();
+    const nudge = await proUpdateVersion({ currentVersion: APP_VERSION, readStatus: fetchCurrentReleaseStatus });
     return nudge
       ? { state: "license-required", tier: "update", version: nudge }
       : { state: "current", tier: null, version: APP_VERSION };
@@ -248,8 +239,8 @@ async function checkPublicReleaseFallback(
   try {
     const status = await fetchCurrentReleaseStatus();
     const version = status.patchVersion?.trim() ?? "";
-    if (!version || !isNewerVersion(version, APP_VERSION)) {
-      if (status.updateVersion && isNewerVersion(status.updateVersion, APP_VERSION)) {
+    if (!version || !isNewerThanRunning(version)) {
+      if (status.updateVersion && isNewerThanRunning(status.updateVersion)) {
         setLatestVersion(status.updateVersion);
         setLatestTier?.("update");
         setUpdateState("license-required");
@@ -276,8 +267,8 @@ async function checkPublicReleaseFallback(
 
 async function relaunchAfterInstall(): Promise<void> {
   try {
-    const { relaunch } = await import("@tauri-apps/plugin-process");
-    await relaunch();
+    // The native host sequences the exit and restart; it refuses unless this install completed.
+    await updates().relaunch();
   } catch {
     /* the host may already be restarting; the install itself succeeded */
   }
@@ -407,11 +398,7 @@ export async function checkForBackgroundUpdate(): Promise<{
     : null;
 }
 
-/** Package semver compare, but an unparseable version never counts as newer (it throws on garbage). */
-function isNewerVersion(candidate: string, current: string): boolean {
-  try {
-    return semverIsNewer(candidate, current);
-  } catch {
-    return false;
-  }
+/** Published isNewerVersion throws on garbage; an unparseable version never counts as newer here. */
+function isNewerThanRunning(candidate: string): boolean {
+  return parseVersion(candidate) !== null && parseVersion(APP_VERSION) !== null && isNewerVersion(candidate, APP_VERSION);
 }

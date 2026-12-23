@@ -21,7 +21,7 @@ use rightkit_pdf::font::FontCatalog;
 use rightkit_pdf::inspect::page_graph_from_bytes;
 use rightkit_pdf::model::{document_sha256, PdfFontCatalogEntry};
 use rightkit_pdf::save::{
-    expected_text_checks, resolve_commit, select_compose_base, stage_prepared_save,
+    expected_text_checks, resolve_commit, select_compose_base, stage_prepared_save_against_base,
 };
 
 // Re-exported so `commands::*` keeps exposing the same names it did before the extraction —
@@ -318,11 +318,12 @@ pub async fn prepare_pdf_save(
             }),
         );
 
-        let staged = stage_prepared_save(
+        let staged = stage_prepared_save_against_base(
             &tokens,
             &request.source_path,
             &request.expected_source_sha256,
             &actual_source_sha256,
+            base,
             composed.bytes,
             composed.affected_pages,
             expected_text,
