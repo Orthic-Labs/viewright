@@ -25,7 +25,7 @@ Data rule for journeys (Adrian, 2026-11-03, GC-A10): they run on real data. `rig
 | Version, identity and update-channel facts | `pnpm release:truth` |
 | Checkout and update routes in `functions/` | `scripts/qa-functions-consolidation.mjs` (suite `checkout-http`) |
 
-There is no `pnpm test` yet: no frontend test exists since 3 November 2026. Add the script with the first one, so an empty run never passes for a test. In Rust, only the command-line tool has tests below the journeys (two, in `src-tauri/cli/src/main.rs`).
+`pnpm test` runs the frontend tests in `src`. The first one, the restart after an update (`src/settings/publishedSections.test.tsx`), has not run yet: its packages come with the lockfile refresh after the RightKit release. In Rust, only the command-line tool has tests below the journeys (two, in `src-tauri/cli/src/main.rs`).
 
 ## Journeys
 
@@ -48,6 +48,23 @@ How a run works:
 - The Mac PDF reader's own password prompt.
 - Speed and memory of the installed app.
 - Printing on paper.
+
+## Checks the Go journeys cannot make yet
+
+The journeys in `qa/go/journeys` replace the Rust journeys one for one: 65 of 65 are written and compile, none has been run yet. A plain `go test` skips them all: a run that wants them sets `VIEWRIGHT_QA_JOURNEYS=1`. They drive `viewright-dev` through `right-ctl qa`, which takes no page script. Eight checks need something it does not answer. Their Rust journeys were removed with the rest of the test build, so no test makes these checks now.
+
+| Go test | Check | Why | Removed Rust test that made it |
+|---|---|---|---|
+| `TestUnsavedTextEditIsRestoredAfterRelaunch` | the draft is stored before the app stops | the storage key holds the file's path, and only fixed keys can be read | `drafts_toolbar.rs` `unsaved_text_edit_is_restored_after_relaunch` |
+| `TestPDFTextEditSavesThroughTheRealEngine` | page 1 is not rotated before the edit | the engine's page rotation is not shown | `pdf_edit.rs` `pdf_text_edit_saves_through_the_real_engine` |
+| `TestPDFUndoAndRedoAfterZoomChanges` | the app log has no history error | the log cannot be read | `pdf_reading.rs` `pdf_undo_and_redo_after_zoom_changes` |
+| `TestShellStaysResponsiveAndDrivesSidebarAndTabs` | the window has its earlier size and place after two maximise toggles | window size and place are not reported | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+| same | a file on a private pasteboard pastes as that one path | no private pasteboard | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+| same | an image on it pastes as a temporary PNG | same | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+| same | an empty one pastes nothing | same | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+| same | the system pasteboard's names are refused | same | `shell.rs` `shell_stays_responsive_and_drives_sidebar_and_tabs` |
+
+Orders `right-ctl qa` lacks for them: storage by key prefix, app log, window size and place, private pasteboard, PDF page rotation. The restore of the draft itself is checked on screen.
 
 ## Files a journey may touch
 
