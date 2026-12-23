@@ -347,9 +347,7 @@ func (s *Session) CaretIn(target any) Caret {
 // OpenFile hands a document to the app and waits up to 90 s until its tab is the active one.
 func (s *Session) OpenFile(path string) {
 	s.T.Helper()
-	if err := s.door.OpenFile(path); err != nil {
-		s.T.Fatalf("open %s: %v", path, err)
-	}
+	s.Command("open", path)
 	s.WaitActiveTab("/"+lastElement(path), 90*time.Second)
 }
 

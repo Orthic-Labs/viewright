@@ -62,9 +62,9 @@ func markdownReadingGeometry(s *vr.Session) markdownReadingLayout {
 	return markdownReadingLayout{Size: m.Style["font-size"], LineHeight: lh, Width: m.Box.Width}
 }
 
-func markdownReadingWaitOpen(s *vr.Session) {
+func markdownReadingWaitOpen(s *vr.Session, path string) {
 	s.T.Helper()
-	s.OpenFile(s.Write("docs/read.md", []byte(markdownReadingSource)))
+	s.OpenFile(path)
 	s.WaitActiveTab("/docs/read.md", 90*time.Second)
 	s.WaitFor(markdownReadingDoc, "present", 60*time.Second)
 }
@@ -136,7 +136,7 @@ func TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile(t *testing.
 		mdPath := s.Write("docs/read.md", []byte(markdownReadingSource))
 		before := s.Read(mdPath)
 
-		markdownReadingWaitOpen(s)
+		markdownReadingWaitOpen(s, mdPath)
 		baseline := markdownReadingGeometry(s)
 
 		// Size to the maximum (28px), spacing and width to the minimum (1.2, 480px).

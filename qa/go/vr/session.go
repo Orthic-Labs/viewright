@@ -1,14 +1,17 @@
+// Package vr drives ViewRight's test entry (viewright-dev) from outside, through `right-ctl qa`.
+// The app takes no page script: a check reads what the app answers, or the bytes on disk.
 package vr
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/bogusyogi/rightkit/qa/go/rightctl"
 )
 
 // Selectors that more than one journey uses.
@@ -37,12 +40,15 @@ type Session struct {
 	T        *testing.T
 	Dir      string // scratch folder for the documents the journey opens
 	Evidence string // screenshots, kept after the run
-	door     Door
+	app      *rightctl.Session
 	options  Options
 }
 
-// Run opens a session, accepts the terms, runs the journey and closes the session. The run fails
-// when the user's data was not put back.
+// Run opens a session, accepts the terms and runs the journey. The session closes with the test,
+// which fails when the user's data was not put back.
+//
+// VIEWRIGHT_QA_BIN names viewright-dev, VIEWRIGHT_QA_RIGHT_CTL the right-ctl program and
+// VIEWRIGHT_QA_EVIDENCE the folder for the run's screenshots. Every path is absolute.
 func Run(t *testing.T, options Options, journey func(*Session)) {
 	t.Helper()
 	if options.Width == 0 {
@@ -51,29 +57,22 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 	if options.Height == 0 {
 		options.Height = 900
 	}
-	evidence := os.Getenv("VIEWRIGHT_QA_EVIDENCE")
-	if !filepath.IsAbs(evidence) {
-		t.Fatal("VIEWRIGHT_QA_EVIDENCE must name an absolute folder for the run's screenshots")
-	}
-	evidence = filepath.Join(evidence, t.Name())
-	if err := os.MkdirAll(evidence, 0o755); err != nil {
-		t.Fatal(err)
-	}
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	door, err := openDoor(options.Visible)
-	if err != nil {
-		t.Fatalf("open viewright-dev: %v", err)
+	config := rightctl.Config{
+		App:          "viewright",
+		RightCtl:     os.Getenv("VIEWRIGHT_QA_RIGHT_CTL"),
+		AppExe:       os.Getenv("VIEWRIGHT_QA_BIN"),
+		EvidenceRoot: os.Getenv("VIEWRIGHT_QA_EVIDENCE"),
+		Visible:      options.Visible,
 	}
-	s := &Session{T: t, Dir: dir, Evidence: evidence, door: door, options: options}
+	s := &Session{T: t, Dir: dir, Evidence: filepath.Join(config.EvidenceRoot, t.Name()), options: options}
+	s.app = rightctl.Open(t, config, t.Name())
 	t.Cleanup(func() {
 		if t.Failed() {
 			s.tryScreenshot("failure")
-		}
-		if err := door.Close(); err != nil {
-			t.Errorf("close the session: %v", err)
 		}
 	})
 	s.start()
@@ -116,18 +115,23 @@ func (s *Session) AcceptTerms() {
 // Restart ends the app and starts it again on the same data.
 func (s *Session) Restart() {
 	s.T.Helper()
-	if err := s.door.Restart(); err != nil {
-		s.T.Fatalf("restart the app: %v", err)
-	}
+	s.app.Restart()
 	s.start()
 }
 
 // Try sends one order and returns a refusal instead of failing the journey.
 func (s *Session) Try(method string, params map[string]any) (json.RawMessage, error) {
-	if params == nil {
-		params = map[string]any{}
+	return s.app.Do(method, params)
+}
+
+// Command runs one of the app's own typed commands and returns its answer.
+func (s *Session) Command(name string, args ...string) json.RawMessage {
+	s.T.Helper()
+	reply, err := s.app.Command(append([]string{"command", name}, args...)...)
+	if err != nil {
+		s.T.Fatalf("command %s: %v", name, err)
 	}
-	return s.door.Do(method, params)
+	return reply
 }
 
 // Do sends one order; a refusal fails the journey.
@@ -195,20 +199,21 @@ func (s *Session) tryScreenshot(name string) {
 }
 
 func (s *Session) screenshot(name string) ([]byte, error) {
-	reply, err := s.Try("screenshot", map[string]any{"inline": true})
+	reply, err := s.Try("screenshot", nil)
 	if err != nil {
 		return nil, err
 	}
-	var picture struct {
-		PNG []byte `json:"data"` // base64
+	var saved struct {
+		Path string `json:"path"`
 	}
-	if err := json.Unmarshal(reply, &picture); err != nil {
+	if err := json.Unmarshal(reply, &saved); err != nil {
 		return nil, err
 	}
-	if len(picture.PNG) == 0 {
-		return nil, fmt.Errorf("the reply holds no picture")
+	png, err := os.ReadFile(saved.Path)
+	if err != nil {
+		return nil, err
 	}
-	return picture.PNG, os.WriteFile(filepath.Join(s.Evidence, name+".png"), picture.PNG, 0o644)
+	return png, os.WriteFile(filepath.Join(s.Evidence, name+".png"), png, 0o644)
 }
 
 // PageError is one uncaught error or rejected promise of the page.
