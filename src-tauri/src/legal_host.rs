@@ -27,7 +27,12 @@ const LEGACY_KEYS: LegacyReceiptKeys = LegacyReceiptKeys {
 
 /// Today's receipt from the settings document. Read-only; nothing is written or removed.
 fn legacy_record() -> Option<LegalRecord> {
-    LEGACY_KEYS.record_in(&crate::commands::settings::stored_settings()?)
+    LEGACY_KEYS.record_in(
+        &crate::document_host::older_settings()
+            .stored_object()
+            .ok()
+            .flatten()?,
+    )
 }
 
 /// The legal receipt service over `legal-receipt.json`. A failure here must fail startup: an

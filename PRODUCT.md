@@ -80,8 +80,8 @@ without uploading files to the cloud, and without an account.
 | HTML       |  ✓   |  ✓   | `rightkit/packages/html-editor`, `rightkit/packages/document-workspace` (interactive, safe, source drawer) |
 | DOCX       |  ✓   |  ✓   | `rightkit/packages/docx-editor`, DOCX pane in `rightkit/packages/document-workspace` |
 | Images     |  ✓   |  ✓   | `rightkit/packages/media-ui` (image editor) |
-| PDF        |  ✓   |  ✓ (scoped) | `rightkit/packages/pdf-ui`, `rightkit/packages/document-workspace/src/documents/pdf/`; native `rightkit/crates/rightkit-pdf` (source graph, fonts, sparse compose, forms, two-phase save); OCR `rightkit/crates/rightkit-ocr`, called from `src-tauri/src/commands/ocr.rs`; `src/documents/pdf/pdfWorker.ts` in this repo |
-| Web URL    |  ✓   |  no  | sandboxed frame for any http or https address, including localhost (`rightkit/packages/document-core/src/index.ts` exports; `src-tauri/src/commands/pdf_adapter.rs` is PDF only) [not rechecked: exact file] |
+| PDF        |  ✓   |  ✓ (scoped) | `rightkit/packages/pdf-ui`, `rightkit/packages/document-workspace/src/documents/pdf/`; native `rightkit/crates/rightkit-pdf` (source graph, fonts, sparse compose, forms, two-phase save); OCR `rightkit/crates/rightkit-ocr`, called from `rightkit/crates/rightkit-document-workspace/src/tauri_host/ocr.rs`; `src/documents/pdf/pdfWorker.ts` in this repo |
+| Web URL    |  ✓   |  no  | sandboxed frame for any http or https address, including localhost (`rightkit/packages/document-core/src/index.ts` exports; `rightkit/crates/rightkit-document-workspace/src/tauri_host/pdf_adapter.rs` is PDF only) [not rechecked: exact file] |
 
 ### Per-surface receipts
 
@@ -118,7 +118,7 @@ without uploading files to the cloud, and without an account.
 - Edit PDF mode: `usePdfEditor.ts` in the same package. The native editor core (`rightkit/crates/rightkit-pdf`) owns the source graph, font catalog and embedding checks, sparse content-stream composition, and the two-phase save (candidate composed and structurally verified, then atomic commit). A failure before commit writes nothing.
 - Forms, signature, page moves/turns/deletes and redaction: built in `rightkit/crates/rightkit-pdf` (`src/forms.rs`, `src/host/forms_fill.rs`) and checked on Mac in `docs/qa/ACCEPTANCE.md`; Windows not run.
 - Annotations: FreeText, Highlight, Stamp and Ink, sharing one command history with source-text edits.
-- OCR: per-page and whole-document recognition into a searchable, selectable text layer. The native backends are Apple Vision on macOS and Windows.Media.Ocr on Windows, in `rightkit/crates/rightkit-ocr`, called from `src-tauri/src/commands/ocr.rs`.
+- OCR: per-page and whole-document recognition into a searchable, selectable text layer. The native backends are Apple Vision on macOS and Windows.Media.Ocr on Windows, in `rightkit/crates/rightkit-ocr`, called from `rightkit/crates/rightkit-document-workspace/src/tauri_host/ocr.rs`.
 - Not built: paragraph reflow and neighbor-aware layout, base-page image/vector editing, page insert, RTL/vertical/complex-script shaping (`docs/FEATURES.md` → PDF → Not built).
 
 ---
@@ -128,7 +128,7 @@ without uploading files to the cloud, and without an account.
 - **Tab-first shell.** Recently used tabs stay mounted under a weighted budget of 8 (`rightkit/packages/document-workspace/src/app/tabMountPolicy.ts`, `LIVE_TAB_LIMIT`); inactive panes are kept out of the way so WebView2 iframes do not reload. [doc — `docs/ARCHITECTURE.md`; older record in `git show 6d6e9262:state.md`.]
 - **MRU tab close.** Closing the active tab focuses the most-recently-used still-open tab, VS Code's `focusRecentEditorAfterClose` default [doc — the old `useDocuments.ts` cite is gone; not rechecked].
 - **Session restore.** Setting `restoreSession: true` by default (`rightkit/packages/document-core/src/settings/settings.tsx:114`). [code]
-- **Explorer sidebar.** Pinned, Recent and Locations sections in `rightkit/packages/document-workspace/src/app/Sidebar.tsx`; open tabs are a titlebar strip. [code]
+- **Explorer sidebar.** Pinned, Recent and Locations sections in `src/app/Sidebar.tsx`; open tabs are a titlebar strip. [code]
 - **Command palette + shortcuts** [code — `rightkit/packages/document-workspace/src/app/useGlobalShortcuts.ts`; the line numbers in the earlier revision are stale, and the list below was not rechecked line by line]:
   - `Ctrl+N` new doc; `Ctrl+O` open dialog; `Ctrl+Shift+P` command palette
   - `Ctrl+Shift+F` distraction-free reading; `Ctrl+0` reset zoom
@@ -144,8 +144,8 @@ without uploading files to the cloud, and without an account.
 - **Clipboard paste** [code — `src-tauri/src/commands/clipboard.rs`]: files (CF_HDROP → broker grant), image (CF_DIB → `dib_to_bmp` → temp `.bmp` in `%TEMP%/viewright-clipboard/`), text (CF_UNICODETEXT → new untitled draft).
 - **Paste image as base64 data URI in source editor** [doc — the old `sourceFormatting.ts` cite is gone]: returns an inline `<img>` for HTML and a Markdown image for Markdown, so pasted screenshots are self-contained.
 - **Drag-drop** with diagnostics [code: `src-tauri/src/lib.rs`, `grant_dropped_file_paths`]: dropped files grant through the broker and emit `open-file` events.
-- **Look and accent** [code: `rightkit/packages/document-core/src/settings/themes.ts`, `settings.tsx`]. Looks: `suite-light` (Light) and `suite-dark` (Dark); an Auto setting follows the OS and is the default for new installs. Nine accent presets (Green is the default interface accent; the wordmark's "RIGHT" is blue). Ids saved by earlier versions move to the matching look.
-- **Bundled fonts** [code — `rightkit/packages/document-core/src/settings/fonts.ts`]: Sentient, Source Serif 4, Newsreader (serif); Switzer, Inter, Geist (sans); Spline Sans Mono, JetBrains Mono (mono). Stack defaults: `--font-sans: "Inter"`, `--font-serif: "Sentient"` in `src/styles/index.css`.
+- **Look and accent** [code: `src/theme/appearance.ts`, `rightkit/packages/document-core/src/settings/settings.tsx`]. Looks: `suite-light` (Light) and `suite-dark` (Dark); an Auto setting follows the OS and is the default for new installs. Nine accent presets (Green is the default interface accent; the wordmark's "RIGHT" is blue). Ids saved by earlier versions move to the matching look.
+- **Bundled fonts** [code — `src/theme/appearance.ts`]: Sentient, Source Serif 4, Newsreader (serif); Switzer, Inter, Geist (sans); Spline Sans Mono, JetBrains Mono (mono). Stack defaults: `--font-sans: "Inter"`, `--font-serif: "Sentient"` in `src/styles/index.css`.
 - **Typography roles** (Adrian's decision 2026-08-09, supersedes the Switzer chrome default): application chrome is set in **Inter** — chosen over Switzer/Geist because dense 16px UI wants a neutral screen face rather than a display one, and over `system-ui` because ViewRight ships screenshot/contrast regression lanes that need deterministic cross-platform rendering and the Right suite shares one designed chrome. **Monospace (Spline Sans Mono) is an ACCENT role only** — file paths, keyboard shortcuts, technical badges, encodings, hashes, and code. Mono-as-chrome-default was what made the app read as a terminal. Document text keeps its own typography: DOCX uses DOCX fonts, HTML uses CSS, PDF owns its own, and Markdown/TXT use fixed Sentient reading typography. Settings font selection applies to ViewRight's interface; bundled and system families remain user-selectable there. Switzer stays bundled and user-selectable.
 - **Icons** (Adrian's decision 2026-08-09): **Phosphor** is the canonical UI icon vocabulary — matches HeardRight, so the Right suite shares one icon language (`@phosphor-icons/react` is a dependency of `rightkit/packages/document-core`); `regular` weight for chrome, `fill` for active states. Custom SVG is permitted only for product-specific concepts with no standard glyph (notably the per-format `FileTypeIcon` badges, which are a product feature drawn once in RightKit).
 
@@ -172,21 +172,21 @@ Not built: filesystem-wide search, live cross-origin DOM search. [doc]
 The renderer cannot manufacture file access. Every command that touches a file path
 flows through `PathBroker`. [code]
 
-### Trust model — verified by reading `src-tauri/src/path_broker.rs` and `rightkit/crates/rightkit-tauri-shell/src/broker.rs`
+### Trust model — verified by reading `rightkit/crates/rightkit-document-workspace/src/tauri_host/path_broker.rs` and `rightkit/crates/rightkit-tauri-shell/src/broker.rs`
 
-`src-tauri/src/path_broker.rs` is a 133-line adapter over the shared broker in `rightkit/crates/rightkit-tauri-shell/src/broker.rs`. The rules below are implemented there.
+`rightkit/crates/rightkit-document-workspace/src/tauri_host/path_broker.rs` is a 175-line adapter over the shared broker in `rightkit/crates/rightkit-tauri-shell/src/broker.rs`. The rules below are implemented there.
 
 - **The renderer holds opaque tokens, never raw paths.** The struct exposes
   `grant_known_token` (one-shot recent-file token), `grant_stream_token` (one live
   per file, drop-on-regrant), and `require_existing_file`/`require_write_target`
-  (path normalization + allowed-set check). [code — `src-tauri/src/path_broker.rs`]
-- **`grant_existing_file_path` is an internal method on the broker struct** (`src-tauri/src/path_broker.rs:50`),
-  not a Tauri command. The only grant commands registered in `src-tauri/src/lib.rs:463-465` are
+  (path normalization + allowed-set check). [code — `rightkit/crates/rightkit-document-workspace/src/tauri_host/path_broker.rs`]
+- **`grant_existing_file_path` is an internal method on the broker struct** (`rightkit/crates/rightkit-document-workspace/src/tauri_host/path_broker.rs`),
+  not a Tauri command. The only grant commands registered in `src-tauri/src/lib.rs` are
   `grant_known_file_token`, `open_linked_document`, `regrant_saved_target`.
 - **`open_linked_document`** refuses to grant a target when `from` is provided and
   isn't already granted; when `from` is absent, `target` is treated as user-typed
   text in a ViewRight-owned surface (Open URL dialog, clipboard paste) — the same
-  trust level as a native open dialog. [code — `src-tauri/src/commands/dialogs.rs:114-130`]
+  trust level as a native open dialog. [code — `rightkit/crates/rightkit-document-workspace/src/tauri_host/dialogs.rs`]
 - **`regrant_saved_target`** refuses any path outside the last 8 written targets
   (`WRITE_TARGET_RING_CAP = 8`, `rightkit/crates/rightkit-tauri-shell/src/broker.rs:21`). It cannot be used to grant
   an arbitrary file.
@@ -460,4 +460,4 @@ publishing.
   access per file via three purpose-scoped commands. No remote telemetry, no cloud
   upload, no analytics. The network is used only for updates, license checks and
   web content you open. Diagnostics are local and toggleable. Open the repo and read
-  `src-tauri/src/path_broker.rs` and `rightkit/crates/rightkit-tauri-shell/src/broker.rs`."
+  `rightkit/crates/rightkit-document-workspace/src/tauri_host/path_broker.rs` and `rightkit/crates/rightkit-tauri-shell/src/broker.rs`."

@@ -21,8 +21,8 @@
 //! * The root is *inferred*, never unbounded: `infer_site_root` walks up from the document
 //!   looking for project markers and refuses to stop on the user's home directory, a filesystem
 //!   root, or anything shallower than the document's own folder.
-//! * Tokens are opaque and per-tab. [`crate::path_broker::PathBroker::revoke_site_root`] drops one
-//!   when its tab closes, and a dropped token never becomes valid again.
+//! * Tokens are opaque and per-tab. [`PathBroker::revoke_site_root`] drops one when its tab
+//!   closes, and a dropped token never becomes valid again.
 //! * Every request is percent-decoded, refused when it carries `..`, a root or a prefix component,
 //!   canonicalized, and re-checked against the canonical root, so symlinks that point outside the
 //!   tree are rejected after resolution rather than before.
@@ -33,36 +33,35 @@
 //!   browser does with `file://` today, and what stops a hostile document from exfiltrating the
 //!   project tree it was granted.
 //!
-//! What stays here is ViewRight's configuration: the `.viewright-site-root` marker file, and the
-//! wiring from the app's own [`PathBroker`] to the shared server.
+//! What stays here is ViewRight's configuration: the `.viewright-site-root` marker file, the
+//! extra denied names, and the wiring from the [`PathBroker`] to the shared server.
 
-use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use rightkit_document_workspace::tauri_host::path_broker::PathBroker;
 use rightkit_tauri_shell::site::{self, SitePolicy};
 use tauri::http::{Request, Response};
-
-use crate::path_broker::PathBroker;
 
 /// File that marks a directory as a site root when walking up from a document, beside the
 /// built-in project markers (`.git`, `package.json`, `Cargo.toml`, ...).
 const SITE_ROOT_MARKER: &str = ".viewright-site-root";
 
 /// Default denied names (dotenv family, `.npmrc`, `.netrc`) plus ViewRight's own root marker.
-fn policy() -> &'static SitePolicy {
+pub(crate) fn policy() -> &'static SitePolicy {
     static POLICY: OnceLock<SitePolicy> = OnceLock::new();
     POLICY.get_or_init(|| SitePolicy::default().marker(SITE_ROOT_MARKER))
 }
 
-/// Infer the site root for an HTML document: the nearest enclosing directory carrying a project
-/// marker, searching upward a bounded number of levels and never returning a directory that is
-/// too broad (a filesystem root or the user's home).
-///
-/// Falls back to the document's own directory — the pre-existing behaviour — when nothing
-/// qualifies, so an HTML file sitting loose in `~/Downloads` grants no more than it used to. The
-/// flag is true when a project marker was found (a marker in the document's own folder counts).
-pub fn infer_site_root(doc_path: &Path) -> Option<(PathBuf, bool)> {
-    site::infer_site_root_report(doc_path, policy()).map(|found| (found.root, found.marker_found))
+/// Containment policy of relative links, assets and scripts: the upstream credential deny list
+/// plus the dotfiles `is_safe_relative_document_link` already refused.
+pub(crate) fn asset_policy() -> &'static SitePolicy {
+    static POLICY: OnceLock<SitePolicy> = OnceLock::new();
+    POLICY.get_or_init(|| {
+        SitePolicy::default()
+            .deny(".gitignore")
+            .deny(".gitattributes")
+            .deny(".editorconfig")
+    })
 }
 
 /// Serve a `viewright-site://localhost/<token>/<relative path>` request.
@@ -81,6 +80,13 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::{Path, PathBuf};
+
+    /// The root and marker flag the document commands get under this policy.
+    fn infer_site_root(doc_path: &Path) -> Option<(PathBuf, bool)> {
+        site::infer_site_root_report(doc_path, policy())
+            .map(|found| (found.root, found.marker_found))
+    }
 
     /// Under the OS temp folder, not the repository: inference walks upward for project markers and
     /// would find this repository's own.

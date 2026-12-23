@@ -12,7 +12,7 @@
 //! * the diagnostics gate: `logs::set_enabled` runs after every committed change, and the early
 //!   reads before the first native event read the new document (the older one until it exists).
 //!
-//! The explorer record stays on `commands/settings.rs`.
+//! The explorer record stays on the document commands of `rightkit-document-workspace`.
 
 use std::sync::OnceLock;
 
@@ -90,7 +90,7 @@ fn open_document() -> Result<Document, String> {
 /// (the default) when neither can be read.
 pub(crate) fn persisted_diagnostics_enabled() -> bool {
     DIAGNOSTICS.persisted(open_document().ok().as_ref(), || {
-        crate::commands::settings::persisted_diagnostics_enabled()
+        crate::document_host::older_settings().persisted_diagnostics_enabled()
     })
 }
 
@@ -98,7 +98,7 @@ pub(crate) fn persisted_diagnostics_enabled() -> bool {
 /// the first native event. If no document can be opened, recording stays off.
 pub(crate) fn startup_diagnostics_enabled() -> bool {
     DIAGNOSTICS.startup(open_document().ok().as_ref(), || {
-        crate::commands::settings::startup_diagnostics_enabled()
+        crate::document_host::older_settings().startup_diagnostics_enabled()
     })
 }
 
@@ -109,7 +109,7 @@ pub fn service() -> Result<SettingsHostService, String> {
     let bridge = SettingsBridge::with_legacy_import(
         open_document()?,
         schema(),
-        crate::commands::settings::read_settings(),
+        crate::document_host::older_settings().stored_object(),
     )?;
     let gate = bridge
         .subscribe(|_| DIAGNOSTICS.apply(open_document().ok().as_ref(), crate::logs::set_enabled));

@@ -1,16 +1,21 @@
 import { createElement } from "react";
+import { configureDocumentAppearance } from "@rightkit/document-core/settings/appearance";
 import { configureDocumentWorkspace, configureLegal } from "@rightkit/document-workspace";
 import appIcon from "../src-tauri/icons/128x128.png";
 import legalManifest from "../legal/legal-manifest.json";
 import legalContract from "./generated/legal-contract.json";
 import { AboutSection } from "./settings/sections/AboutSection";
 import { APP_VERSION, checkForBackgroundUpdate } from "./state/updateLicense";
+import { viewrightAppearance } from "./theme/appearance";
+import { workspaceNotices } from "./copy/notices";
 
 /** Everything the shared document workspace needs to know about ViewRight. Runs before the first render. */
 export function configureViewRight(): void {
+  configureDocumentAppearance(viewrightAppearance);
   configureLegal({ manifest: legalManifest, contract: legalContract });
   configureDocumentWorkspace({
     appName: "ViewRight",
+    notices: workspaceNotices,
     id: "viewright",
     appVersion: APP_VERSION,
     appIconUrl: appIcon,

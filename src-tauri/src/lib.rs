@@ -5,26 +5,27 @@ mod binary_stream;
 mod command_service;
 mod commands;
 mod context_menu;
+mod document_host;
 mod html_devtools;
 mod legal_host;
 mod license_host;
 pub mod logs;
-mod markdown_remote_images;
 mod native_menu;
 mod native_pdf;
-mod path_broker;
 mod preview_protocol;
 mod r2_upgrade;
 mod settings_host;
 mod site_root;
 pub mod startup;
-mod watcher;
 #[cfg(target_os = "windows")]
 mod webview2_env;
-mod workspace_host;
 
-use path_broker::PathBroker;
-use rightkit_document_workspace::markdown_resources::MarkdownAssetTransactions;
+use rightkit_document_workspace::tauri_host::path_broker::PathBroker;
+use rightkit_document_workspace::tauri_host::{
+    self, dialogs, document_io, explorer, external, folder_search, html_assets, image_viewer,
+    library, markdown, ocr, pdf_adapter, pdf_tools, persistence_status, remote_images,
+    save_page_as_pdf, settings, system_fonts,
+};
 use rightkit_document_workspace::Db;
 use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
 use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
@@ -35,17 +36,15 @@ use rightkit_tauri_shell::open_paths::{self, PendingOpenPaths};
 use rightkit_tauri_shell::recovery::RecoverySpec;
 use rightkit_tauri_shell::startup_error::{self, StartupErrorOptions};
 use tauri::Manager;
-use watcher::{ExplorerWatchState, WatcherState};
 
 /// Run the one-shot OCR worker before Tauri initializes any UI or single-instance machinery.
 /// The worker is intentionally a private CLI protocol used by the macOS command bridge.
 #[cfg(target_os = "macos")]
 pub fn run_ocr_worker_if_requested() -> bool {
-    rightkit_ocr::worker::run_if_requested(OCR_WORKER_ARG)
+    ocr::run_ocr_worker_if_requested(OCR_WORKER_ARG)
 }
 
 /// The private argv switch that selects the OCR worker.
-#[cfg(target_os = "macos")]
 pub(crate) const OCR_WORKER_ARG: &str = "--viewright-ocr-worker";
 
 /// The shell navigation policy for every ViewRight webview (see the call site in `run`).
@@ -244,19 +243,14 @@ fn run_with(extension: &dyn startup::StartupExtension) {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build());
 
-    builder
+    // The document commands' host description and the state they keep.
+    tauri_host::manage(builder, document_host::config())
         .manage(database)
         .manage(db_state)
         .manage(preview_store)
         // Managed before the shell plugin's setup runs, so the shell keeps this queue (it installs its
         // own only when none exists): the launch argv.
         .manage(seeded_open_paths())
-        .manage(MarkdownAssetTransactions::default())
-        .manage(markdown_remote_images::MarkdownRemoteImages::default())
-        .manage(WatcherState::default())
-        .manage(ExplorerWatchState::new())
-        .manage(commands::FolderSearches::default())
-        .manage(commands::PdfSaveTokenStore::default())
         .setup(|app| {
             // ViewRight's broker IS the shell's, so grants made here are what the shell's recovery and
             // clipboard commands validate against.
@@ -264,6 +258,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
                 app.state::<rightkit_tauri_shell::ShellState>()
                     .broker
                     .clone(),
+                document_host::APP_NAME,
             ));
             // Refresh the log gate from the settings document first, so a
             // stored diagnostics opt-out is in force before the first startup event. The shell's
@@ -343,80 +338,80 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             html_devtools::open_html_devtools,
             html_devtools::close_html_devtools,
             native_menu::set_native_menu_state,
-            commands::persistence_status,
-            commands::open_file_dialog,
-            commands::save_file_dialog,
-            commands::grant_known_file_token,
-            commands::open_linked_document,
-            commands::regrant_saved_target,
-            commands::read_document,
-            commands::write_document,
-            commands::write_document_base64,
-            commands::copy_document,
-            commands::read_relative_asset,
-            markdown_remote_images::set_markdown_image_origin,
-            markdown_remote_images::fetch_markdown_image,
-            commands::read_relative_script,
-            commands::grant_relative_file,
-            commands::grant_site_root,
-            commands::revoke_site_root,
-            commands::choose_site_root,
-            commands::save_markdown_asset,
-            commands::commit_markdown_asset,
-            commands::rollback_markdown_asset,
-            commands::index_markdown_folder,
-            commands::inspect_markdown_resources,
-            commands::edit_image_external,
-            commands::reveal_in_file_explorer,
-            commands::list_system_fonts,
-            commands::list_recent,
-            commands::clear_recent,
-            commands::is_pinned_path,
-            commands::toggle_pin,
-            commands::list_pins,
-            commands::toggle_pin_dir,
-            commands::record_recent,
-            commands::save_view_state,
-            commands::save_session,
-            commands::load_session,
-            commands::clear_session,
-            commands::purge_user_paths,
-            commands::settings_get,
-            commands::settings_set,
-            commands::watch_file,
-            commands::watch_files,
-            commands::revoke_path,
-            commands::list_sibling_images,
-            commands::image_view,
-            commands::image_camera_details,
-            commands::image_location,
-            commands::explorer_locations,
-            commands::explorer_list_dir,
-            commands::explorer_open_file,
-            commands::explorer_watch_dir,
-            commands::explorer_unwatch_dir,
-            commands::explorer_reveal,
-            commands::folder_search_start,
-            commands::folder_search_cancel,
-            commands::folder_search_running,
-            commands::file_fingerprint,
-            commands::inspect_pdf_page,
-            commands::ocr_page,
-            commands::ocr_available,
-            commands::list_pdf_fonts,
-            commands::compose_pdf_preview,
-            commands::prepare_pdf_save,
-            commands::commit_pdf_save,
-            commands::prepare_pdf_page_layout,
-            commands::prepare_pdf_page_split,
-            commands::pdf_forms_list,
-            commands::pdf_forms_prepare_save,
-            commands::pdf_redact_prepare_save,
-            commands::pdf_redact_verify_file,
-            commands::pdf_searchable_prepare_save,
+            persistence_status::persistence_status,
+            dialogs::open_file_dialog,
+            dialogs::save_file_dialog,
+            dialogs::grant_known_file_token,
+            dialogs::open_linked_document,
+            dialogs::regrant_saved_target,
+            document_io::read_document,
+            document_io::write_document,
+            document_io::write_document_base64,
+            document_io::copy_document,
+            html_assets::read_relative_asset,
+            remote_images::set_markdown_image_origin,
+            remote_images::fetch_markdown_image,
+            html_assets::read_relative_script,
+            html_assets::grant_relative_file,
+            html_assets::grant_site_root,
+            html_assets::revoke_site_root,
+            dialogs::choose_site_root,
+            markdown::save_markdown_asset,
+            markdown::commit_markdown_asset,
+            markdown::rollback_markdown_asset,
+            markdown::index_markdown_folder,
+            markdown::inspect_markdown_resources,
+            external::edit_image_external,
+            external::reveal_in_file_explorer,
+            system_fonts::list_system_fonts,
+            library::list_recent,
+            library::clear_recent,
+            library::is_pinned_path,
+            library::toggle_pin,
+            library::list_pins,
+            library::toggle_pin_dir,
+            library::record_recent,
+            library::save_view_state,
+            library::save_session,
+            library::load_session,
+            library::clear_session,
+            library::purge_user_paths,
+            settings::settings_get,
+            settings::settings_set,
+            document_io::watch_file,
+            document_io::watch_files,
+            document_io::revoke_path,
+            document_io::list_sibling_images,
+            image_viewer::image_view,
+            image_viewer::image_camera_details,
+            image_viewer::image_location,
+            explorer::explorer_locations,
+            explorer::explorer_list_dir,
+            explorer::explorer_open_file,
+            explorer::explorer_watch_dir,
+            explorer::explorer_unwatch_dir,
+            explorer::explorer_reveal,
+            folder_search::folder_search_start,
+            folder_search::folder_search_cancel,
+            folder_search::folder_search_running,
+            document_io::file_fingerprint,
+            pdf_adapter::inspect_pdf_page,
+            ocr::ocr_page,
+            ocr::ocr_available,
+            pdf_adapter::list_pdf_fonts,
+            pdf_adapter::compose_pdf_preview,
+            pdf_adapter::prepare_pdf_save,
+            pdf_adapter::commit_pdf_save,
+            pdf_tools::prepare_pdf_page_layout,
+            pdf_tools::prepare_pdf_page_split,
+            pdf_tools::pdf_forms_list,
+            pdf_tools::pdf_forms_prepare_save,
+            pdf_tools::pdf_redact_prepare_save,
+            pdf_tools::pdf_redact_verify_file,
+            pdf_tools::pdf_searchable_prepare_save,
             commands::open_print_preview_window,
             commands::take_print_preview_payload,
-            commands::save_page_as_pdf,
+            save_page_as_pdf::save_page_as_pdf,
         ])
         .build(tauri::generate_context!())
         .map(|app| {

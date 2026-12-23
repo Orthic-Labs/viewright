@@ -51,7 +51,7 @@ ViewRight uses [Tauri](https://tauri.app), which means the installer ships only 
 **Tabs and sessions**
 - Keep-alive tabs: recently used tabs stay mounted, up to a weighted budget of 8 (heavy formats such as PDF, DOCX, HTML and images count for more), so returning to them is fast. Older tabs are released and rebuilt when you return (`rightkit/packages/document-workspace/src/app/tabMountPolicy.ts`).
 - Session restore: reopen ViewRight and your tabs come back, including unsaved drafts.
-- Pin files and folders to the Pinned section of the Explorer sidebar (`rightkit/packages/document-workspace/src/app/Sidebar.tsx`).
+- Pin files and folders to the Pinned section of the Explorer sidebar (`src/app/Sidebar.tsx`).
 
 **Images**
 - Folder paging: open an image and use the arrow keys or the ← / → chevrons to step through every image in the same folder.
@@ -141,9 +141,9 @@ The following are under active consideration. Nothing here is a commitment.
 
 ## Repository layout
 
-- `src/` — the app shell: `main.tsx`, `workspace.ts`, settings (`src/settings/`), license state (`src/state/updateLicense.ts`), Markdown glue (`src/documents/markdown/`), the PDF worker (`src/documents/pdf/pdfWorker.ts`), and styles.
-- `src-tauri/` — the Rust backend and Tauri config. `src/` holds `lib.rs`, `path_broker.rs`, `commands/` (file, PDF, OCR and dialog commands) and host modules; `cli/`, `env/` and `viewright-dev/` (QA entry point, never shipped); `tauri*.conf.json` per platform.
-- `rightkit/packages/` — in the RightKit repository, next to this checkout. The document workspace lives there: `document-workspace`, `document-core`, `markdown-editor`, `html-editor`, `docx-editor`, `pdf-ui`, `media-ui`, `settings-ui`, `license`, `app-update`, and the Rust crates `rightkit-pdf`, `rightkit-ocr` and `rightkit-tauri-shell`. The app pins these packages in `package.json`. Their versions are merged on RightKit main but not yet published, so the app cannot build against them until they are ([state.md](state.md)).
+- `src/` — the app: `main.tsx`, `workspace.ts`, screens (`src/app/`), settings pages (`src/settings/`), styles (`src/styles/`), theme and fonts (`src/theme/appearance.ts`), wording (`src/copy/`), license state (`src/state/updateLicense.ts`), Markdown glue (`src/documents/markdown/`), the PDF worker (`src/documents/pdf/pdfWorker.ts`).
+- `src-tauri/` — the Rust backend and Tauri config. `src/` holds `lib.rs`, `document_host.rs` (what the app tells the RightKit document host), `commands.rs` and `commands/` (file associations, print preview) and host modules; `cli/`, `env/` and `viewright-dev/` (QA entry point, never shipped); `tauri*.conf.json` per platform.
+- `rightkit/packages/` — in the RightKit repository, next to this checkout. The document workspace lives there: `document-workspace`, `document-core`, `markdown-editor`, `html-editor`, `docx-editor`, `pdf-ui`, `media-ui`, `settings-ui`, `license`, `app-update`, and the Rust crates `rightkit-document-workspace` (its `tauri_host` is the native document host), `rightkit-pdf`, `rightkit-ocr` and `rightkit-tauri-shell`. The app pins these packages in `package.json`. Their versions are merged on RightKit main but not yet published, so the app cannot build against them until they are ([state.md](state.md)).
 - `functions/` — thin Cloudflare functions: the updater manifest proxy and the retired checkout redirect. `workers/waitlist/` — the waitlist worker.
 - `legal/` — license, EULA, privacy notice and third-party notices. `shared/document_formats.tsv` — the format list. `scripts/` — release-truth check and QA consolidation check.
 - `docs/` — product and engineering docs. Start at [docs/README.md](docs/README.md).

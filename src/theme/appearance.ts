@@ -1,0 +1,107 @@
+import type { DocumentAppearance } from "@rightkit/document-core/settings/appearance";
+
+/** ViewRight's themes, accents and fonts. Passed to the shared document packages once, before the
+ *  first render. Stored settings name these ids, so an id must not change. */
+export const viewrightAppearance: DocumentAppearance = {
+  // The shipped themes: one look, light or dark grey (Settings, Aa popover, palette, appearance menu).
+  themes: [
+    {
+      id: "suite-light",
+      name: "Light",
+      mode: "light",
+      tokens: {
+        ink: "#FFFEFA",
+        panel: "#FFFFFF",
+        panel2: "#F2F1ED",
+        paper: "#242421",
+        muted: "#5B5D58",
+        muted2: "#545651",
+        line: "#DFDED9",
+        primary: "#246F60",
+        primaryHi: "#1B584C",
+        secondary: "#246F60",
+        chrome: "#F2F1ED",
+        chrome2: "#FFFEFA",
+        chromePaper: "#242421",
+        chromeMuted: "#5B5D58",
+        chromeMuted2: "#5B5D58",
+        chromeLine: "#CFCEC8",
+        chromeHover: "#E6E5E1",
+        danger: "#A8433B",
+        dangerHi: "#8F352E",
+      },
+    },
+    {
+      id: "suite-dark",
+      name: "Dark",
+      mode: "dark",
+      tokens: {
+        ink: "#181818",
+        panel: "#1F1F1F",
+        panel2: "#262626",
+        paper: "#F5F4EF",
+        muted: "#D3D4D0",
+        muted2: "#C4C7C2",
+        line: "#333333",
+        primary: "#AEE8D9",
+        primaryHi: "#C9F2E7",
+        secondary: "#AEE8D9",
+        chrome: "#1F1F1F",
+        chrome2: "#181818",
+        chromePaper: "#F5F4EF",
+        chromeMuted: "#D3D4D0",
+        chromeMuted2: "#BCC0BB",
+        chromeLine: "#3A3A3A",
+        chromeHover: "#2C2C2C",
+        danger: "#FFC6C0",
+        dangerHi: "#FFD9D5",
+      },
+    },
+  ],
+  // Each choice owns a dark- and light-body value so the same intent remains readable.
+  accents: [
+    { id: "green", name: "Green", dark: "#AEE8D9", light: "#246F60" },
+    { id: "blue", name: "ViewRight blue", dark: "#3FA3DE", light: "#0C6AA5" },
+    { id: "copper", name: "Copper", dark: "#C46A3D", light: "#9D5530" },
+    { id: "iris", name: "Iris", dark: "#A78BFA", light: "#6D4BC3" },
+    { id: "amber", name: "Amber", dark: "#E0A458", light: "#87570E" },
+    { id: "sienna", name: "Sienna", dark: "#D47A4A", light: "#A5552B" },
+    { id: "grey", name: "Grey", dark: "#C7CBD2", light: "#535A65" },
+    { id: "teal", name: "Teal", dark: "#5EC8C8", light: "#217A7A" },
+    { id: "sage", name: "Sage", dark: "#9DB4A0", light: "#4F6B5B" },
+  ],
+  // Fonts shipped in /public/fonts (offline). "System…" is handled separately via a free-text family.
+  fonts: [
+    { id: "sentient", name: "Sentient", stack: "'Sentient', Georgia, serif", kind: "serif" },
+    {
+      id: "source-serif",
+      name: "Source Serif 4",
+      stack: "'Source Serif 4', Georgia, serif",
+      kind: "serif",
+    },
+    { id: "newsreader", name: "Newsreader", stack: "'Newsreader', Georgia, serif", kind: "serif" },
+    { id: "switzer", name: "Switzer", stack: "'Switzer', system-ui, sans-serif", kind: "sans" },
+    { id: "inter", name: "Inter", stack: "'Inter', system-ui, sans-serif", kind: "sans" },
+    { id: "geist", name: "Geist", stack: "'Geist', system-ui, sans-serif", kind: "sans" },
+    {
+      id: "spline-sans-mono",
+      name: "Spline Sans Mono",
+      stack: "'Spline Sans Mono', ui-monospace, monospace",
+      kind: "mono",
+    },
+    {
+      id: "jetbrains",
+      name: "JetBrains Mono",
+      stack: "'JetBrains Mono', ui-monospace, monospace",
+      kind: "mono",
+    },
+  ],
+  fontSizes: [
+    { id: "s", label: "S", px: 14 },
+    { id: "m", label: "M", px: 16 },
+    { id: "l", label: "L", px: 18 },
+    { id: "xl", label: "XL", px: 20 },
+  ],
+  defaultDark: "suite-dark",
+  defaultLight: "suite-light",
+};

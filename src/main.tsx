@@ -4,12 +4,10 @@ import { blockNativeContextMenu } from "@rightkit/platform-ui/headless";
 import { SettingsProvider } from "@rightkit/document-core/settings/settings";
 import { installDiagnostics } from "@rightkit/document-core/state/diagnostics";
 import { installExternalLinkGuard } from "@rightkit/document-core/state/tauriBridge";
-import {
-  AppRoot,
-  ErrorBoundary,
-  isPrintPreviewWindow,
-  mountPrintPreviewWindow,
-} from "@rightkit/document-workspace";
+import { AppRoot, ErrorBoundary, isPrintPreviewWindow } from "@rightkit/document-workspace";
+// Before styles/index.css, so the component styles they import keep loading ahead of it.
+import { App } from "./app/App";
+import { mountPrintPreviewWindow } from "./app/PrintPreviewWindow";
 import "./documents/pdf/pdfWorker";
 import "./styles/index.css";
 import { configureViewRight } from "./workspace";
@@ -34,7 +32,9 @@ if (isPrintPreviewWindow()) {
     <React.StrictMode>
       <SettingsProvider>
         <ErrorBoundary label="ViewRight">
-          <AppRoot />
+          <AppRoot>
+            <App />
+          </AppRoot>
         </ErrorBoundary>
       </SettingsProvider>
     </React.StrictMode>,

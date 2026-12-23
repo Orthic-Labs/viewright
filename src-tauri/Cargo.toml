@@ -30,8 +30,9 @@ serde_json = "1.0.157"
 tauri-plugin-updater = "2.14.1"
 tauri-plugin-process = "2.4.0"
 # Recent files, pins, view state, tab session, durable settings, explorer, markdown index and assets,
-# document IO commands (the host supplies PathGrants, DocumentBackend and WorkspaceWatcher).
-rightkit-document-workspace = { version = "=0.4.0", features = ["docs-backend", "remote-images"] }
+# document IO commands, and their Tauri commands, path broker and watchers (`tauri-host`).
+# The OCR it brings is OS-native only (Apple Vision / Windows.Media.Ocr): no ONNX fallback, no models.
+rightkit-document-workspace = { version = "=0.4.0", features = ["docs-backend", "remote-images", "tauri-host"] }
 rightkit-roots = "=0.3.4"
 # The local service behind `viewright-cli open` (src/command_service.rs).
 rightkit-agent-tools = { version = "=0.4.11", default-features = false }
@@ -48,14 +49,10 @@ rightkit-crash = { version = "=0.4.5", default-features = false, features = ["wi
 rightkit-tauri-shell = { version = "=0.8.23", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
 rightkit-logs = "=0.4.7"
 rightkit-license = { version = "=0.3.6", features = ["client", "update-auth"] }
-rightkit-child-process = "=0.5.20"
 rightkit-device = { version = "=0.5.3", features = ["license-client"] }
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
 # clock. Namespaces keep the existing item service names and Windows target format.
 rightkit-credentials = "=0.5.16"
-# OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr), published by RightKit. Native
-# only: no ONNX fallback, no models. ViewRight deliberately ships no PP-OCR fallback (~83 MB).
-rightkit-ocr = { version = "=0.3.1", default-features = false, features = ["page"] }
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
 # local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).
 rightkit-pdf = { version = "=0.3.10", features = ["host", "forms", "redact"] }

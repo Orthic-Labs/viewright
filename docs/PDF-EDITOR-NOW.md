@@ -467,7 +467,7 @@ pub struct PdfFontCatalogEntry {
 #[tauri::command]
 pub async fn list_pdf_fonts() -> Result<Vec<PdfFontCatalogEntry>, PdfEditError>;
 // No Tauri state: the catalog is the process-wide `FontCatalog::shared()` OnceLock in rightkit-pdf.
-// Implemented in src-tauri/src/commands/pdf_adapter.rs:56.
+// Implemented in rightkit/crates/rightkit-document-workspace/src/tauri_host/pdf_adapter.rs.
 
 pub trait PdfFontResolver {
     fn resolve(&self, id: &str) -> Result<ResolvedPdfFont, PdfEditError>;
@@ -785,7 +785,7 @@ preserves view state. Logs include code/page/strategy but no document text.
 
 ## 12. File ownership & implementation map
 
-The editor code lives in RightKit. This repository holds only the Tauri adapter (`src-tauri/src/commands/pdf_adapter.rs`, registered in `src-tauri/src/commands.rs:18,38`).
+The editor code lives in RightKit. This repository holds only the Tauri adapter (`rightkit/crates/rightkit-document-workspace/src/tauri_host/pdf_adapter.rs`, registered in `src-tauri/src/commands.rs:18,38`).
 
 ### Frontend
 
@@ -816,7 +816,7 @@ Paths are under `rightkit/packages/document-workspace/src/`.
 | `rightkit/crates/rightkit-pdf/src/compose.rs` | Locator validation, layout, three sparse strategies, preview composition |
 | `rightkit/crates/rightkit-pdf/src/save.rs`, `commit.rs` | Prepare tokens, structural validation, atomic commit |
 | `rightkit/crates/rightkit-pdf/Cargo.toml` | Pinned font dependencies (`fonts` feature) |
-| `src-tauri/src/commands/pdf_adapter.rs` | Tauri commands over `rightkit-pdf` |
+| `rightkit/crates/rightkit-document-workspace/src/tauri_host/pdf_adapter.rs` | Tauri commands over `rightkit-pdf` |
 
 No file retains authority for an independent source-text undo stack or immediate disk mutation. The former `editPdfText` bridge and `pdf_text_edit.rs` are gone (`rightkit/packages/document-workspace/src/documents/pdf/pdfBridge.ts:13-14`).
 

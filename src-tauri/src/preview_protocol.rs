@@ -105,9 +105,14 @@ mod tests {
         let interactive = served_csp(&store, KIND_INTERACTIVE);
         assert_eq!(interactive, INTERACTIVE_CSP);
         assert!(!interactive.contains("'unsafe-eval'"));
+        let connect = interactive
+            .split(';')
+            .map(str::trim)
+            .find(|part| part.starts_with("connect-src "))
+            .expect("a connect-src of its own");
         assert!(
-            !interactive.contains("connect-src viewright-site"),
-            "a page may show files of its site root but not read their bytes"
+            !connect.contains("viewright-site"),
+            "a page may show files of its site root but not read their bytes: {connect}"
         );
 
         assert!(store.register("other", "x".into()).is_err());
