@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
@@ -217,13 +218,32 @@ func TestClosePromptSaveWritesTheFile(t *testing.T) {
 	})
 }
 
+// draftsToolbarStored is the text of the unsaved draft the app keeps for path, "" without one.
+func draftsToolbarStored(s *vr.Session, path string) string {
+	s.T.Helper()
+	var entry struct {
+		Value string `json:"value"`
+	}
+	reply := s.Do("storage", map[string]any{"key": "vr.filedraft." + path})
+	if err := json.Unmarshal(reply, &entry); err != nil {
+		s.T.Fatalf("storage reply: %v: %s", err, reply)
+	}
+	if entry.Value == "" {
+		return ""
+	}
+	var draft struct {
+		Text string `json:"text"`
+	}
+	if err := json.Unmarshal([]byte(entry.Value), &draft); err != nil {
+		s.T.Fatalf("stored draft: %v: %s", err, entry.Value)
+	}
+	return draft.Text
+}
+
 // TestUnsavedTextEditIsRestoredAfterRelaunch: an unsaved edit to a text file is shown again, still
 // dirty, after the app is stopped and started again, while the file on disk stays the original.
 //
-// Not covered here, still in Rust: the draft itself, a vr.filedraft.* storage entry that ends
-// /docs/note.txt and holds the marker. The door reads storage only by an exact key, and this journey
-// does not know the key's path form, so the stored draft is not read. The relaunch check below reads
-// its result. The Rust test's 3 s flush is kept as a 3 s Never on the edit.
+// The Rust test's 3 s flush is kept as a 3 s Never on the edit.
 func TestUnsavedTextEditIsRestoredAfterRelaunch(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		path := draftsToolbarStart(s, "note.txt", draftsToolbarTXTOrig)
@@ -232,6 +252,10 @@ func TestUnsavedTextEditIsRestoredAfterRelaunch(t *testing.T) {
 		})
 		draftsToolbarTypeAtEnd(s, draftsToolbarTXTMarker)
 		s.WaitFor(draftsToolbarDirty, "present", 30*time.Second)
+		// The draft is written after a short pause; its key is the file's path.
+		s.Eventually("draft stored for note.txt", 30*time.Second, func() bool {
+			return strings.Contains(draftsToolbarStored(s, path), draftsToolbarTXTMarker)
+		})
 		s.Never("the unsaved edit is lost or saved before the app stops", 3*time.Second, func() bool {
 			return !s.Exists(draftsToolbarDirty) || !strings.Contains(draftsToolbarText(s), draftsToolbarTXTMarker)
 		})

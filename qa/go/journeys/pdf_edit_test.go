@@ -10,16 +10,16 @@ import (
 )
 
 const (
-	pdfEditFixture        = "src-tauri/qa-e2e/fixtures/proof-text-50page.pdf"
-	pdfEditDoc            = "proof-text-50page.pdf"
-	pdfEditSlot           = `[data-page="1"]`
-	pdfEditEditor         = `[data-pdf-inline-text-editor]`
-	pdfEditSourceEditor   = `[data-pdf-inline-text-editor][data-draft-kind="sourceEdit"]`
-	pdfEditAddEditor      = `[data-pdf-inline-text-editor][data-draft-kind="addText"]`
-	pdfEditDirty          = vr.ActiveTab + ` [data-vr-tab-dirty-indicator]`
-	pdfEditEditButton     = `[aria-label="Edit PDF text"]`
-	pdfEditAddedText      = "QA ADDED TEXT"
-	pdfEditWindowHeight   = 2400
+	pdfEditFixture      = "src-tauri/qa-e2e/fixtures/proof-text-50page.pdf"
+	pdfEditDoc          = "proof-text-50page.pdf"
+	pdfEditSlot         = `[data-page="1"]`
+	pdfEditEditor       = `[data-pdf-inline-text-editor]`
+	pdfEditSourceEditor = `[data-pdf-inline-text-editor][data-draft-kind="sourceEdit"]`
+	pdfEditAddEditor    = `[data-pdf-inline-text-editor][data-draft-kind="addText"]`
+	pdfEditDirty        = vr.ActiveTab + ` [data-vr-tab-dirty-indicator]`
+	pdfEditEditButton   = `[aria-label="Edit PDF text"]`
+	pdfEditAddedText    = "QA ADDED TEXT"
+	pdfEditWindowHeight = 2400
 )
 
 // pdfEditPainted says whether page 1's canvas has a bitmap width above 0 and the slot is wider than 400.

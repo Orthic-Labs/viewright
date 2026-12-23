@@ -10,14 +10,14 @@ import (
 )
 
 // shellRecoveryPolicy is the page's script policy as the door reports it: whether indirect eval and
-// new Function ran, and whether a remote script loaded or was refused with a violation.
+// new Function threw, and whether a remote script loaded or was refused, with the refusing directives.
 type shellRecoveryPolicy struct {
-	Eval       bool `json:"eval"`
-	Function   bool `json:"function"`
-	Loaded     bool `json:"loaded"`
-	Violations []struct {
-		Directive string `json:"directive"`
-	} `json:"violations"`
+	Eval     bool `json:"evalRefused"`
+	Function bool `json:"functionRefused"`
+	Remote   struct {
+		Loaded     bool     `json:"loaded"`
+		Violations []string `json:"violations"`
+	} `json:"remoteScript"`
 }
 
 // shellRecoveryReply reads one script_policy answer; ok is false while the answer is not readable yet.
@@ -49,12 +49,12 @@ func TestPageRefusesEvalAndRemoteScripts(t *testing.T) {
 		s.Eventually("the remote script is decided by the page policy", 15*time.Second, func() bool {
 			p, _, ok := shellRecoveryReply(s)
 			remote = p
-			return ok && (p.Loaded || len(p.Violations) > 0)
+			return ok && (p.Remote.Loaded || len(p.Remote.Violations) > 0)
 		})
 		blocked := false
-		for _, v := range remote.Violations {
-			blocked = blocked || strings.HasPrefix(v.Directive, "script-src")
+		for _, v := range remote.Remote.Violations {
+			blocked = blocked || strings.HasPrefix(v, "script-src")
 		}
-		s.Require(!remote.Loaded && blocked, "the remote script is refused by script-src: %+v", remote)
+		s.Require(!remote.Remote.Loaded && blocked, "the remote script is refused by script-src: %+v", remote)
 	})
 }

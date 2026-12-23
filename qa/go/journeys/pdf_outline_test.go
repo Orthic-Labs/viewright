@@ -10,11 +10,11 @@ import (
 )
 
 const (
-	pdfOutlineFixture    = "src-tauri/qa-e2e/fixtures/outline-two-page.pdf"
-	pdfOutlineDoc        = "outline-two-page.pdf"
-	pdfOutlineButton     = `button[aria-label="Outline bookmarks"]`
-	pdfOutlinePageField  = `input[aria-label="Page number"]`
-	pdfOutlineWindowH    = 900
+	pdfOutlineFixture   = "src-tauri/qa-e2e/fixtures/outline-two-page.pdf"
+	pdfOutlineDoc       = "outline-two-page.pdf"
+	pdfOutlineButton    = `button[aria-label="Outline bookmarks"]`
+	pdfOutlinePageField = `input[aria-label="Page number"]`
+	pdfOutlineWindowH   = 900
 )
 
 func pdfOutlineEntry(title string) string {
