@@ -22,43 +22,6 @@ const PDFJS_WASM_FILES = [
   "openjpeg_nowasm_fallback.js",
 ];
 const BROWSER_STREAM_SHIM = fileURLToPath(new URL("./src/shims/nodeStream.ts", import.meta.url));
-const DOCX_EDITOR_SOURCE = fileURLToPath(
-  new URL("./vendor/docx-editor/packages/react/src/viewright.ts", import.meta.url),
-);
-const VENDORED_JSZIP_WRAPPER = "virtual:viewright-vendored-jszip";
-const RESOLVED_VENDORED_JSZIP_WRAPPER = `\0${VENDORED_JSZIP_WRAPPER}`;
-
-/**
- * EigenPal's checked-in prebuilt bundles still contain a dynamic `import("jszip")` beside their
- * static JSZip imports. Route only those stale imports through a tiny async wrapper so Rolldown can
- * retain the boundary without reporting that the JSZip module itself cannot be split.
- */
-function normalizeVendoredJsZipImports(): Plugin {
-  return {
-    name: "normalize-vendored-jszip-imports",
-    resolveId(id) {
-      return id === VENDORED_JSZIP_WRAPPER ? RESOLVED_VENDORED_JSZIP_WRAPPER : null;
-    },
-    load(id) {
-      return id === RESOLVED_VENDORED_JSZIP_WRAPPER ? 'export { default } from "jszip";' : null;
-    },
-    transform(code, id) {
-      const normalizedId = id.replace(/\\/g, "/");
-      if (
-        !normalizedId.includes("/@eigenpal/docx-editor-") &&
-        !normalizedId.includes("/vendor/docx-editor/")
-      ) {
-        return null;
-      }
-      const transformed = code.replace(
-        /import\((["'])jszip\1\)/g,
-        `import("${VENDORED_JSZIP_WRAPPER}")`,
-      );
-      return transformed === code ? null : { code: transformed, map: null };
-    },
-  };
-}
-
 /**
  * KaTeX's stylesheet lists `.woff2`, `.woff` and `.ttf` for every face. WKWebView and WebView2 both
  * take the first (`woff2`) source, so the fallbacks were never fetched but still shipped (~880 KB).
@@ -111,9 +74,7 @@ function pdfjsWasmAssets(): Plugin {
 }
 
 const envPort = Number(process.env.VIEWRIGHT_TAURI_DEV_PORT ?? process.env.VITE_PORT ?? 0);
-const optimizeDepsExclude = ["@eigenpal/docx-editor-vue", "@eigenpal/nuxt-docx-editor"];
 const optimizeDepsInclude = [
-  "@eigenpal/docx-editor-react",
   "pdfjs-dist",
   "mermaid",
   "katex",
@@ -144,7 +105,6 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     react(),
-    normalizeVendoredJsZipImports(),
     katexWoff2Only(),
     pdfjsWasmAssets(),
   ],
@@ -158,11 +118,7 @@ export default defineConfig({
     strictPort: envPort > 0,
   },
   resolve: {
-    alias: [
-      { find: "stream", replacement: BROWSER_STREAM_SHIM },
-      // The Word editor is built from ViewRight's patched source, not the fork's prebuilt files.
-      { find: /^@eigenpal\/docx-editor-react$/, replacement: DOCX_EDITOR_SOURCE },
-    ],
+    alias: [{ find: "stream", replacement: BROWSER_STREAM_SHIM }],
   },
   optimizeDeps: {
     // Pre-bundle every per-format dependency at startup. Otherwise Vite discovers them the
@@ -170,12 +126,9 @@ export default defineConfig({
     // marked/turndown), re-optimizes mid-session, and force-reloads the page — the "stuck on
     // loading then restarts" bug. Dev-only (the built app has no dev server), but fixes dogfooding.
     include: optimizeDepsInclude,
-    // Unused sibling packages in the vendored fork; excluding them stops Vite's dep scanner
-    // from failing to resolve their entry points.
-    exclude: optimizeDepsExclude,
   },
   build: {
-    // The large chunks are all vendored, lazy-loaded format islands (eigenpal docx core ~900kB,
+    // The large chunks are all third-party, lazy-loaded format islands (eigenpal docx core ~900kB,
     // mermaid, shiki grammars, pdfjs) — each pulled only when its format opens, never at cold start
     // (the app entry is ~100kB). Keep the ceiling just above the known lazy format payloads so a new
     // multi-MB chunk still warns.

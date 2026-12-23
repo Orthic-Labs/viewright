@@ -23,21 +23,13 @@
     "dist/**",
     "node_modules/**",
     "qwik/**",
-    "vendor/**",
     "dogfood-fixtures/**",
     "docs/dogfood/**"
   ],
   "ignoreDependencies": [
-    "@eigenpal/docx-editor-i18n",
-    "@radix-ui/react-select",
-    "clsx",
-    "docxtemplater",
     "jscpd",
     "knip",
-    "pizzip",
-    "sonner",
-    "tailwindcss",
-    "xml-js"
+    "tailwindcss"
   ],
   "ignoreBinaries": ["powershell", "taskkill"],
   "ignoreIssues": {

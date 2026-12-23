@@ -12,8 +12,6 @@ src-tauri/binaries/
 *.log
 .DS_Store
 $pdf
-vendor/docx-editor/node_modules/
-vendor/docx-editor/**/node_modules/
 
 # Local dogfood test fixtures (not shipped)
 dogfood-fixtures/
