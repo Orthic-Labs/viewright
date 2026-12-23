@@ -4,25 +4,14 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { katexWoff2Only, nodeStreamAlias } from "@rightkit/config/vite";
+import { pdfjsWasmAssets } from "@rightkit/pdf-ui/vite";
 import { formatModuleGraph } from "./scripts/lib/formatModuleGraphPlugin.mjs";
 
 const packageJson = JSON.parse(
   readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
 ) as { version: string };
 
-// pdf.js loads its image decoders (JBIG2 for B&W scans, OpenJPEG for JPEG2000, QCMS for color
-// management) by fetching EXACT filenames from a `wasmUrl` directory. Vite content-hashes any asset
-// it bundles (`jbig2-CNFLgX9F.wasm`), so pdf.js's request for `/assets/jbig2.wasm` 404s and scanned
-// pages paint blank. Serve them verbatim at a stable `/pdfjs/` path in both dev and build instead.
-const PDFJS_WASM_DIR = fileURLToPath(new URL("./node_modules/pdfjs-dist/wasm/", import.meta.url));
-const PDFJS_WASM_FILES = [
-  "jbig2.wasm",
-  "openjpeg.wasm",
-  "qcms_bg.wasm",
-  "jbig2_nowasm_fallback.js",
-  "openjpeg_nowasm_fallback.js",
-];
-const BROWSER_STREAM_SHIM = fileURLToPath(new URL("./src/shims/nodeStream.ts", import.meta.url));
 const DOCX_EDITOR_SOURCE = fileURLToPath(
   new URL("./vendor/docx-editor/packages/react/src/viewright.ts", import.meta.url),
 );
@@ -56,57 +45,6 @@ function normalizeVendoredJsZipImports(): Plugin {
         `import("${VENDORED_JSZIP_WRAPPER}")`,
       );
       return transformed === code ? null : { code: transformed, map: null };
-    },
-  };
-}
-
-/**
- * KaTeX's stylesheet lists `.woff2`, `.woff` and `.ttf` for every face. WKWebView and WebView2 both
- * take the first (`woff2`) source, so the fallbacks were never fetched but still shipped (~880 KB).
- * Drop them before `vite:css` resolves the `url()`s, so only the woff2 files are emitted.
- */
-function katexWoff2Only(): Plugin {
-  return {
-    name: "katex-woff2-only",
-    enforce: "pre",
-    transform(code, id) {
-      if (!/[\\/]katex[\\/]dist[\\/]katex(?:\.min)?\.css(?:\?|$)/.test(id)) return null;
-      const transformed = code.replace(
-        /,\s*url\([^)]*\.(?:woff|ttf)\)\s*format\((["'])(?:woff|truetype)\1\)/g,
-        "",
-      );
-      if (/\.(?:woff|ttf)\)/.test(transformed)) {
-        this.error(
-          "KaTeX CSS still references .woff/.ttf fonts after stripping; update the pattern.",
-        );
-      }
-      return transformed === code ? null : { code: transformed, map: null };
-    },
-  };
-}
-
-function pdfjsWasmAssets(): Plugin {
-  return {
-    name: "pdfjs-wasm-assets",
-    configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        const match = req.url?.match(/^\/pdfjs\/([\w.]+)$/);
-        if (!match || !PDFJS_WASM_FILES.includes(match[1])) return next();
-        res.setHeader(
-          "Content-Type",
-          match[1].endsWith(".wasm") ? "application/wasm" : "text/javascript",
-        );
-        res.end(readFileSync(PDFJS_WASM_DIR + match[1]));
-      });
-    },
-    generateBundle() {
-      for (const file of PDFJS_WASM_FILES) {
-        this.emitFile({
-          type: "asset",
-          fileName: `pdfjs/${file}`,
-          source: readFileSync(PDFJS_WASM_DIR + file),
-        });
-      }
     },
   };
 }
@@ -147,7 +85,7 @@ export default defineConfig({
     react(),
     normalizeVendoredJsZipImports(),
     katexWoff2Only(),
-    pdfjsWasmAssets(),
+    pdfjsWasmAssets({ wasmDir: fileURLToPath(new URL("./node_modules/pdfjs-dist/wasm/", import.meta.url)) }),
     formatModuleGraph(),
   ],
   define: { __APP_VERSION__: JSON.stringify(packageJson.version) },
@@ -161,7 +99,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
-      { find: "stream", replacement: BROWSER_STREAM_SHIM },
+      nodeStreamAlias(),
       // The Word editor is built from ViewRight's patched source, not the fork's prebuilt files.
       { find: /^@eigenpal\/docx-editor-react$/, replacement: DOCX_EDITOR_SOURCE },
     ],
