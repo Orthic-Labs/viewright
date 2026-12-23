@@ -70,101 +70,32 @@ fn asset_policy() -> &'static SitePolicy {
     })
 }
 
-/// Resolve `rel` (relative to the entry document's folder `base_dir`) beneath `containment_dir`
-/// through the shared `resolve_in_root`. `..` is folded lexically against the root (never above
-/// it) because the upstream resolver refuses parent components; canonicalization and the
-/// post-symlink containment and deny checks then run upstream.
+/// Shared site containment for a relative reference, `..` folded below `containment_dir`.
 fn resolve_contained_asset(
     base_dir: &std::path::Path,
     rel: &str,
     containment_dir: &std::path::Path,
 ) -> Result<std::path::PathBuf, String> {
-    let root = std::fs::canonicalize(containment_dir).map_err(|e| e.to_string())?;
-    let base = std::fs::canonicalize(base_dir).map_err(|e| e.to_string())?;
-    let mut parts: Vec<std::ffi::OsString> = base
-        .strip_prefix(&root)
-        .map_err(|_| "asset path escapes the granted site root".to_string())?
-        .components()
-        .map(|c| c.as_os_str().to_os_string())
-        .collect();
-    for component in std::path::Path::new(rel).components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::Normal(name) => parts.push(name.to_os_string()),
-            std::path::Component::ParentDir => {
-                if parts.pop().is_none() {
-                    return Err("asset path escapes the granted site root".into());
-                }
-            }
-            _ => return Err("asset path escapes the granted site root".into()),
-        }
-    }
-    let relative: std::path::PathBuf = if parts.is_empty() {
-        std::path::PathBuf::from(".")
-    } else {
-        parts.iter().collect()
-    };
-    let relative = relative.to_string_lossy().into_owned();
-    site::resolve_in_root(&root, &relative, asset_policy()).map_err(|e| e.message().to_string())
-}
-
-fn authorized_relative_root_dir(
-    html: &std::path::Path,
-    root_path: Option<&str>,
-    site_token: Option<&str>,
-    broker: &PathBroker,
-) -> Result<std::path::PathBuf, String> {
-    let html_parent = html
-        .parent()
-        .ok_or_else(|| "document has no parent directory".to_string())?;
-    // A site-root grant (inferred project root for this tab) widens containment from "the entry
-    // file's folder" to the whole project, which is what makes `../assets/x.png` resolve the way it
-    // does in a browser. It is checked first because it is always at least as wide as `root_path`.
-    if let Some(token) = site_token {
-        let root = broker.resolve_site_root(token)?;
-        let html = std::fs::canonicalize(html).map_err(|e| e.to_string())?;
-        if !html.starts_with(&root) {
-            return Err("document is outside the granted site root".into());
-        }
-        return Ok(root);
-    }
-    let Some(root_path) = root_path else {
-        return Ok(html_parent.to_path_buf());
-    };
-    let root = path_broker::normalize_existing_file(root_path)?;
-    broker.require_granted_normalized(&root, "site root")?;
-    let root_dir = root
-        .parent()
-        .ok_or_else(|| "site root has no parent directory".to_string())?;
-    let root_dir = std::fs::canonicalize(root_dir).map_err(|e| e.to_string())?;
-    let html = std::fs::canonicalize(html).map_err(|e| e.to_string())?;
-    if !html.starts_with(&root_dir) {
-        return Err("document is outside the granted site root".into());
-    }
-    Ok(root_dir)
+    site::resolve_relative_in_root(containment_dir, base_dir, rel, asset_policy())
+        .map_err(|e| e.message().to_string())
 }
 
 /// Authorize a relative link/script/asset reference: confirm the doc is broker-granted and
-/// return the (base_dir, root_dir) pair used by the per-kind resolvers. Centralises the
-/// 6-line duplicated check that `grant_relative_file`, `read_relative_asset`, and
-/// `read_relative_script` previously inlined.
+/// return the (base_dir, root_dir) pair used by the per-kind resolvers.
 fn authorize_relative_doc(
     doc_path: &str,
     root_path: Option<&str>,
     site_token: Option<&str>,
     broker: &PathBroker,
 ) -> Result<(std::path::PathBuf, std::path::PathBuf), ViewRightError> {
-    let html = path_broker::normalize_existing_file(doc_path).map_err(broker_error)?;
-    broker
-        .require_granted_normalized(&html, "document")
-        .map_err(broker_error)?;
-    let base_dir = html
-        .parent()
-        .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?
-        .to_path_buf();
-    let root_dir =
-        authorized_relative_root_dir(&html, root_path, site_token, broker).map_err(broker_error)?;
-    Ok((base_dir, root_dir))
+    site::authorize_relative_document(
+        broker.upstream(),
+        "ViewRight",
+        doc_path,
+        root_path,
+        site_token,
+    )
+    .map_err(|e| broker_error(e.message().to_string()))
 }
 
 /// Infer and grant this tab's site root, returning an opaque token plus the granted directory for
@@ -201,8 +132,9 @@ pub(crate) fn grant_chosen_site_root(
     broker
         .require_granted_normalized(&html, "document")
         .map_err(broker_error)?;
-    let root = crate::site_root::validate_chosen_site_root(&html, chosen)
-        .map_err(ViewRightError::BrokerDenied)?;
+    // The document rule keeps the picker from widening access to unrelated folders.
+    let root = site::validate_site_root_for_document(chosen, &html)
+        .map_err(|e| ViewRightError::BrokerDenied(e.message().to_string()))?;
     let token = broker.grant_site_root(&root).map_err(broker_error)?;
     Ok(SiteRootGrant {
         token,
@@ -217,43 +149,8 @@ pub fn revoke_site_root(token: String, broker: State<PathBroker>) -> Result<(), 
     broker.revoke_site_root(&token).map_err(broker_error)
 }
 
-fn resolve_link_file(
-    base_dir: &std::path::Path,
-    rel: &str,
-    containment_dir: &std::path::Path,
-) -> Result<std::path::PathBuf, String> {
-    let target = resolve_contained_asset(base_dir, rel, containment_dir)?;
-    if target.is_dir() {
-        ["index.html", "index.htm"]
-            .iter()
-            .map(|name| target.join(name))
-            .find(|candidate| candidate.is_file())
-            .ok_or_else(|| "linked folder has no index.html".to_string())
-    } else {
-        Ok(target)
-    }
-}
-
 pub(crate) fn is_safe_relative_document_link(path: &std::path::Path) -> bool {
-    if !documents::is_openable_format(&path.to_string_lossy()) {
-        return false;
-    }
-
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let ext = path
-        .extension()
-        .and_then(|name| name.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-
-    !matches!(
-        file_name.as_str(),
-        ".env" | ".npmrc" | ".gitignore" | ".gitattributes" | ".editorconfig"
-    ) && !matches!(ext.as_str(), "env")
+    site::is_safe_document_link(path, asset_policy(), documents::is_openable_format)
 }
 
 #[tauri::command]
@@ -270,7 +167,8 @@ pub fn grant_relative_file(
         site_token.as_deref(),
         &broker,
     )?;
-    let target = resolve_link_file(&base_dir, &rel, &root_dir).map_err(broker_error)?;
+    let target = site::resolve_link_in_root(&root_dir, &base_dir, &rel, asset_policy())
+        .map_err(|e| broker_error(e.message().to_string()))?;
     if !is_safe_relative_document_link(&target) {
         return Err(ViewRightError::UnsupportedFormat(
             "linked file type is not openable in ViewRight".into(),
