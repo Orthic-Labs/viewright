@@ -56,6 +56,8 @@ export const workspaceNotices: WorkspaceNotices = {
   saved: (fileName) => `Saved ${fileName}`,
   savedNewerEditsRemain: (fileName) => `Saved ${fileName}; newer edits remain`,
   saveFailed: (reason) => `Couldn’t save. ${reason}`,
+  saveTargetHasEdits: (fileName) =>
+    `${fileName} is open in another tab with unsaved edits. Save or close that tab first, or choose another name.`,
   imageCopyExtensions: "Save image copies as .png, .jpg, .jpeg, or .webp.",
   pdfSerializeFailed: "PDF edits could not be serialized.",
   undecodableSaveRefused:
