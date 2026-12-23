@@ -47,12 +47,8 @@ function confirmationHtml(): string {
 }
 
 export default createWaitlistWorker({
-  allowedOrigins: [
-    "https://viewright.cc",
-    "https://www.viewright.cc",
-    "http://localhost:8080",
-    "http://localhost:3000",
-  ],
+  // A local page is allowed only where the `CF_DEV` variable is "1", which the live worker does not set.
+  allowedOrigins: ["https://viewright.cc", "https://www.viewright.cc"],
   email: {
     from: "ViewRight <hello@viewright.cc>",
     replyTo: "hello@viewright.cc",
