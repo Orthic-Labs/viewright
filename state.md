@@ -3,11 +3,11 @@
 
 Last updated: 2026-12-23
 
-This file is a running log, newest first. Only the first sections describe the present; sections below them are dated history. Current source version: 0.1.165 (`package.json:3`). The last releases recorded as published are macOS 0.1.111 (section "0.1.111 mac patch") and Windows 0.1.43 (section "Windows 0.1.43"; a 0.1.84 installer was also uploaded to a versioned R2 path). Whether later builds are live is not recorded here.
+This file is a running log, newest first. Only the first sections describe the present; sections below them are dated history. Current source version: 0.1.166 (`package.json:3`). The last releases recorded as published are macOS 0.1.111 (section "0.1.111 mac patch") and Windows 0.1.43 (section "Windows 0.1.43"; a 0.1.84 installer was also uploaded to a versioned R2 path). Whether later builds are live is not recorded here.
 
 ## 23 December 2026: release work, not published
 
-- Source 0.1.165 on `main` now uses the shared document packages with the new look. Last published: macOS 0.1.111 and Windows 0.1.43.
+- Source 0.1.166 on `main` now uses the shared document packages with the new look. Last published: macOS 0.1.111 and Windows 0.1.43.
 - Release audit: 123 of 141 findings fixed, 18 kept with reasons (`docs/audit/2026-12-23-release-audit-leftovers.md`).
 - Last build with all five parts passing before this entry: `91fe67a3` (Mac, 269 s, 97 to 99% of compiled crates reused).
 - A signed, notarised and stapled Mac installer was made from `91fe67a3` and accepted by Gatekeeper: `ViewRight_0.1.165_universal.dmg`, 38,676,402 bytes, SHA-256 `12b93e17bb7252193d2e3e4923dd12f7bdeb24eef01c50ab08bbcc533f5a695b`, seal `viewright-0.1.165-91fe67a3`. It is not published. Later commits need a new one.

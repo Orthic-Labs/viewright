@@ -1,6 +1,6 @@
 # ViewRight License And Update Authority
 
-Updated: 2026-10-12 (endpoints and site path reconciled against source 0.1.165)
+Updated: 2026-10-12 (endpoints and site path reconciled against source 0.1.166)
 
 Production licensing is owned by RightApps, deployed on the Hetzner box. ViewRight keeps the desktop app
 free with all features; a paid key unlocks lifetime access to the signed update stream.
