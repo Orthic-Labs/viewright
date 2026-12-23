@@ -97,22 +97,6 @@ func htmlLockedPartsClickAny(s *vr.Session, what, selector string, done func() b
 	s.T.Fatalf("%s: state never reached after three attempts", what)
 }
 
-// htmlLockedPartsClickButton clicks once the enabled button inside scope whose text is text.
-func htmlLockedPartsClickButton(s *vr.Session, scope, text string) {
-	s.T.Helper()
-	var box vr.Box
-	s.Eventually(text+" button is there", 20*time.Second, func() bool {
-		for _, m := range s.All(scope + " button") {
-			if vr.Squash(m.Text) == text && !m.State.Disabled {
-				box = m.Box
-				return true
-			}
-		}
-		return false
-	})
-	s.ClickAt(box.X+box.Width/2, box.Y+box.Height/2, 1)
-}
-
 // TestHTMLLockedContainerOpensAndKeepsItsLockedPart (#72): a container with a locked part opens for editing,
 // and the locked bytes survive an edit of its sibling.
 //
@@ -174,7 +158,7 @@ func TestHTMLTypedDraftSurvivesEditSource(t *testing.T) {
 		htmlLockedPartsClickAny(s, "More menu", `button[aria-label="More"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(htmlLockedPartsMoreMenu)
 		})
-		htmlLockedPartsClickButton(s, htmlLockedPartsMoreMenu, "Edit source")
+		s.ClickText(htmlLockedPartsMoreMenu+" button", "Edit source")
 
 		s.Eventually("the Source drawer shows the typed text", 30*time.Second, func() bool {
 			return htmlLockedPartsSourceHas(s, htmlLockedPartsTypedSource)

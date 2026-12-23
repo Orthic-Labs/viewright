@@ -81,26 +81,6 @@ func htmlStructuralClickAny(s *vr.Session, what, selector string, done func() bo
 	s.ClickUntil(what, htmlStructuralPlace(s, selector), 8*time.Second, done)
 }
 
-// htmlStructuralFill replaces what the field holds with text, typed as a person does. Focus is read
-// from CaretIn: the dom cannot report focus inside a frame, so SetField would wait in vain there.
-func htmlStructuralFill(s *vr.Session, target any, text string) {
-	s.Click(target)
-	s.Eventually("the field has the focus", 15*time.Second, func() bool { return s.CaretIn(target).Focused })
-	if m, _ := s.Look(target); m.Value() != "" {
-		s.ClickTimes(target, 3)
-		s.Key("backspace")
-		s.Eventually("the field is empty", 15*time.Second, func() bool {
-			m, _ := s.Look(target)
-			return m.Value() == ""
-		})
-	}
-	s.Type(text)
-	s.Eventually("the field holds the text", 15*time.Second, func() bool {
-		m, _ := s.Look(target)
-		return m.Value() == text
-	})
-}
-
 // htmlStructuralDoneAndSave commits the open draft with Done, saves with the app's shortcut and
 // returns the file's text once ready accepts it.
 func htmlStructuralDoneAndSave(s *vr.Session, path, what string, ready func(string) bool) string {
@@ -120,8 +100,7 @@ func htmlStructuralOutsideOf(html, tag string) (string, string) {
 // TestHTMLTableAddColumnKeepsTheRestOfTheFile inserts a table column on a cell, saves, and checks that
 // the text outside the table is unchanged, two rows and the cell text remain, and the new cell count is
 // one more per row.
-// Not covered here, still in Rust: the Insert table column button is searched inside the open Column
-// menu; here it is searched by role and name on the whole page.
+// Not covered here: none.
 func TestHTMLTableAddColumnKeepsTheRestOfTheFile(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		page := s.Write("docs/page.html", []byte(htmlStructuralTableHTML))
@@ -131,7 +110,7 @@ func TestHTMLTableAddColumnKeepsTheRestOfTheFile(t *testing.T) {
 		htmlStructuralClickAny(s, "Column menu", `button[aria-label="Column"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(`[role="menu"][aria-label="Column"]`)
 		})
-		s.Click(vr.Locator{Role: "button", Name: "Insert table column"})
+		s.ClickText(`[role="menu"][aria-label="Column"] button`, "Insert table column")
 		saved := htmlStructuralDoneAndSave(s, page, "saved table has one more cell per row", func(text string) bool {
 			return strings.Count(text, "<td")+strings.Count(text, "<th") == 6
 		})
@@ -146,8 +125,7 @@ func TestHTMLTableAddColumnKeepsTheRestOfTheFile(t *testing.T) {
 
 // TestHTMLListInsertKeepsTheRestOfTheFile inserts a list item, saves, and checks that the text outside
 // the list is unchanged, the list has three items, and the two original items keep their order.
-// Not covered here, still in Rust: the Insert list item button is searched inside the open Item menu;
-// here it is searched by role and name on the whole page.
+// Not covered here: none.
 func TestHTMLListInsertKeepsTheRestOfTheFile(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		page := s.Write("docs/page.html", []byte(htmlStructuralListHTML))
@@ -157,7 +135,7 @@ func TestHTMLListInsertKeepsTheRestOfTheFile(t *testing.T) {
 		htmlStructuralClickAny(s, "Item menu", `button[aria-label="Item"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(`[role="menu"][aria-label="Item"]`)
 		})
-		s.Click(vr.Locator{Role: "button", Name: "Insert list item"})
+		s.ClickText(`[role="menu"][aria-label="Item"] button`, "Insert list item")
 		saved := htmlStructuralDoneAndSave(s, page, "saved list has three items", func(text string) bool {
 			return strings.Count(text, "<li") == 3
 		})
@@ -185,7 +163,7 @@ func TestHTMLImageReplaceChangesOnlyTheSrc(t *testing.T) {
 		htmlStructuralClickAny(s, "Replace image", `button[aria-label="Replace image"]`, func() bool {
 			return htmlStructuralAnyThere(s, htmlStructuralImageURL)
 		})
-		htmlStructuralFill(s, htmlStructuralPlace(s, htmlStructuralImageURL), "new.png")
+		s.SetField(htmlStructuralPlace(s, htmlStructuralImageURL), "new.png")
 		htmlStructuralClickAny(s, "Apply prompt", `button[aria-label="Apply prompt"]`, func() bool {
 			return !htmlStructuralAnyThere(s, htmlStructuralImageURL)
 		})

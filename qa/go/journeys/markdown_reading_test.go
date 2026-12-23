@@ -14,6 +14,7 @@ import (
 
 const (
 	markdownReadingDoc      = `[data-vr-pane-state="active"] .vr-pm-markdown-doc`
+	markdownReadingPara     = `[data-vr-pane-state="active"] .vr-pm-markdown-doc p`
 	markdownReadingDialog   = `[role="dialog"]`
 	markdownReadingSource   = "# Reading title\n\nfirst paragraph of the reading journey\n\nsecond paragraph\n"
 	markdownReadingStoreKey = "vr.settings.v1"
@@ -45,13 +46,35 @@ func markdownReadingStored(s *vr.Session) markdownReadingSettings {
 	return st
 }
 
+// markdownReadingSavedAsSet says whether the stored document holds the journey's three overrides.
+func markdownReadingSavedAsSet(s *vr.Session) bool {
+	st := markdownReadingStored(s)
+	return st.FontSize != nil && *st.FontSize == 28 &&
+		st.LineHeight != nil && math.Abs(*st.LineHeight-1.2) < 0.001 &&
+		st.Width != nil && *st.Width == 480
+}
+
+// markdownReadingRootVar is the custom property name set inline on the document root, "" when none is.
+// The page sets the Markdown reading variables as inline styles on the root element.
+func markdownReadingRootVar(s *vr.Session, name string) string {
+	s.T.Helper()
+	for _, decl := range strings.Split(s.Attr("html", "style"), ";") {
+		key, value, ok := strings.Cut(decl, ":")
+		if ok && strings.TrimSpace(key) == name {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
+}
+
 type markdownReadingLayout struct {
 	Size       string
 	LineHeight float64
 	Width      float64
 }
 
-// markdownReadingGeometry is the open tab's computed font size and line height, and its box width.
+// markdownReadingGeometry is the open tab's computed font size and line height, and the box width of
+// its first paragraph: the document box itself keeps the width of the page.
 func markdownReadingGeometry(s *vr.Session) markdownReadingLayout {
 	s.T.Helper()
 	m := s.One(vr.Locator{Selector: markdownReadingDoc, Styles: []string{"font-size", "line-height"}})
@@ -59,7 +82,8 @@ func markdownReadingGeometry(s *vr.Session) markdownReadingLayout {
 	if err != nil {
 		s.T.Fatalf("read line-height %q: %v", m.Style["line-height"], err)
 	}
-	return markdownReadingLayout{Size: m.Style["font-size"], LineHeight: lh, Width: m.Box.Width}
+	para := s.One(markdownReadingPara)
+	return markdownReadingLayout{Size: m.Style["font-size"], LineHeight: lh, Width: para.Box.Width}
 }
 
 func markdownReadingWaitOpen(s *vr.Session, path string) {
@@ -122,21 +146,52 @@ func markdownReadingRevealButton(s *vr.Session, selector string) {
 	s.Eventually(selector+" is visible", 5*time.Second, func() bool { return s.Shown(selector) })
 }
 
+// markdownReadingFollowTypography presses each "follow Typography" button until its override and its
+// root variable are gone. A button whose override is already gone is left alone.
+func markdownReadingFollowTypography(s *vr.Session) {
+	s.T.Helper()
+	markdownReadingOpenTypography(s)
+	for _, f := range []struct {
+		label, variable string
+		key             func(markdownReadingSettings) *float64
+	}{
+		{"Markdown font size", "--md-size", func(st markdownReadingSettings) *float64 { return st.FontSize }},
+		{"Markdown line spacing", "--md-leading", func(st markdownReadingSettings) *float64 { return st.LineHeight }},
+		{"Markdown reading width", "--md-measure", func(st markdownReadingSettings) *float64 { return st.Width }},
+	} {
+		cleared := func() bool {
+			return markdownReadingRootVar(s, f.variable) == "" && f.key(markdownReadingStored(s)) == nil
+		}
+		if cleared() {
+			continue
+		}
+		button := markdownReadingDialog + ` button[aria-label="` + f.label + `: follow Typography"]`
+		markdownReadingRevealButton(s, button)
+		s.ClickUntil(f.label+": follow Typography clears "+f.variable, button, 8*time.Second, cleared)
+	}
+	markdownReadingCloseSettings(s)
+}
+
 // TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile is the Rust test of the same name.
 //
+// The journey starts from the owner's copy of the settings, so Follow Typography resets all three
+// overrides first, as a person does, and the baseline is measured after that.
+//
 // Not covered here, still in Rust:
-//   - the --md-measure, --md-size and --md-leading variables on the document root: a fresh install
-//     sets none, the sliders set 28px, 480px and 1.2, and Follow Typography and the reset clear them.
-//     The door reads no custom property; the computed font size, line height and box width are checked.
-//   - the left padding of the page: not an allowed style. The narrowing is checked as the box width.
-//   - the restart reads the native settings document. The door cannot clear the boot cache
-//     (localStorage.clear), so the restart check here reads what the boot cache holds.
+//   - the left padding of the page (the Rust's pad check): not an allowed style. The narrowing is
+//     checked as the box width of the first paragraph.
 func TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		mdPath := s.Write("docs/read.md", []byte(markdownReadingSource))
 		before := s.Read(mdPath)
 
 		markdownReadingWaitOpen(s, mdPath)
+		markdownReadingFollowTypography(s)
+		for _, v := range []string{"--md-measure", "--md-size", "--md-leading"} {
+			if got := markdownReadingRootVar(s, v); got != "" {
+				s.T.Fatalf("no Markdown reading override after Follow Typography: %s = %q", v, got)
+			}
+		}
 		baseline := markdownReadingGeometry(s)
 
 		// Size to the maximum (28px), spacing and width to the minimum (1.2, 480px).
@@ -145,16 +200,16 @@ func TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile(t *testing.
 		markdownReadingSetSlider(s, "Markdown line spacing", "home", 1.2)
 		markdownReadingSetSlider(s, "Markdown reading width", "home", 480)
 		s.Eventually("the reading settings are committed", 30*time.Second, func() bool {
-			st := markdownReadingStored(s)
-			return st.FontSize != nil && *st.FontSize == 28 &&
-				st.LineHeight != nil && math.Abs(*st.LineHeight-1.2) < 0.001 &&
-				st.Width != nil && *st.Width == 480
+			return markdownReadingSavedAsSet(s)
 		})
 		markdownReadingCloseSettings(s)
 
-		// The open tab's layout follows, live.
-		s.Eventually("the computed size of the open tab is 28px", 30*time.Second, func() bool {
-			return markdownReadingGeometry(s).Size == "28px"
+		// The variables and the open tab's layout follow, live.
+		s.Eventually("the variables and the computed size of the open tab are set", 30*time.Second, func() bool {
+			return markdownReadingRootVar(s, "--md-size") == "28px" &&
+				markdownReadingRootVar(s, "--md-measure") == "480px" &&
+				markdownReadingRootVar(s, "--md-leading") == "1.2" &&
+				markdownReadingGeometry(s).Size == "28px"
 		})
 		live := markdownReadingGeometry(s)
 		if math.Abs(live.LineHeight-markdownReadingLineBase) > 0.6 {
@@ -168,33 +223,28 @@ func TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile(t *testing.
 			s.T.Fatalf("font size changed the computed size: baseline %+v, live %+v", baseline, live)
 		}
 
-		// Persistence across a real restart.
+		// Persistence across a restart. The page storage is cleared first, so the new process can only
+		// read the native settings document.
+		s.Do("storage_clear", nil)
 		s.Restart()
 		s.OpenFile(mdPath)
 		s.WaitActiveTab("/docs/read.md", 90*time.Second)
 		s.WaitFor(markdownReadingDoc, "present", 60*time.Second)
+		s.Eventually("the reading variables are restored after restart", 60*time.Second, func() bool {
+			return markdownReadingRootVar(s, "--md-size") == "28px" &&
+				markdownReadingRootVar(s, "--md-measure") == "480px" &&
+				markdownReadingRootVar(s, "--md-leading") == "1.2"
+		})
+		s.Eventually("the reading settings are re-read from the native store", 30*time.Second, func() bool {
+			return markdownReadingSavedAsSet(s)
+		})
 		s.Eventually("the reading layout is restored after restart", 60*time.Second, func() bool {
 			g := markdownReadingGeometry(s)
 			return g.Size == "28px" && math.Abs(g.LineHeight-markdownReadingLineBase) <= 0.6 && vr.Near(g.Width, live.Width, 2)
 		})
 
-		// Follow Typography clears each override.
-		markdownReadingOpenTypography(s)
-		for _, f := range []struct {
-			label string
-			key   func(markdownReadingSettings) *float64
-		}{
-			{"Markdown font size", func(st markdownReadingSettings) *float64 { return st.FontSize }},
-			{"Markdown line spacing", func(st markdownReadingSettings) *float64 { return st.LineHeight }},
-			{"Markdown reading width", func(st markdownReadingSettings) *float64 { return st.Width }},
-		} {
-			button := markdownReadingDialog + ` button[aria-label="` + f.label + `: follow Typography"]`
-			markdownReadingRevealButton(s, button)
-			s.ClickUntil(f.label+": follow Typography clears the override", button, 8*time.Second, func() bool {
-				return f.key(markdownReadingStored(s)) == nil
-			})
-		}
-		markdownReadingCloseSettings(s)
+		// Follow Typography clears each override and its variable.
+		markdownReadingFollowTypography(s)
 		s.Eventually("the reset restores the baseline size", 10*time.Second, func() bool {
 			return markdownReadingGeometry(s).Size == baseline.Size
 		})

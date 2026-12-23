@@ -127,8 +127,7 @@ func htmlRichUndoMoveDisabled(s *vr.Session) bool {
 
 // TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile inserts a heading after the paragraph, saves, and
 // checks on disk that undo, redo and Ctrl/Cmd+Y reach the file exactly.
-// Not covered here, still in Rust: the + Insert menu and its Heading item are searched by role and
-// name on the whole page, not inside the open menu.
+// Not covered here: none.
 func TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		page := s.Write("docs/page.html", []byte(htmlRichUndoPage))
@@ -138,7 +137,7 @@ func TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile(t *testing.T) {
 		htmlRichUndoClickAny(s, "+ Insert menu", `button[aria-label="+ Insert"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(`[role="menu"][aria-label="+ Insert"]`)
 		})
-		s.Click(vr.Locator{Role: "button", Name: "Heading"})
+		s.ClickText(`[role="menu"][aria-label="+ Insert"] button`, "Heading")
 		applied := htmlRichUndoCommitAndSave(s, page, "saved page has one new h2 and keeps the paragraph", func(text string) bool {
 			return strings.Count(text, "<h2") == 1 && strings.Contains(text, htmlRichUndoParagraph)
 		})
@@ -178,8 +177,7 @@ func TestHTMLBlockMoveUndoRedoReachesTheFile(t *testing.T) {
 
 // TestHTMLBlockDeleteUndoRedoReachesTheFile deletes the paragraph, saves, and checks on disk that it is
 // gone and the rest stays, and that undo and redo reach the file exactly.
-// Not covered here, still in Rust: the More menu's Delete block item is searched by role and name on
-// the whole page, not inside the open menu.
+// Not covered here: none.
 func TestHTMLBlockDeleteUndoRedoReachesTheFile(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		page := s.Write("docs/page.html", []byte(htmlRichUndoPage))
@@ -189,7 +187,7 @@ func TestHTMLBlockDeleteUndoRedoReachesTheFile(t *testing.T) {
 		htmlRichUndoClickAny(s, "More menu", `button[aria-label="More"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(`[role="menu"][aria-label="More"]`)
 		})
-		s.Click(vr.Locator{Role: "button", Name: "Delete block"})
+		s.ClickText(`[role="menu"][aria-label="More"] button`, "Delete block")
 		applied := htmlRichUndoCommitAndSave(s, page, "saved page lost the paragraph and kept the rest", func(text string) bool {
 			return !strings.Contains(text, htmlRichUndoTarget) &&
 				strings.Contains(text, "Undo heading") &&
@@ -203,8 +201,7 @@ func TestHTMLBlockDeleteUndoRedoReachesTheFile(t *testing.T) {
 
 // TestHTMLBlockRestyleUndoRedoReachesTheFile changes the paragraph to a blockquote, saves, and checks
 // on disk that the blockquote replaces it, and that undo and redo reach the file exactly.
-// Not covered here, still in Rust: the Block type menu's <blockquote> item is searched by role and name
-// on the whole page, not inside the open menu.
+// Not covered here: none.
 func TestHTMLBlockRestyleUndoRedoReachesTheFile(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		page := s.Write("docs/page.html", []byte(htmlRichUndoPage))
@@ -214,7 +211,7 @@ func TestHTMLBlockRestyleUndoRedoReachesTheFile(t *testing.T) {
 		htmlRichUndoClickAny(s, "Block type menu", `button[aria-label="Block type"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(`[role="menu"][aria-label="Block type"]`)
 		})
-		s.Click(vr.Locator{Role: "button", Name: "<blockquote>"})
+		s.ClickText(`[role="menu"][aria-label="Block type"] button`, "<blockquote>")
 		applied := htmlRichUndoCommitAndSave(s, page, "saved page has the blockquote and not the paragraph", func(text string) bool {
 			return strings.Contains(text, "<blockquote") && !strings.Contains(text, htmlRichUndoParagraph)
 		})

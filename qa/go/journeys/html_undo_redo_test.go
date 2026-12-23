@@ -77,26 +77,6 @@ func htmlUndoRedoClickAny(s *vr.Session, what, selector string, done func() bool
 	s.ClickUntil(what, htmlUndoRedoPlace(s, selector), 8*time.Second, done)
 }
 
-// htmlUndoRedoFill replaces what the field holds with text, typed as a person does. Focus is read
-// from CaretIn: the dom cannot report focus inside a frame, so SetField would wait in vain there.
-func htmlUndoRedoFill(s *vr.Session, target any, text string) {
-	s.Click(target)
-	s.Eventually("the field has the focus", 15*time.Second, func() bool { return s.CaretIn(target).Focused })
-	if m, _ := s.Look(target); m.Value() != "" {
-		s.ClickTimes(target, 3)
-		s.Key("backspace")
-		s.Eventually("the field is empty", 15*time.Second, func() bool {
-			m, _ := s.Look(target)
-			return m.Value() == ""
-		})
-	}
-	s.Type(text)
-	s.Eventually("the field holds the text", 15*time.Second, func() bool {
-		m, _ := s.Look(target)
-		return m.Value() == text
-	})
-}
-
 // htmlUndoRedoSaveUntil saves with the app's shortcut and waits until the file holds needle (present)
 // or lacks it.
 func htmlUndoRedoSaveUntil(s *vr.Session, path, needle string, present bool) {
@@ -155,8 +135,7 @@ func htmlUndoRedoCycle(s *vr.Session, path, what, applied string) {
 // edit in the Safe frame, saves each, and checks on disk that undo and redo reach the file. The
 // heading and the page frame must stay byte for byte.
 // Not covered here, still in Rust: the Block type, More, Properties and Apply properties controls are
-// searched in the parent document or the Safe frame by their labels; the menu items (<h2>, Properties)
-// are searched by role and name on the whole page, not inside the open menu.
+// searched in the parent document or the Safe frame by their labels, not inside a menu or dialog.
 func TestHTMLBlockEditsUndoAndRedoReachTheFile(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		page := s.Write("docs/page.html", []byte(htmlUndoRedoPage))
@@ -179,7 +158,7 @@ func TestHTMLBlockEditsUndoAndRedoReachTheFile(t *testing.T) {
 		htmlUndoRedoClickAny(s, "Block type menu", `button[aria-label="Block type"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(`[role="menu"][aria-label="Block type"]`)
 		})
-		s.Click(vr.Locator{Role: "button", Name: "<h2>"})
+		s.ClickText(`[role="menu"][aria-label="Block type"] button`, "<h2>")
 		htmlUndoRedoDoneAndSave(s, page, "</h2>")
 		htmlUndoRedoCycle(s, page, "the block type edit", "</h2>")
 
@@ -188,12 +167,12 @@ func TestHTMLBlockEditsUndoAndRedoReachTheFile(t *testing.T) {
 		htmlUndoRedoClickAny(s, "More menu", `button[aria-label="More"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(`[role="menu"][aria-label="More"]`)
 		})
-		s.Click(vr.Locator{Role: "button", Name: "Properties"})
+		s.ClickText(`[role="menu"][aria-label="More"] button`, "Properties")
 		s.Eventually("Properties panel opens", 10*time.Second, func() bool {
 			return htmlUndoRedoAnyThere(s, htmlUndoRedoNameField)
 		})
-		htmlUndoRedoFill(s, htmlUndoRedoPlace(s, htmlUndoRedoNameField), "data-note")
-		htmlUndoRedoFill(s, htmlUndoRedoPlace(s, htmlUndoRedoValueField), "vrqa-347-attr")
+		s.SetField(htmlUndoRedoPlace(s, htmlUndoRedoNameField), "data-note")
+		s.SetField(htmlUndoRedoPlace(s, htmlUndoRedoValueField), "vrqa-347-attr")
 		htmlUndoRedoClickAny(s, "Apply properties", `button[aria-label="Apply properties"]`, func() bool {
 			return !htmlUndoRedoAnyThere(s, htmlUndoRedoNameField)
 		})

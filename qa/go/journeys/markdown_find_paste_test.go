@@ -329,21 +329,25 @@ type markdownFindReport struct {
 	checked  int
 }
 
+// markdownFindOthers names the buttons and source lines the outline button is compared with. The Rust
+// journey skips the outline button itself and its DOM ancestors and descendants; the selector skips the
+// outline button by its label, which the journey checks is unique, and a covering button is compared.
+const markdownFindOthers = `button:not([aria-label="Jump to heading"]), .cm-line`
+
 // markdownFindOverlaps reads the outline button and every other button and source line, and says which
 // of them overlap it. ok is false while the outline button is missing or has no size.
-// Source lines are clipped to the editor's scroller. An element that contains the button, or lies inside
-// it, is not compared, as in the Rust journey.
-func markdownFindOverlaps(s *vr.Session, width float64) (markdownFindReport, bool) {
+// Source lines are clipped to the editor's scroller, as in the Rust journey.
+func markdownFindOverlaps(s *vr.Session) (markdownFindReport, bool) {
 	outline, ok := s.Look(markdownFindOutline)
 	if !ok || outline.Box.Width <= 0 || outline.Box.Height <= 0 {
 		return markdownFindReport{}, false
 	}
 	o := outline.Box
 	scroller, hasScroller := s.Look(".cm-scroller")
-	r := markdownFindReport{inView: o.X >= 0 && o.X+o.Width <= width}
-	for _, m := range s.All("button, .cm-line") {
+	r := markdownFindReport{inView: o.X >= 0 && o.X+o.Width <= s.Width}
+	for _, m := range s.All(markdownFindOthers) {
 		b := m.Box
-		if b.Width <= 0 || b.Height <= 0 || b == o || markdownFindBoxInside(b, o) || markdownFindBoxInside(o, b) {
+		if b.Width <= 0 || b.Height <= 0 {
 			continue
 		}
 		if hasScroller && strings.Contains(m.Attrs["class"], "cm-line") {
@@ -364,10 +368,6 @@ func markdownFindOverlaps(s *vr.Session, width float64) (markdownFindReport, boo
 	return r, true
 }
 
-func markdownFindBoxInside(a, b vr.Box) bool {
-	return a.X >= b.X && a.Y >= b.Y && a.X+a.Width <= b.X+b.Width && a.Y+a.Height <= b.Y+b.Height
-}
-
 func markdownFindClipBox(b, clip vr.Box) vr.Box {
 	left, top := max(b.X, clip.X), max(b.Y, clip.Y)
 	right, bottom := min(b.X+b.Width, clip.X+clip.Width), min(b.Y+b.Height, clip.Y+clip.Height)
@@ -380,10 +380,8 @@ func markdownFindOverlapsBox(a, b vr.Box) bool {
 
 // TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths is the Rust test of the same name.
 //
-// Not covered here, still in Rust:
-//   - the window's real width (innerWidth) after each resize, and the 700 px floor: the door reads no
-//     window size. The checks run at the widths set (1200, 900, 700, 560, 480); the floor is not checked.
-//   - the inViewport check compares the button with the width set, not the page's innerWidth.
+// Not covered here, still in Rust: a button inside the editor's scroller is not clipped to the scroller
+// as the Rust journey clips it. The door clips source lines only, since it cannot tell where a button sits.
 func TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		mdPath := s.Write("docs/outline.md", []byte(markdownFindOutlines))
@@ -397,16 +395,22 @@ func TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths(t *testing.T) {
 			return s.Exists(markdownFindOutline)
 		})
 		s.Eventually("the outline button is shown", 20*time.Second, func() bool {
-			_, ok := markdownFindOverlaps(s, 1200)
+			_, ok := markdownFindOverlaps(s)
 			return ok
 		})
+		s.Require(s.Count(markdownFindOutline) == 1, "one Jump to heading button, found %d", s.Count(markdownFindOutline))
 
+		var tested []int
 		for _, width := range []int{1200, 900, 700, 560, 480} {
-			s.Do("set_viewport", map[string]any{"width": width, "height": 900})
+			if !markdownFindResize(s, width) {
+				s.T.Logf("window would not go below %v px; %d px not reached", s.Width, width)
+				break
+			}
+			tested = append(tested, width)
 			var r markdownFindReport
 			s.Eventually(fmt.Sprintf("the outline box is read at %d px", width), 10*time.Second, func() bool {
 				var ok bool
-				r, ok = markdownFindOverlaps(s, float64(width))
+				r, ok = markdownFindOverlaps(s)
 				return ok
 			})
 			s.Require(len(r.overlaps) == 0 && r.inView,
@@ -414,6 +418,21 @@ func TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths(t *testing.T) {
 				width, r.overlaps, r.inView, r.checked)
 			s.T.Logf("%d px: checked %d, overlaps %v, in view %v", width, r.checked, r.overlaps, r.inView)
 		}
+		narrowest := 0
+		if len(tested) > 0 {
+			narrowest = tested[len(tested)-1]
+		}
+		s.Require(narrowest != 0 && narrowest <= 700, "a width of 700 px or less was reached: narrowest tested %d", narrowest)
+	})
+}
+
+// markdownFindResize sets the window to width and waits up to 10 s for the page to measure it. It
+// reports false when the window would not go that narrow; s.Width then holds the width it reached.
+func markdownFindResize(s *vr.Session, width int) bool {
+	s.T.Helper()
+	return s.Within(10*time.Second, func() bool {
+		s.SetViewport(width, 900)
+		return s.Width <= float64(width)+2
 	})
 }
 

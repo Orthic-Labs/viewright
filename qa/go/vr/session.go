@@ -31,15 +31,15 @@ const pollEvery = 150 * time.Millisecond
 type Options struct {
 	Visible       bool
 	Width, Height int
-	// KeepLegalGate leaves the terms on screen for a journey that is about them.
-	KeepLegalGate bool
 }
 
 // Session is one journey's app, scratch folder and evidence folder.
 type Session struct {
 	T        *testing.T
-	Dir      string // scratch folder for the documents the journey opens
-	Evidence string // screenshots, kept after the run
+	Dir      string  // scratch folder for the documents the journey opens
+	Evidence string  // screenshots, kept after the run
+	Width    float64 // what the page measures, which can be less than was asked for
+	Height   float64
 	app      *rightctl.Session
 	options  Options
 }
@@ -48,7 +48,9 @@ type Session struct {
 // which fails when the user's data was not put back.
 //
 // VIEWRIGHT_QA_BIN names viewright-dev, VIEWRIGHT_QA_RIGHT_CTL the right-ctl program and
-// VIEWRIGHT_QA_EVIDENCE the folder for the run's screenshots. Every path is absolute.
+// VIEWRIGHT_QA_EVIDENCE the folder for the run's screenshots. Every path is absolute. The journey's
+// documents lie in the evidence folder while it runs, so keep it under the home folder or on another
+// drive: the sidebar lists nothing from the system's temporary folder.
 func Run(t *testing.T, options Options, journey func(*Session)) {
 	t.Helper()
 	if options.Width == 0 {
@@ -57,16 +59,24 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 	if options.Height == 0 {
 		options.Height = 900
 	}
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
 	config := rightctl.Config{
 		App:          "viewright",
 		RightCtl:     os.Getenv("VIEWRIGHT_QA_RIGHT_CTL"),
 		AppExe:       os.Getenv("VIEWRIGHT_QA_BIN"),
 		EvidenceRoot: os.Getenv("VIEWRIGHT_QA_EVIDENCE"),
 		Visible:      options.Visible,
+	}
+	dir, err := os.MkdirTemp(config.EvidenceRoot, "files-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Errorf("remove the journey's documents: %v", err)
+		}
+	})
+	if dir, err = filepath.EvalSymlinks(dir); err != nil {
+		t.Fatal(err)
 	}
 	s := &Session{T: t, Dir: dir, Evidence: filepath.Join(config.EvidenceRoot, t.Name()), options: options}
 	s.app = rightctl.Open(t, config, t.Name())
@@ -75,20 +85,37 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 			s.tryScreenshot("failure")
 		}
 	})
+	// The app starts on a copy of the owner's data: without this, their open tabs come back too.
+	s.Do("storage_clear", nil)
+	s.app.Restart()
 	s.start()
 	journey(s)
 }
 
 func (s *Session) start() {
 	s.T.Helper()
-	s.Do("set_viewport", map[string]any{"width": s.options.Width, "height": s.options.Height})
+	s.SetViewport(s.options.Width, s.options.Height)
 	s.Do("errors", nil)
 	s.Eventually("the terms or the workspace show", 60*time.Second, func() bool {
 		return s.Exists(LegalGate) || s.Exists(Workspace)
 	})
-	if !s.options.KeepLegalGate {
-		s.AcceptTerms()
+	s.AcceptTerms()
+}
+
+// SetViewport sizes the page and keeps what it measures in Width and Height.
+func (s *Session) SetViewport(width, height int) {
+	s.T.Helper()
+	var got struct {
+		OK     bool    `json:"ok"`
+		Error  string  `json:"error"`
+		Width  float64 `json:"innerWidth"`
+		Height float64 `json:"innerHeight"`
 	}
+	s.decode("set_viewport", s.Do("set_viewport", map[string]any{"width": width, "height": height}), &got)
+	if !got.OK {
+		s.T.Fatalf("set_viewport %dx%d: %s", width, height, got.Error)
+	}
+	s.Width, s.Height = got.Width, got.Height
 }
 
 // AcceptTerms accepts the terms when they are shown, and returns once the workspace is there.

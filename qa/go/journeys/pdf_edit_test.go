@@ -30,9 +30,9 @@ func pdfEditPainted(s *vr.Session) bool {
 }
 
 // pdfEditOnPage says whether a window point is on page 1, clear of the top bar and the bottom edge.
-// The page's own inner height is not readable, so the window height the journey set stands in for it.
-func pdfEditOnPage(slot vr.Box, x, y float64) bool {
-	return x > slot.X+4 && x < slot.X+slot.Width-4 && y > 120 && y < pdfEditWindowHeight-70
+// The window height is the one the page measures (s.Height), which the system may have clamped.
+func pdfEditOnPage(s *vr.Session, slot vr.Box, x, y float64) bool {
+	return x > slot.X+4 && x < slot.X+slot.Width-4 && y > 120 && y < s.Height-70
 }
 
 func pdfEditLetter(c byte) bool {
@@ -85,7 +85,9 @@ func pdfEditCandidates(lines []vr.PDFLine) []pdfEditCandidate {
 }
 
 // pdfEditEmptyPoints lists PDF points of page 1 clear of every line by the margins the Rust test uses:
-// 190 to the right, 10 to the left, 40 above and 30 below.
+// 190 to the right, 10 to the left, 40 above and 30 below. A point is clear when, for every box, one of
+// the four margins holds. The boxes are the PDF reader's text lines (baseline to the largest font size),
+// where the Rust test uses the engine's text islands.
 func pdfEditEmptyPoints(lines []vr.PDFLine) [][2]float64 {
 	media := vr.PDFLetter
 	var out [][2]float64
@@ -108,10 +110,10 @@ func pdfEditEmptyPoints(lines []vr.PDFLine) [][2]float64 {
 }
 
 // pdfEditFirstOnPage is the window point of the first PDF point in chunk that is on page 1.
-func pdfEditFirstOnPage(slot vr.Box, chunk [][2]float64) (float64, float64, bool) {
+func pdfEditFirstOnPage(s *vr.Session, slot vr.Box, chunk [][2]float64) (float64, float64, bool) {
 	for _, p := range chunk {
 		x, y := vr.PDFPageToWindow(slot, vr.PDFLetter, p[0], p[1])
-		if pdfEditOnPage(slot, x, y) {
+		if pdfEditOnPage(s, slot, x, y) {
 			return x, y, true
 		}
 	}
@@ -128,7 +130,7 @@ func pdfEditReplaceLine(s *vr.Session, candidates []pdfEditCandidate, slot vr.Bo
 			break
 		}
 		x, y := vr.PDFPageToWindow(slot, vr.PDFLetter, c.line.X+c.line.W/2, c.line.Y+c.line.H/2)
-		if !pdfEditOnPage(slot, x, y) {
+		if !pdfEditOnPage(s, slot, x, y) {
 			continue
 		}
 		s.ClickAt(x, y, 1)
@@ -160,8 +162,11 @@ func pdfEditReplaceLine(s *vr.Session, candidates []pdfEditCandidate, slot vr.Bo
 // holds the new text and not the original.
 //
 // Not covered here, still in Rust: the app's failure paths for a refused replacement (the Rust test
-// replaces only text the engine accepts), and the VIEWRIGHT_QA_SUBDIR, VIEWRIGHT_QA_NO_OPEN,
-// VIEWRIGHT_QA_OPEN_MD and VIEWRIGHT_QA_TRACE diagnostic launches, which change the launch, not a check.
+// replaces only text the engine accepts); the check that page 1 is unrotated (the engine's rotation 0,
+// which the door does not show); the scroll of page 1 to the top of the window (the door clicks only
+// what the window shows, so a page scrolled out of view fails the journey); and the VIEWRIGHT_QA_SUBDIR,
+// VIEWRIGHT_QA_NO_OPEN, VIEWRIGHT_QA_OPEN_MD and VIEWRIGHT_QA_TRACE diagnostic launches, which change the
+// launch, not a check.
 func TestPDFTextEditSavesThroughTheRealEngine(t *testing.T) {
 	vr.Run(t, vr.Options{Height: pdfEditWindowHeight}, func(s *vr.Session) {
 		doc := s.Copy(pdfEditFixture, pdfEditDoc)
@@ -192,7 +197,7 @@ func TestPDFTextEditSavesThroughTheRealEngine(t *testing.T) {
 		added := false
 		for start := 0; start < len(empty) && !added; start += 40 {
 			chunk := empty[start:min(start+40, len(empty))]
-			x, y, ok := pdfEditFirstOnPage(slot, chunk)
+			x, y, ok := pdfEditFirstOnPage(s, slot, chunk)
 			if !ok {
 				continue
 			}

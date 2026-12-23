@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"hash/crc32"
 	"io"
 	"os"
 	"path/filepath"
@@ -80,7 +81,12 @@ func (s *Session) StoredZip(entries []ZipEntry) []byte {
 	var out bytes.Buffer
 	w := zip.NewWriter(&out)
 	for _, e := range entries {
-		f, err := w.CreateHeader(&zip.FileHeader{Name: e.Name, Method: zip.Store})
+		// CreateRaw writes size and checksum into the entry's own header, as the Rust fixture does.
+		size := uint64(len(e.Content))
+		f, err := w.CreateRaw(&zip.FileHeader{
+			Name: e.Name, Method: zip.Store, CRC32: crc32.ChecksumIEEE(e.Content),
+			CompressedSize64: size, UncompressedSize64: size,
+		})
 		if err == nil {
 			_, err = f.Write(e.Content)
 		}

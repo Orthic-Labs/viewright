@@ -1,6 +1,7 @@
 package vr
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"strings"
@@ -144,12 +145,24 @@ func (s *Session) All(target any) []Match {
 	return all
 }
 
-// Look is the element target names, if it is there now. A frame that cannot be read yet is "not there".
+// Look is the element target names, if it is there now. A frame that is missing or cannot be read is
+// "not there". Any other refusal says nothing about the element: it is asked again, then fails.
 func (s *Session) Look(target any) (Match, bool) {
 	s.T.Helper()
 	l := s.locate(target)
-	all, err := s.Find(l)
-	if err != nil || l.Nth >= len(all) {
+	var all []Match
+	var err error
+	s.Within(10*time.Second, func() bool {
+		all, err = s.Find(l)
+		if err != nil && (strings.Contains(err.Error(), "frame_not_found") || strings.Contains(err.Error(), "frame_unreadable")) {
+			all, err = nil, nil
+		}
+		return err == nil
+	})
+	if err != nil {
+		s.T.Fatalf("read %v: %v", target, err)
+	}
+	if l.Nth >= len(all) {
 		return Match{}, false
 	}
 	return all[l.Nth], true
@@ -203,9 +216,21 @@ func (s *Session) WaitFor(target any, state string, limit time.Duration) {
 	s.T.Helper()
 	p := s.locate(target).params()
 	p["state"] = state
-	p["timeoutMs"] = limit.Milliseconds()
-	if _, err := s.Try("wait", p); err != nil {
-		s.T.Fatalf("%v is not %s within %s: %v", target, state, limit, err)
+	end := time.Now().Add(limit)
+	for {
+		// right-ctl ends an order after a minute, so a longer wait is several orders.
+		p["timeoutMs"] = max(1, min(time.Until(end), 50*time.Second).Milliseconds())
+		var r struct {
+			Matched bool            `json:"matched"`
+			Error   json.RawMessage `json:"error"`
+		}
+		s.decode("wait", s.Do("wait", p), &r)
+		if r.Matched {
+			return
+		}
+		if time.Now().After(end) {
+			s.T.Fatalf("%v is not %s within %s: %s", target, state, limit, r.Error)
+		}
 	}
 }
 
@@ -228,21 +253,50 @@ func (s *Session) WaitAttr(target any, name, value string, limit time.Duration) 
 }
 
 // point is where to click target, in window points. A position inside a frame starts at the frame.
+// A target outside the window is brought in with the mouse wheel first.
 func (s *Session) point(target any) (float64, float64) {
 	s.T.Helper()
 	l := s.locate(target)
-	var box Box
+	var x, y float64
 	s.Eventually(fmt.Sprintf("%v can be clicked", target), 20*time.Second, func() bool {
 		m, ok := s.Look(l)
-		box = m.Box
-		return ok && m.Visible && !m.State.Disabled && box.Width > 0 && box.Height > 0
+		if !ok || !m.Visible || m.State.Disabled || m.Box.Width <= 0 || m.Box.Height <= 0 {
+			return false
+		}
+		x, y = m.Box.center()
+		if l.Frame != "" {
+			outer, ok := s.Look(l.Frame)
+			if !ok {
+				return false
+			}
+			x, y = x+outer.Box.X, y+outer.Box.Y
+		}
+		if y >= 0 && y < s.Height && x >= 0 && x < s.Width {
+			return true
+		}
+		if x >= 0 && x < s.Width {
+			s.Wheel(x, s.Height/2, 0, y-s.Height/2)
+		}
+		return false
 	})
-	x, y := box.center()
-	if l.Frame != "" {
-		outer := s.One(l.Frame).Box
-		x, y = x+outer.X, y+outer.Y
-	}
 	return x, y
+}
+
+// ClickText clicks the enabled element among those selector names whose text is exactly text.
+func (s *Session) ClickText(selector, text string) {
+	s.T.Helper()
+	target := Locator{Selector: selector}
+	s.Eventually(fmt.Sprintf("%s reads %q and is enabled", selector, text), 20*time.Second, func() bool {
+		all, _ := s.Find(selector)
+		for i, m := range all {
+			if Squash(m.Text) == text && !m.State.Disabled {
+				target.Nth = i
+				return true
+			}
+		}
+		return false
+	})
+	s.Click(target)
 }
 
 // Click clicks the middle of target once.
@@ -293,10 +347,13 @@ func (s *Session) Type(text string) {
 func (s *Session) SetField(target any, text string) {
 	s.T.Helper()
 	s.Click(target)
-	s.Eventually(fmt.Sprintf("%v has the focus", target), 15*time.Second, func() bool {
-		m, ok := s.Look(target)
-		return ok && m.State.Focused
-	})
+	// The door reports no focus inside a frame: there, the text the field holds at the end is the proof.
+	if s.locate(target).Frame == "" {
+		s.Eventually(fmt.Sprintf("%v has the focus", target), 15*time.Second, func() bool {
+			m, ok := s.Look(target)
+			return ok && m.State.Focused
+		})
+	}
 	if s.One(target).Value() != "" {
 		s.ClickTimes(target, 3)
 		s.Key("backspace")
