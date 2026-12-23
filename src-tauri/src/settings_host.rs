@@ -118,3 +118,35 @@ pub fn service() -> Result<SettingsHostService, String> {
     }
     Ok(SettingsHostService::new(bridge))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The native side refuses a key it does not list, so a setting missing here would never be
+    /// saved. The renderer's defaults come from the installed `@rightkit/document-core`.
+    #[test]
+    fn the_key_list_matches_the_renderer_defaults() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../node_modules/@rightkit/document-core/dist/settings/settings.js");
+        let source = std::fs::read_to_string(&file)
+            .unwrap_or_else(|error| panic!("{}: {error} (pnpm install)", file.display()));
+        let block = source
+            .split("const DEFAULTS = {")
+            .nth(1)
+            .and_then(|rest| rest.split("\n};").next())
+            .expect("the DEFAULTS block of settings.js");
+        let mut declared: Vec<&str> = block
+            .lines()
+            .filter_map(|line| {
+                let (name, _) = line.trim_start().split_once(':')?;
+                (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric()))
+                    .then_some(name)
+            })
+            .collect();
+        declared.sort_unstable();
+        let mut listed = SETTINGS_KEYS.to_vec();
+        listed.sort_unstable();
+        assert_eq!(listed, declared);
+    }
+}

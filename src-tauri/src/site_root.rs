@@ -77,3 +77,33 @@ where
 {
     site::serve_site_request(broker.upstream(), policy(), request, respond);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Under the OS temp folder, not the repository: inference walks upward for project markers and
+    /// would find this repository's own.
+    #[test]
+    fn viewrights_marker_file_decides_the_site_root() {
+        let started = std::time::SystemTime::UNIX_EPOCH
+            .elapsed()
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("viewright-site-marker-{started}"));
+        std::fs::create_dir_all(dir.join("pages")).unwrap();
+        let root = std::fs::canonicalize(&dir).unwrap();
+        let pages = root.join("pages");
+        let doc = pages.join("a.html");
+        std::fs::write(&doc, b"x").unwrap();
+
+        assert_eq!(infer_site_root(&doc), Some((pages.clone(), false)));
+
+        std::fs::write(root.join(SITE_ROOT_MARKER), b"").unwrap();
+        assert_eq!(infer_site_root(&doc), Some((root.clone(), true)));
+
+        // The nearest marker wins, also in the document's own folder.
+        std::fs::write(pages.join(SITE_ROOT_MARKER), b"").unwrap();
+        assert_eq!(infer_site_root(&doc), Some((pages, true)));
+    }
+}

@@ -66,3 +66,59 @@ pub fn host_service(app: &tauri::AppHandle) -> Result<PreviewService, ShellError
     let store = app.state::<Arc<PreviewStore>>().inner().clone();
     PreviewService::new(store, SCHEME)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rightkit_tauri_shell::preview::serve_preview_request;
+    use tauri::http::{header, Request, StatusCode};
+
+    /// The response policy the app decided for a kind, as the served document carries it.
+    fn served_csp(store: &PreviewStore, kind: &str) -> String {
+        let token = store.register(kind, "<p>hi</p>".into()).unwrap();
+        let request = Request::builder()
+            .uri(format!("{SCHEME}://localhost/{token}"))
+            .body(Vec::new())
+            .unwrap();
+        let response = serve_preview_request(store, &request);
+        assert_eq!(response.status(), StatusCode::OK);
+        response
+            .headers()
+            .get(header::CONTENT_SECURITY_POLICY)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_string()
+    }
+
+    #[test]
+    fn each_preview_kind_is_served_under_its_own_policy_and_no_other_kind_is_served() {
+        let store = new_store().unwrap();
+
+        let mdx = served_csp(&store, KIND_MDX);
+        assert_eq!(mdx, MDX_CSP);
+        assert!(
+            !mdx.contains("http:") && !mdx.contains("https:"),
+            "compiled MDX may run eval, so it reaches nothing outside"
+        );
+
+        let interactive = served_csp(&store, KIND_INTERACTIVE);
+        assert_eq!(interactive, INTERACTIVE_CSP);
+        assert!(!interactive.contains("'unsafe-eval'"));
+        assert!(
+            !interactive.contains("connect-src viewright-site"),
+            "a page may show files of its site root but not read their bytes"
+        );
+
+        assert!(store.register("other", "x".into()).is_err());
+    }
+
+    #[test]
+    fn only_the_main_window_may_register_or_revoke() {
+        let trust = trust();
+        assert!(trust.trusts_label("main"));
+        assert!(!trust.trusts_label("print-preview"));
+        assert!(!trust.trusts_label(crate::html_devtools::CONTENT_LABEL));
+        assert!(trust.enables("register") && trust.enables("revoke"));
+    }
+}

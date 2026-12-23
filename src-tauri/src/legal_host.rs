@@ -49,3 +49,81 @@ pub fn accepted() -> Result<bool, String> {
     let record = service()?.read().map_err(|error| error.to_string())?;
     Ok(record.is_some())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Map, Value};
+
+    const ACCEPTED_AT: &str = "2026-07-20T10:11:12.345Z";
+
+    fn shipped() -> LegalManifest {
+        LegalManifest::from_browser_manifest_json(MANIFEST_JSON).expect("the shipped manifest")
+    }
+
+    /// The four fields an older ViewRight kept among its settings.
+    fn older_settings(version: &str, hash: &str) -> Map<String, Value> {
+        json!({
+            "legalAcceptanceVersion": version,
+            "legalMaterialSha256": hash,
+            "legalAcceptedAt": ACCEPTED_AT,
+            "legalEligibilityBasis": "individual",
+        })
+        .as_object()
+        .cloned()
+        .expect("an object")
+    }
+
+    /// What the service reads for a user who comes from an older ViewRight with these settings.
+    fn read_after_update(name: &str, older: Map<String, Value>) -> Option<LegalRecord> {
+        let started = std::time::SystemTime::UNIX_EPOCH
+            .elapsed()
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("viewright-legal-{started}-{name}"));
+        std::fs::create_dir_all(&dir).expect("temp folder");
+        let document = Document::open_path(dir.join("legal-receipt.json"), "ViewRight")
+            .expect("receipt document");
+        let service = LegalReceiptService::new(shipped(), DocumentReceiptStore::new(document))
+            .with_legacy_import(move || LEGACY_KEYS.record_in(&older));
+        let first = service.read().expect("read");
+        assert_eq!(service.read().expect("read again"), first);
+        assert_eq!(
+            dir.join("legal-receipt.json").exists(),
+            first.is_some(),
+            "{name}: a receipt is written only for an acceptance that counts"
+        );
+        first
+    }
+
+    #[test]
+    fn an_acceptance_from_older_settings_is_kept_for_the_shipped_documents() {
+        let manifest = shipped();
+        let record = read_after_update(
+            "current",
+            older_settings(manifest.version(), manifest.documents_hash()),
+        )
+        .expect("the user is not asked again");
+        assert_eq!(record.version, manifest.version());
+        assert_eq!(record.documents_hash, manifest.documents_hash());
+        assert_eq!(record.accepted_at, ACCEPTED_AT);
+    }
+
+    #[test]
+    fn an_acceptance_of_other_documents_or_without_a_basis_is_asked_again() {
+        let manifest = shipped();
+        let (version, hash) = (manifest.version(), manifest.documents_hash());
+        let mut no_basis = older_settings(version, hash);
+        no_basis.insert("legalEligibilityBasis".into(), Value::Null);
+        let mut date_only = older_settings(version, hash);
+        date_only.insert("legalAcceptedAt".into(), "2026-07-20".into());
+        for (name, older) in [
+            ("version", older_settings("viewright-2026-01-01-v1", hash)),
+            ("hash", older_settings(version, "0000")),
+            ("basis", no_basis),
+            ("date", date_only),
+        ] {
+            assert_eq!(read_after_update(name, older), None, "{name}");
+        }
+    }
+}
