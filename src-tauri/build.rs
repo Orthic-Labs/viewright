@@ -20,11 +20,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Managed RightKit builds do not inherit TAURI_CONFIG from Tauri CLI. Restore the selected
     // per-run dev URL when dev-native is enabled (never emit rerun-if-changed on gitignored cache).
     if viewright_env::var("CARGO_FEATURE_DEV_NATIVE").is_some() {
-        if let Ok(config) = std::fs::read_to_string(ACTIVE_DEV_CONFIG) {
-            let compact_config = config.replace(['\r', '\n'], "");
-            std::env::set_var("TAURI_CONFIG", &compact_config);
-            println!("cargo:rustc-env=TAURI_CONFIG={compact_config}");
-        }
+        rightkit_identity::build_info::build_script::set_env_from_file(
+            "TAURI_CONFIG",
+            ACTIVE_DEV_CONFIG,
+        );
     }
 
     // Declare the application ACL manifest: every app command (ViewRight's and the shell's

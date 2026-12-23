@@ -86,14 +86,6 @@ fn open_document() -> Result<Document, String> {
     Document::open_path(path, crate::app_paths::app_data_namespace()).map_err(|e| e.to_string())
 }
 
-/// The one-time import of the older settings object into the new document, when it has none.
-pub(crate) fn import_legacy(
-    document: &Document,
-    legacy: Option<Map<String, Value>>,
-) -> Result<bool, String> {
-    import_legacy_settings(document, SCHEMA_VERSION, legacy)
-}
-
 /// The diagnostics choice for the native log gate before the settings document is opened (early
 /// startup events): the new document's, the older one's while the new one does not exist, and on
 /// (the default) when neither can be read.

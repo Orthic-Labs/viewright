@@ -10,10 +10,9 @@
 //! grant the PDF host checks, and the check is the same one (normalize an existing file, then
 //! require its exact grant). Links open through the shell's checked opener (http, https, mailto).
 
-use rightkit_pdf::host::{HostConfig, HostKey, PdfHost};
+use rightkit_pdf::host::{HostConfig, HostKey};
 use rightkit_tauri_shell::host::{HostServicesBuilder, ServiceTrust};
-use rightkit_tauri_shell::pdf_host::{BrokerAuthority, PdfHostService, PdfServiceExt};
-use std::sync::Arc;
+use rightkit_tauri_shell::pdf_host::{PdfHostService, PdfServiceExt};
 
 /// The only window that shows documents.
 const PDF_WINDOWS: [&str; 1] = ["main"];
@@ -56,16 +55,14 @@ fn claims_key(key: &HostKey) -> bool {
 /// unsupported host, so every command answers the typed `unsupported` error instead of failing
 /// the app.
 pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostServicesBuilder {
-    let service = PdfHostService::create(app, HostConfig::default(), claims_key).or_else(|error| {
-        crate::logs::record_detail(
-            "pdf:native-host-unavailable",
-            rightkit_logs::Level::Error,
-            error.message.clone(),
-        );
-        BrokerAuthority::from_app(app).map(|authority| {
-            PdfHostService::new(Arc::new(PdfHost::unsupported()), Arc::new(authority))
-        })
-    });
+    let service =
+        PdfHostService::create_or_unsupported(app, HostConfig::default(), claims_key, |error| {
+            crate::logs::record_detail(
+                "pdf:native-host-unavailable",
+                rightkit_logs::Level::Error,
+                error.message.clone(),
+            );
+        });
     match service {
         Ok(service) => builder.pdf(ServiceTrust::for_labels(PDF_WINDOWS), service),
         Err(_) => builder,
