@@ -8,14 +8,18 @@ import (
 )
 
 // takeClipboard is the first line of every journey that replaces the system clipboard. The test's
-// end puts the earlier text back, but a copied picture or file is lost. So the journey fails as
-// BLOCKED before it touches anything, unless VIEWRIGHT_QA_CLIPBOARD=1 says nobody is using the machine.
+// end puts the earlier text back; Save refuses a picture or a file before anything changes. A person
+// who copies something during the run would still lose it, so the journey fails as BLOCKED unless
+// VIEWRIGHT_QA_CLIPBOARD=1 says nobody is using the machine.
 func takeClipboard(t *testing.T) {
 	t.Helper()
 	if os.Getenv("VIEWRIGHT_QA_CLIPBOARD") != "1" {
 		t.Fatal("BLOCKED: replaces the real clipboard; set VIEWRIGHT_QA_CLIPBOARD=1 on a machine nobody is using")
 	}
-	earlier := clipboardRead(t)
+	earlier, err := clipboard.Save()
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		if err := clipboard.Write(earlier); err != nil {
 			t.Errorf("put the clipboard's earlier text back: %v", err)
