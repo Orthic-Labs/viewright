@@ -15,6 +15,7 @@ import {
   useInfoInspectorModel,
   useLiveDocumentCounts,
 } from "@rightkit/document-workspace";
+import { formatBytes } from "@rightkit/settings-ui";
 import { KIND_LABEL } from "../../copy/kindLabels";
 
 export const InfoInspector = memo(InfoInspectorImpl);
@@ -178,12 +179,4 @@ function LiveCounts({
       </InfoRow>
     </>
   );
-}
-
-function formatBytes(size: number): string {
-  if (size < 1024) return `${size} B`;
-  const kb = size / 1024;
-  if (kb < 1024) return `${kb >= 100 ? Math.round(kb) : kb.toFixed(1)} KB`;
-  const mb = kb / 1024;
-  return `${mb >= 100 ? Math.round(mb) : mb.toFixed(1)} MB`;
 }
