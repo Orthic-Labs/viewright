@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@rightkit/waitlist-worker':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
     devDependencies:
       '@biomejs/biome':
         specifier: 2.6.3
@@ -663,8 +663,8 @@ packages:
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
 
-  '@rightkit/waitlist-worker@0.1.0':
-    resolution: {integrity: sha512-EtxFhAf/6heOTRnMmCt4lQTQImASLwrGwhFeQwJlYYBRmT+WD+JKhZEZYjew2qnJijm12p/sTwFXoYb+S3Buuw==}
+  '@rightkit/waitlist-worker@0.1.1':
+    resolution: {integrity: sha512-WkJDT82yW03ebHVrGbIZ7mYUDJjqNdzXSERdTKX/YBHFOoZHgUqiWHSeKEGxUZEqWv0rbt0XudfjPrNcVaqa+Q==}
 
   '@sindresorhus/is@7.2.0':
     resolution: {integrity: sha512-P1Cz1dWaFfR4IR+U13mqqiGsLFf1KbayybWwdd2vfctdV6hDpUkgCY0nKOLLTMSoRd/jJNjtbqzf13K8DCCXQw==}
@@ -1181,7 +1181,7 @@ snapshots:
 
   '@poppinss/exception@1.2.3': {}
 
-  '@rightkit/waitlist-worker@0.1.0': {}
+  '@rightkit/waitlist-worker@0.1.1': {}
 
   '@sindresorhus/is@7.2.0': {}
 
