@@ -40,12 +40,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), frame: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="MDX preview"]'), errorCard: document.querySelector('[data-vr-mdx-error-card]')?.textContent?.slice(0, 200) ?? null, status: document.querySelector('[role="search"][aria-label="Find in document"] [role="status"]')?.textContent ?? null, alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -84,7 +80,7 @@ fn start(sc: &Scenario, name: &str, source: &str) -> (QaWorkspace, PathBuf, Cont
         &active_tab_ends_with(&format!("/docs/{name}")),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("{name} tab selected"), &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("{name} tab selected"), &e.0));
     (ws, path, ctl)
 }
 
@@ -93,7 +89,7 @@ fn wait_frame(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         &format!("return !!document.querySelector({})", json!(FRAME)),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "MDX preview frame mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "MDX preview frame mounted", &e.0));
 }
 
 fn error_card_count(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) -> u64 {
@@ -101,7 +97,7 @@ fn error_card_count(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) -> u64 {
         "return document.querySelectorAll({}).length",
         json!(ERROR_CARD)
     ))
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "read MDX error cards", &e.0))
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "read MDX error cards", &e.0))
     .as_u64()
     .unwrap_or(u64::MAX)
 }
@@ -115,12 +111,12 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
         ctl.key(&format!("{MOD}+f"))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "Find shortcut", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Find shortcut", &e.0));
         if ctl.wait_eval(&bar_open, Duration::from_secs(6)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -145,22 +141,22 @@ fn find_expect(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, query: &str, expe
     if expect != "No matches" {
         let reset = ctl
             .eval(&qa_set_input_js(FIND_INPUT, "zz-no-such-text-zz"))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "reset the Find query", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "reset the Find query", &e.0));
         if reset != json!(true) {
-            fail(ctl, ws, sc, "Find input present", "input not found");
+            FAIL.fail(ctl, ws, sc, "Find input present", "input not found");
         }
         ctl.wait_eval(&status_is("No matches"), Duration::from_secs(30))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "Find status resets to No matches", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Find status resets to No matches", &e.0));
     }
     let done = ctl
         .eval(&qa_set_input_js(FIND_INPUT, query))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("type {query:?}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("type {query:?}"), &e.0));
     if done != json!(true) {
-        fail(ctl, ws, sc, "Find input present", "input not found");
+        FAIL.fail(ctl, ws, sc, "Find input present", "input not found");
     }
     ctl.wait_eval(&status_is(expect), Duration::from_secs(30))
         .unwrap_or_else(|e| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -185,13 +181,13 @@ fn render(h: &Harness) {
                     "return (document.querySelector({})?.getAttribute('sandbox') ?? '').split(/\\s+/).filter(Boolean)",
                     json!(FRAME)
                 ))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read frame sandbox", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read frame sandbox", &e.0));
             let flags: Vec<&str> = sandbox
                 .as_array()
                 .map(|a| a.iter().filter_map(|v| v.as_str()).collect())
                 .unwrap_or_default();
             if !flags.contains(&"allow-scripts") || flags.contains(&"allow-same-origin") {
-                fail(&ctl, &ws, sc, "MDX frame sandbox is opaque", &format!("{flags:?}"));
+                FAIL.fail(&ctl, &ws, sc, "MDX frame sandbox is opaque", &format!("{flags:?}"));
             }
 
             open_find(&ctl, &ws, sc);
@@ -203,11 +199,11 @@ fn render(h: &Harness) {
             find_expect(&ctl, &ws, sc, "6 * 7", "No matches");
 
             if error_card_count(&ctl, &ws, sc) != 0 {
-                fail(&ctl, &ws, sc, "no MDX error card for a valid file", "card showing");
+                FAIL.fail(&ctl, &ws, sc, "no MDX error card for a valid file", "card showing");
             }
             let bytes = std::fs::read(&path).expect("re-read deck.mdx");
             if bytes != DECK_MDX.as_bytes() {
-                fail(&ctl, &ws, sc, "deck.mdx unchanged on disk", &format!("{bytes:?}"));
+                FAIL.fail(&ctl, &ws, sc, "deck.mdx unchanged on disk", &format!("{bytes:?}"));
             }
             let _ = ctl.stop();
         },
@@ -232,7 +228,7 @@ fn find(h: &Harness) {
                 3,
                 Duration::from_secs(8),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Next match steps to 2 of 2", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Next match steps to 2 of 2", &e.0));
             find_expect(&ctl, &ws, sc, "no-such-text-zzz", "No matches");
             let _ = ctl.stop();
         },
@@ -253,16 +249,16 @@ fn syntax_error(h: &Harness) {
             );
             let text = ctl
                 .wait_eval(&card_text, Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "MDX error card appears", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "MDX error card appears", &e.0));
             let text = text.as_str().unwrap_or_default();
             // The card names the document it is about.
             if !text.contains("broken.mdx") {
-                fail(&ctl, &ws, sc, "error card names broken.mdx", text);
+                FAIL.fail(&ctl, &ws, sc, "error card names broken.mdx", text);
             }
             sc.note(format!("error card: {text}"));
             let bytes = std::fs::read(&path).expect("re-read broken.mdx");
             if bytes != BROKEN_MDX.as_bytes() {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,

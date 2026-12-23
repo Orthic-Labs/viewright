@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [build-dependencies]
 viewright-env = { path = "env" }
+rightkit-identity = "=0.1.4"
 tauri-build = { version = "2", features = [] }
 
 [features]
@@ -35,42 +36,30 @@ tauri = { version = "2.12.5", features = [] }
 tauri-plugin-wdio-webdriver = { version = "1.5.1", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_39 matches Tauri 2.12 / wry 0.57.
-rightkit-qa = { version = "=0.10.30", optional = true, default-features = false, features = ["control", "wv2-0_39"] }
+rightkit-qa = { version = "=0.10.31", optional = true, default-features = false, features = ["control", "wv2-0_39"] }
 tauri-plugin-dialog = "2.8.4"
-base64 = "0.23.1"
-opener = "0.9.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 tauri-plugin-updater = "2.14.1"
 tauri-plugin-process = "2.4.0"
 # Recent files, pins, view state, tab session, durable settings, explorer, markdown index and assets,
 # document IO commands (the host supplies PathGrants, DocumentBackend and WorkspaceWatcher).
-rightkit-document-workspace = "=0.3.3"
-# The one-time upgrade of the released builds' data folder (`r2_upgrade.rs`).
-rightkit-db = { version = "=0.5.13", default-features = false, features = ["bundled", "statement-cache"] }
+rightkit-document-workspace = { version = "=0.3.4", features = ["docs-backend", "remote-images"] }
 viewright-env = { path = "env" }
 rightkit-roots = "=0.3.4"
 # The local service behind `viewright-cli open` (src/command_service.rs).
-rightkit-agent-tools = { version = "=0.4.9", default-features = false }
-rightkit-daemon = "=0.9.8"
+rightkit-agent-tools = { version = "=0.4.11", default-features = false }
+rightkit-daemon = "=0.9.10"
 # The native legal receipt document (`legal_host.rs`); the shell takes `Document` from it but does not re-export it.
 rightkit-app-settings = { version = "=0.4.6", default-features = false }
-# Document format table and encoding-faithful text IO (the DocumentBackend over it is in workspace_host.rs).
-rightkit-docs = { version = "=0.1.8", features = ["files"] }
-# Atomic document saves (temp file beside the target, then rename).
+# Document format table and encoding-faithful text IO.
+rightkit-docs = { version = "=0.1.9", features = ["files"] }
 # Real user folders (home, desktop, documents, downloads); rightkit-fs AppDirs covers app roots only (rightkit#765 verdict).
 dirs = "7.0.0"
-rightkit-fs = { version = "=0.5.5", default-features = false, features = ["fs", "digest", "app-dirs", "lock"] }
 # Panic capture: the shared hook hands each redacted report to ViewRight's diagnostics log.
 rightkit-crash = { version = "=0.4.5", default-features = false, features = ["window-errors"] }
-# File watching; ViewRight keeps its own debounce/filter policy over the re-exported notify.
-rightkit-file-watch = "=0.4.4"
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
-rightkit-tauri-shell = { version = "=0.8.20", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
-# Native fetches for explicitly enabled Markdown images. The lock retains the licence client transport.
-rightkit-http = { version = "=0.4.2", default-features = false, features = ["async"] }
-# Inspect headers under native raster dimension limits before returning image bytes.
-image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
+rightkit-tauri-shell = { version = "=0.8.23", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
 rightkit-logs = "=0.4.7"
 rightkit-license = { version = "=0.3.6", features = ["client", "update-auth"] }
 rightkit-child-process = "=0.5.18"
@@ -80,42 +69,10 @@ rightkit-device = { version = "=0.5.3", features = ["license-client"] }
 rightkit-credentials = "=0.5.16"
 # OS-native OCR for scanned PDFs (Apple Vision / Windows.Media.Ocr), published by RightKit. Native
 # only: no ONNX fallback, no models. ViewRight deliberately ships no PP-OCR fallback (~83 MB).
-rightkit-ocr = { version = "=0.3.0", default-features = false, features = ["native"] }
+rightkit-ocr = { version = "=0.3.1", default-features = false, features = ["page"] }
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
 # local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).
-rightkit-pdf = { version = "=0.3.9", features = ["host", "forms", "redact"] }
-tokio = { version = "1.53.3", features = ["sync", "time"] }
-
-[target.'cfg(windows)'.dependencies]
-# Versions MUST equal wry's (cargo tree -i webview2-com), else ICoreWebView2 types won't unify (context_menu.rs).
-webview2-com = "=0.39.1"
-# Win32 calls for drive listing and known folders (commands/explorer.rs, commands/external.rs).
-# Versions MUST equal wry's (cargo tree -i windows), else the Win32 types won't unify. The WebView2
-# COM code lives in rightkit-tauri-shell.
-windows = { version = "=0.62.2", features = [
-  "Win32_System_Com",
-  "Win32_Foundation",
-  "Win32_System_DataExchange",
-  "Win32_System_Memory",
-  "Win32_System_Ole",
-  "Win32_UI_Shell",
-  "Win32_Storage_FileSystem",
-] }
-
-# macOS: reposition the native traffic-light buttons (close/min/zoom) when the sidebar collapses, so
-# they sit to the right of the thin rail's divider line. Versions MUST equal wry's (cargo tree -i
-# objc2-app-kit) so the AppKit (NSWindow/NSButton) types unify, same as the windows section above.
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "=0.6.5"
-objc2-app-kit = { version = "=0.3.2", features = ["NSApplication", "NSRunningApplication", "NSWindow", "NSButton", "NSView", "NSControl", "NSResponder", "NSWorkspace", "block2", "objc2-uniform-type-identifiers"] }
-objc2-foundation = { version = "=0.3.2", features = ["NSBundle", "NSGeometry", "NSString", "NSURL", "NSError", "NSKeyValueCoding", "NSValue", "block2"] }
-objc2-pdf-kit = "=0.3.2"
-objc2-uniform-type-identifiers = { version = "=0.3.2", features = ["UTType", "std"] }
-block2 = "=0.6.2"
-dispatch2 = "=0.3.1"
-# In-process `removexattr(2)` for `path_broker::clear_quarantine` (no `xattr` subprocess per grant).
-# Same version wry/tao already pull in (Cargo.lock), so no new crate is added.
-libc = "0.2.191"
+rightkit-pdf = { version = "=0.3.10", features = ["host", "forms", "redact"] }
 
 # RightKit standard Cargo profile: release only. Panic behaviour is the same in every app: unwind.
 

@@ -4,7 +4,7 @@ use rightkit_tauri_shell::stream::{self, StreamPolicy};
 use tauri::http::{Request, Response};
 
 use crate::path_broker::PathBroker;
-use rightkit_docs::files::{document_mime, openable_extensions};
+use rightkit_docs::files::stream_extensions;
 
 const MAX_BINARY_BYTES: u64 = 150 * 1024 * 1024;
 const MAX_IMAGE_BYTES: u64 = 50 * 1024 * 1024;
@@ -17,23 +17,13 @@ pub(crate) fn pdf_cap() -> u64 {
     MAX_PDF_BYTES.max(MAX_BINARY_BYTES)
 }
 
-/// Extensions the stream serves: exactly the document formats that have a stream MIME (PDF, DOCX
-/// and the image formats), so the table in `shared/document_formats.tsv` stays the one source.
-fn stream_extensions() -> Vec<String> {
-    openable_extensions()
-        .iter()
-        .filter(|ext| document_mime(&format!("a.{ext}")).is_some())
-        .map(|ext| (*ext).to_string())
-        .collect()
-}
-
 /// What `viewright-stream://` serves: DOCX up to 150 MB, PDF up to 8 GiB (range-read), images up to 50 MB, nothing else.
 fn policy() -> &'static StreamPolicy {
     static POLICY: OnceLock<StreamPolicy> = OnceLock::new();
     POLICY.get_or_init(|| {
         StreamPolicy {
             max_bytes: MAX_BINARY_BYTES,
-            extensions: Some(stream_extensions()),
+            extensions: Some(stream_extensions().into_iter().map(str::to_owned).collect()),
             ..StreamPolicy::default()
         }
         .with_kind_cap("image", MAX_IMAGE_BYTES)

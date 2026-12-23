@@ -30,7 +30,7 @@ Operational appendices:
 - [PDF Editor Architecture](PDF-EDITOR-ARCHITECTURE.md) - horizon router & locked PDF editing decisions.
 - [PDF Editor, Current Implementation Contract](PDF-EDITOR-NOW.md) - current PDF-editing scope (the file labels it "Setapp"; no Setapp integration or distribution exists in the source or configs), source graph, edit session, font pipeline, sparse Save protocol, migration, & acceptance.
 - [PDF Editor — Later](pending/PDF-EDITOR-LATER.md) - deferred PDF capabilities that do not block current delivery.
-- [EigenPal Upgrade](EIGENPAL_UPGRADE.md) - vendored DOCX editor currency tracking and upgrade procedure.
+- [DOCX editor upgrades](EIGENPAL_UPGRADE.md) - the `@rightkit/docx-editor` package and the standing decision on the EigenPal line.
 
 Ground rules:
 

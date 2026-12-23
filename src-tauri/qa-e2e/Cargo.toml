@@ -13,12 +13,12 @@ path = "tests/common/mod.rs"
 [workspace]
 
 [dependencies]
-rightkit-qa = "=0.10.30"
+rightkit-qa = "=0.10.31"
 serde_json = "1"
 
 [dev-dependencies]
 # The same engine the app calls (src/commands/pdf_adapter.rs), used here to read the saved file.
-rightkit-pdf = "=0.3.9"
+rightkit-pdf = "=0.3.10"
 # Read-only SQLite queries over the app's database (same engine and features as the app).
 rightkit-db = { version = "=0.5.13", features = ["bundled", "statement-cache"] }
 

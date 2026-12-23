@@ -11,7 +11,7 @@ Stack: Tauri 2, Rust, React 19, TypeScript, Vite 8, SQLite, Qwik 2 SSR, RightApp
 > | # | The doc says | The code actually does | Verdict | Proposed fix | Your call |
 > |---|---|---|---|---|---|
 > | 1 | **Brands.md LOCKED 2026-07-16:** ViewRight accent `#3FA3DE dark / #0C6AA5 light` — supersedes `#3B82F6/#0066F1` | App themes, embedded viewer fallbacks, DMG sources, instructions, and RightSites storefront sources now use the locked pair; `scripts/check-brand-contract.mjs` checks text and packaged icon pixels; signed Windows 0.1.13 built and inspected locally | **RESOLVED 2026-07-16** | Keep the brand contract in `pnpm verify`; rebuild the signed/notarized DMG from the aligned source on the Mac release lane | ✅ |
-> | 2 | EigenPal currency tracking must respect private-repository policy | `docs/EIGENPAL_UPGRADE.md` now documents on-demand local detection; `scripts/check-eigenpal-currency.mjs` reports both legacy and successor namespaces | **RESOLVED 2026-08-20** | Keep adoption deliberate and local; do not add a private-repository scheduled workflow | ✅ |
+> | 2 | EigenPal currency tracking must respect private-repository policy | The DOCX editor is `@rightkit/docx-editor` in RightKit; `docs/EIGENPAL_UPGRADE.md` points there | **RESOLVED 2026-08-20** | Keep adoption deliberate and local; do not add a private-repository scheduled workflow | ✅ |
 > | 3 | 3 plans (app-decomp, sidebar-decomp, useDocuments-decomp, all 2026-07-02) promise named files: `AppProvider.tsx`, `AppShortcuts.tsx`, `AppChrome.tsx`, `useEditStore.ts`, `SidebarRecents/Filter/NavSection/TabsList` | None exist. Actual decomposition chose different boundaries: `sidebar/*` siblings; `useDocumentLoader/Saver/Watcher` instead of `useEditStore`; pub/sub merged into `useDocumentTabs` | **CODE-FELL-SHORT** (plan-implementation drift) | Plans carry a `Historical (2026-07-02)` header; keep as history | ✅ marked historical |
 > | 4 | ProseMirror three-phase plan (36KB) names files that never landed | Current source has a rendered Markdown editor with `MarkdownDocumentCore`, ProseMirror projection, source-range patches, structural tables, transactional images, and a staged HTML Visual editor under `src/documents/html/` | **RESOLVED AS IMPLEMENTATION DRIFT** | Keep named plan historical; use current source modules as implementation authority | ✅ |
 > | 5 | Cold-mount plan (`docs/plans/2026-07-10-viewright-cold-mount-architecture.md:66`) names `markdownSchema.ts`, `markdownParseWorker.ts`, `markdownParseClient.ts` | None exist. 2026-07-16 perf release (commit 40cde11e) did different work (Rust async + `spawn_blocking`, per-keystroke debouncing, PDF search chunked + scan-once, DOCX find caching, lazy `fabric/react-image-crop`) | **SUPERSEDED-BY** (perf release commit 40cde11e did different work). The Markdown parse worker was dropped: parsing stays on the main thread, and `git grep markdownParseWorker -- src` finds nothing | Plan carries a `Historical (2026-07-10)` header; keep as history | ✅ marked historical |
@@ -118,7 +118,7 @@ The command palette, menus, sidebar, and settings are shell features. Format pan
 | HTML | interactive preview, safe preview, Safe scoped block editor, source drawer | sandboxed iframe, sanitized ProseMirror projection, DOMPurify, CodeMirror |
 | Web URL (http/https, including localhost) | live preview | sandboxed iframe plus device-width chrome |
 | PDF | viewer plus inline text/annotation editing | pdf.js display/editor layers, decoder WASM served at `/pdfjs/`, & Rust/lopdf sparse text mutation |
-| DOCX | editable document surface | vendored Eigenpal DOCX editor and ProseMirror |
+| DOCX | editable document surface | `@rightkit/docx-editor` (EigenPal upstream, ProseMirror; awaiting publication) |
 | images | viewer/editor | browser decoding plus Fabric-based editing |
 
 PDF editing follows [current PDF editor architecture](PDF-EDITOR-NOW.md): explicit Edit PDF mode,
@@ -186,8 +186,8 @@ Live route authority:
   `viewright.cc/releases/latest.json` (legacy compatibility; decommission after old installed app
   versions age out). `functions/api/checkout/intent.ts` is RETIRED: it returns a 303 redirect to
   `https://store.viewright.cc/checkout` (query string preserved) and creates no payment intents. Hosting
-  moves off Cloudflare; the RightSites chat owns the Hetzner side. `functions/_lib/` provides shared
-  CORS/rate-limit helpers. Do not add new license or checkout authority to `functions/`.
+  moves off Cloudflare; the RightSites chat owns the Hetzner side. `functions/_lib/` provides a shared
+  CORS helper. Do not add new license or checkout authority to `functions/`.
 
 Activation tokens are stored in the OS keyring. The installed app keeps working forever without a token; the token only gates the paid updater manifest.
 
@@ -289,7 +289,7 @@ Blueprint Phase 1 + Phase 2 ran against commit `23369db4`. 21/22 deterministic c
 | Updater endpoint divergence (api.orthiclabs.com active vs viewright.cc legacy thin proxy) | partial | med | two manifest URLs both wired; legacy marked for decommission |
 | First-run wizard / sample docs | not planned (#325): the start page offers Open, New and recent files | none | start page + ? help shortcut |
 | Hosted CI build/test/scan gates | missing | med | (CLAUDE.md:84 — hosted CI forbidden; local pnpm verify is authoritative) |
-| DOCX fidelity corpus coverage (advanced formatting) | partial | med | vendor/docx-editor/; scripts/check-docx-fidelity.mjs |
+| DOCX fidelity corpus coverage (advanced formatting) | partial | med | `@rightkit/docx-editor` (RightKit); the app-side fidelity script is gone |
 
 ### Decomposition verdicts (Phase 2 lens, all 8 runtime candidates)
 

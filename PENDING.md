@@ -94,8 +94,8 @@ Adrian, 2026-10-12 (relayed by RightKit): ViewRight may use the engine split too
 | Image viewer and tools | `src/documents/ImageDocument.tsx:4-9` | first image open |
 | PDF inspect, preview compose, save preparation and commit; PDF font catalogue | `src-tauri/src/commands/pdf_adapter.rs:117`, `:152`, `:231`, `:342`, `:125-130` | on blocking threads of the main process |
 | Folder listing (cap 5,000), file and folder watchers (cap 32), Markdown folder index, document read and write (caps 20, 150, 50 MB), SQLite | `commands/explorer.rs:411-419`, `src-tauri/src/watcher.rs:13-54`, `commands/markdown_index.rs:72`, `src-tauri/src/documents.rs:11-13`, `src-tauri/src/persistence.rs:189-205` | on blocking threads of the main process |
-| OCR on Windows (in process), image decode for OCR | `commands/ocr.rs:187`, `src-tauri/src/ocr_backend.rs:8-16` | on request |
+| OCR on Windows (in process), image decode for OCR | `commands/ocr.rs:187`, `rightkit-ocr` (awaiting publication) | on request |
 
-Already outside the window process: the macOS OCR worker (one child per request, argv switch, 90 s deadline; `src-tauri/src/ocr_worker.rs`), `osascript` for the font list (once per session), external open and reveal.
+Already outside the window process: the macOS OCR worker (one child per request, argv switch, 90 s deadline; in `rightkit-ocr`, awaiting publication), `osascript` for the font list (once per session), external open and reveal.
 
 `docs/ARCHITECTURE.md:264` already lists "Large-file streaming / worker offload for DOCX/PDF/text" as missing.

@@ -3,8 +3,8 @@
 //! The shell owns the OS work (LaunchServices / NSWorkspace on macOS, registry reads and the
 //! Default apps page on Windows) and the renderer commands `rk_shell_associations_status|set` and
 //! `rk_shell_open_default_apps`. The app only declares what it handles: its bundle id and one group
-//! per document format. Extensions come from `shared/document_formats.tsv`, the same manifest the
-//! document code uses, so every supported extension takes part in the status. The spec is native
+//! per document format. Extensions come from the format table `rightkit-docs` reads, the same
+//! manifest the document code uses, so every supported extension takes part in the status. The spec is native
 //! state registered once in `lib.rs` setup; the renderer sends group ids only.
 
 use rightkit_tauri_shell::associations::{AssociationGroup, AssociationSpec};
@@ -31,48 +31,22 @@ fn windows_prog_id(format_id: &str) -> Option<&'static str> {
     }
 }
 
-/// `(format id, extensions)` in manifest order, from the shared format manifest.
-fn format_groups() -> Vec<(String, Vec<String>)> {
-    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
-    for line in include_str!("../../../shared/document_formats.tsv").lines() {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let mut fields = line.split('\t');
-        let Some(extension) = fields.next().filter(|value| !value.is_empty()) else {
-            continue;
-        };
-        let Some(format_id) = fields.next().filter(|value| !value.is_empty()) else {
-            continue;
-        };
-        match groups.iter_mut().find(|(id, _)| id == format_id) {
-            Some((_, extensions)) => {
-                if !extensions.iter().any(|item| item == extension) {
-                    extensions.push(extension.to_owned());
-                }
-            }
-            None => groups.push((format_id.to_owned(), vec![extension.to_owned()])),
-        }
-    }
-    groups
-}
-
 /// The association spec for the running app. `bundle_id` is the app identifier from the Tauri
 /// config; on macOS the shell refuses to set a default unless the running bundle has this id.
 pub(crate) fn spec(bundle_id: &str) -> AssociationSpec {
-    let groups = format_groups()
+    let groups = rightkit_docs::files::format_groups()
         .into_iter()
         .map(|(id, extensions)| {
-            let utis: &[&str] = match id.as_str() {
+            let utis: &[&str] = match id {
                 "md" => MARKDOWN_UTIS,
                 "mdx" => MDX_UTIS,
                 _ => &[],
             };
             AssociationGroup {
-                windows_prog_id: windows_prog_id(&id).map(str::to_owned),
+                windows_prog_id: windows_prog_id(id).map(str::to_owned),
                 utis: utis.iter().map(|uti| (*uti).to_owned()).collect(),
-                extensions,
-                id,
+                extensions: extensions.into_iter().map(str::to_owned).collect(),
+                id: id.to_owned(),
             }
         })
         .collect();

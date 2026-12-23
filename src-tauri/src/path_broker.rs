@@ -126,12 +126,6 @@ impl PathBroker {
         self.0.grant_site_root(dir).map_err(text)
     }
 
-    pub fn resolve_site_root(&self, token: &str) -> Result<PathBuf, String> {
-        self.0
-            .resolve_site_root(token)
-            .map_err(|e| denied_as(e, "unknown or revoked site root token"))
-    }
-
     /// Drop a site-root grant when its tab closes. Idempotent.
     pub fn revoke_site_root(&self, token: &str) -> Result<(), String> {
         self.0.revoke_site_root(token).map_err(text)

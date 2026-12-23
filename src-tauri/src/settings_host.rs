@@ -18,9 +18,9 @@ use std::sync::OnceLock;
 
 use rightkit_app_settings::Document;
 use rightkit_tauri_shell::host::{
-    ServiceTrust, SettingsBridge, SettingsHostService, SettingsSubscription, StaticSchema,
+    DefaultOnSetting, ServiceTrust, SettingsBridge, SettingsHostService, SettingsSubscription,
+    StaticSchema,
 };
-use serde_json::{Map, Value};
 
 /// The version the new document is stored under; the shell refuses a document stored under a higher
 /// one. The renderer's own `migrate()` works on fields inside the object, so this stays 1.
@@ -59,6 +59,9 @@ const SETTINGS_KEYS: &[&str] = &[
     "legalMaterialSha256",
 ];
 
+/// The diagnostics choice: on unless the stored settings hold `false`.
+const DIAGNOSTICS: DefaultOnSetting = DefaultOnSetting::new("diagnostics");
+
 /// Keeps the diagnostics gate subscribed for the life of the process (dropping it unsubscribes).
 static DIAGNOSTICS_GATE: OnceLock<SettingsSubscription> = OnceLock::new();
 
@@ -82,103 +85,34 @@ fn open_document() -> Result<Document, String> {
     Document::open_path(path, crate::app_paths::app_data_namespace()).map_err(|e| e.to_string())
 }
 
-/// Write the older settings object into `document` as its top-level keys, only when `document` holds
-/// nothing yet. Atomic with that check (`Document::import_if_missing` runs inside the write lock), so
-/// the import happens once, and a document that exists is never overwritten. Reads the document back
-/// and fails unless it equals what was imported. `None` or an empty object (nothing stored, or an
-/// older document that could not be read) imports nothing and writes nothing. Returns whether a
-/// document was written.
-pub(crate) fn import_legacy(
-    document: &Document,
-    legacy: Option<Map<String, Value>>,
-) -> Result<bool, String> {
-    let Some(legacy) = legacy.filter(|settings| !settings.is_empty()) else {
-        return Ok(false);
-    };
-    let expected = Value::Object(legacy.clone());
-    let wrote = document
-        .import_if_missing(SCHEMA_VERSION, || Ok(Some(Value::Object(legacy))))
-        .map_err(|e| format!("importing the older settings failed: {e}"))?;
-    if wrote {
-        let stored = document
-            .get()
-            .map_err(|e| format!("reading the imported settings back failed: {e}"))?;
-        if stored.map(|state| state.value) != Some(expected) {
-            return Err("the imported settings did not read back equal".into());
-        }
-    }
-    Ok(wrote)
-}
-
-/// Whether the renderer must not write this session: the older document could not be read and the new
-/// one does not exist yet, so a first write would create an empty `settings-v2.json` that hides the
-/// user's older settings for good (the import runs only while the new document is missing). The next
-/// launch retries the import.
-fn hold_back_writes(legacy_unreadable: bool, document: &Document) -> bool {
-    legacy_unreadable && document.get().map_or(true, |stored| stored.is_none())
-}
-
-/// The diagnostics choice in a settings object: on unless it holds `false`.
-fn diagnostics_of(settings: &Value) -> bool {
-    settings
-        .get("diagnostics")
-        .and_then(Value::as_bool)
-        .unwrap_or(true)
-}
-
-/// The diagnostics choice stored in `document`, or `None` when nothing is stored yet.
-fn stored_diagnostics(document: &Document) -> Result<Option<bool>, String> {
-    let stored = document.get().map_err(|e| e.to_string())?;
-    Ok(stored.map(|state| diagnostics_of(&state.value)))
-}
-
 /// The diagnostics choice for the native log gate before the settings document is opened (early
 /// startup events): the new document's, the older one's while the new one does not exist, and on
 /// (the default) when neither can be read.
 pub(crate) fn persisted_diagnostics_enabled() -> bool {
-    let Ok(document) = open_document() else {
-        return true;
-    };
-    match stored_diagnostics(&document) {
-        Ok(Some(enabled)) => enabled,
-        Ok(None) => crate::commands::settings::persisted_diagnostics_enabled(),
-        Err(_) => true,
-    }
+    DIAGNOSTICS.persisted(open_document().ok().as_ref(), || {
+        crate::commands::settings::persisted_diagnostics_enabled()
+    })
 }
 
 /// Open the settings document and answer the diagnostics choice, so the opt-out is in force before
 /// the first native event. If no document can be opened, recording stays off.
 pub(crate) fn startup_diagnostics_enabled() -> bool {
-    let Ok(document) = open_document() else {
-        return false;
-    };
-    match stored_diagnostics(&document) {
-        Ok(Some(enabled)) => enabled,
-        Ok(None) => crate::commands::settings::startup_diagnostics_enabled(),
-        Err(_) => true,
-    }
-}
-
-/// After a committed change: apply the stored diagnostics choice to the native log gate. A document
-/// that cannot be read leaves the gate as it is.
-fn apply_diagnostics_gate() {
-    if let Ok(document) = open_document() {
-        if let Ok(Some(enabled)) = stored_diagnostics(&document) {
-            crate::logs::set_enabled(enabled);
-        }
-    }
+    DIAGNOSTICS.startup(open_document().ok().as_ref(), || {
+        crate::commands::settings::startup_diagnostics_enabled()
+    })
 }
 
 /// The settings service over `settings-v2.json`, after the one-time import of the older document. A
 /// failure here must fail startup: an unregistered service answers `permission_denied`, and a
 /// failed import must not let the renderer create an empty document that hides the older settings.
 pub fn service() -> Result<SettingsHostService, String> {
-    let document = open_document()?;
-    let legacy = crate::commands::settings::read_settings();
-    let hold_back = hold_back_writes(legacy.is_err(), &document);
-    import_legacy(&document, legacy.ok().flatten())?;
-    let bridge = SettingsBridge::new(document, schema()).read_only(hold_back);
-    let gate = bridge.subscribe(|_| apply_diagnostics_gate());
+    let bridge = SettingsBridge::with_legacy_import(
+        open_document()?,
+        schema(),
+        crate::commands::settings::read_settings(),
+    )?;
+    let gate = bridge
+        .subscribe(|_| DIAGNOSTICS.apply(open_document().ok().as_ref(), crate::logs::set_enabled));
     if DIAGNOSTICS_GATE.set(gate).is_err() {
         return Err("the settings service is already running".to_string());
     }

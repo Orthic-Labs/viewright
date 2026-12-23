@@ -12,9 +12,7 @@
 
 use std::time::Duration;
 
-use rightkit_qa::control::Control;
-use rightkit_qa::harness::{Harness, Scenario};
-use rightkit_qa::workspace::QaWorkspace;
+use rightkit_qa::harness::Harness;
 use serde_json::json;
 
 use viewright_qa::*;
@@ -24,12 +22,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), frame: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]'), bar: !!document.querySelector('[role="search"][aria-label="Find in document"]'), status: document.querySelector('[role="search"][aria-label="Find in document"] [role="status"]')?.textContent ?? null, query: document.querySelector('[aria-label="Find text"]')?.value ?? null, regex: document.querySelector('button[aria-label="Regex"]')?.getAttribute('aria-pressed') ?? null})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -70,13 +64,13 @@ fn find_regex(h: &Harness) {
                 &active_tab_ends_with("/docs/page.html"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
             ctl.wait_eval(
                 &format!("return !!document.querySelector({})", json!(FRAME)),
                 Duration::from_secs(60),
             )
             .unwrap_or_else(|e| {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -91,22 +85,22 @@ fn find_regex(h: &Harness) {
             let mut opened = false;
             for _ in 0..3 {
                 ctl.key(&format!("{MOD}+f"))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Find shortcut", &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Find shortcut", &e.0));
                 if ctl.wait_eval(&bar_open, Duration::from_secs(6)).is_ok() {
                     opened = true;
                     break;
                 }
             }
             if !opened {
-                fail(&ctl, &ws, sc, "Find bar opens", "never opened after three shortcuts");
+                FAIL.fail(&ctl, &ws, sc, "Find bar opens", "never opened after three shortcuts");
             }
 
             let set_query = |q: &str, what: &str| {
                 let done = ctl
                     .eval(&qa_set_input_js(FIND_INPUT, q))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("type {what}"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("type {what}"), &e.0));
                 if done != json!(true) {
-                    fail(&ctl, &ws, sc, &format!("Find input present for {what}"), "input not found");
+                    FAIL.fail(&ctl, &ws, sc, &format!("Find input present for {what}"), "input not found");
                 }
             };
             let regex_pressed = |on: bool| {
@@ -118,7 +112,7 @@ fn find_regex(h: &Harness) {
             };
             let toggle_regex = |on: bool| {
                 ctl.click_until(REGEX_TOGGLE, &regex_pressed(on), 3, Duration::from_secs(8))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("Regex toggle to {on}"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("Regex toggle to {on}"), &e.0));
             };
             let matches_found = "return /^Match 1 of [0-9]+$/.test(document.querySelector('[role=\"search\"][aria-label=\"Find in document\"] [role=\"status\"]')?.textContent ?? '')";
 
@@ -126,27 +120,27 @@ fn find_regex(h: &Harness) {
             toggle_regex(true);
             set_query(PATTERN, "the regex pattern");
             ctl.wait_eval(matches_found, Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "regex on finds matches in the frame", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "regex on finds matches in the frame", &e.0));
 
             // b. Regex off: the same characters are searched literally and match nothing.
             toggle_regex(false);
             ctl.wait_eval(&status_is("No matches"), Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "regex off finds nothing for the same pattern", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "regex off finds nothing for the same pattern", &e.0));
 
             // c. Regex on again: matches return for the same query.
             toggle_regex(true);
             ctl.wait_eval(matches_found, Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "regex on again finds matches", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "regex on again finds matches", &e.0));
 
             // d. An unbalanced pattern is reported, not silently treated as no match.
             set_query("(Local", "the invalid pattern");
             ctl.wait_eval(&status_is("Invalid regular expression"), Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "invalid pattern reports Invalid regular expression", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "invalid pattern reports Invalid regular expression", &e.0));
 
             // e. The HTML file is never modified by finding.
             let bytes = std::fs::read(&html_path).expect("re-read page.html");
             if bytes != HTML_SOURCE.as_bytes() {
-                fail(&ctl, &ws, sc, "page.html unchanged on disk", &format!("{bytes:?}"));
+                FAIL.fail(&ctl, &ws, sc, "page.html unchanged on disk", &format!("{bytes:?}"));
             }
 
             let _ = ctl.stop();

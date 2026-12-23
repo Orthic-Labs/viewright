@@ -56,12 +56,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), interactive: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]'), safe: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="HTML preview"]'), scripts: document.querySelector('button[role="switch"][aria-label^="Scripts o"]')?.getAttribute('aria-checked') ?? null, status: document.querySelector('[role="search"][aria-label="Find in document"] [role="status"]')?.textContent ?? null, alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -72,7 +68,6 @@ const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
 
 const INTERACTIVE_FRAME: &str =
     "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]";
-const SAFE_FRAME: &str = "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]";
 /// The HTML scripts switch (`DocActionBar.tsx` ScriptsSwitch). `DocStatsPill` has another
 /// `role="switch"`, so the label prefix keeps this one unambiguous.
 const SCRIPTS_SWITCH: &str = "button[role=\"switch\"][aria-label^=\"Scripts o\"]";
@@ -101,7 +96,7 @@ fn start(sc: &Scenario) -> (QaWorkspace, PathBuf, Control) {
         &active_tab_ends_with("/docs/page.html"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
     ctl.wait_eval(
         &format!(
             "return !!document.querySelector({})",
@@ -109,7 +104,7 @@ fn start(sc: &Scenario) -> (QaWorkspace, PathBuf, Control) {
         ),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
     (ws, page, ctl)
 }
 
@@ -133,7 +128,7 @@ fn set_interactive(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, interactive: 
     );
     if ctl.eval(&checked).unwrap_or_default() != json!(true) {
         ctl.click_until(SCRIPTS_SWITCH, &checked, 3, Duration::from_secs(8))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "scripts switch click", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "scripts switch click", &e.0));
     }
     let (shown, hidden) = if interactive {
         (INTERACTIVE_FRAME, SAFE_FRAME)
@@ -149,7 +144,7 @@ fn set_interactive(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, interactive: 
         Duration::from_secs(60),
     )
     .unwrap_or_else(|e| {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -171,12 +166,12 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
         ctl.key(&format!("{MOD}+f"))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "Find shortcut", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Find shortcut", &e.0));
         if ctl.wait_eval(&bar_open, Duration::from_secs(6)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -190,9 +185,9 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
 fn find_status(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, query: &str, expect: Option<&str>) {
     let done = ctl
         .eval(&qa_set_input_js(FIND_INPUT, query))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("type {query:?}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("type {query:?}"), &e.0));
     if done != json!(true) {
-        fail(ctl, ws, sc, "Find input present", "input not found");
+        FAIL.fail(ctl, ws, sc, "Find input present", "input not found");
     }
     let status = format!(
         "document.querySelector({})?.textContent ?? ''",
@@ -204,7 +199,7 @@ fn find_status(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, query: &str, expe
     };
     ctl.wait_eval(&js, Duration::from_secs(30))
         .unwrap_or_else(|e| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -225,28 +220,8 @@ fn close_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
     }
-    fail(ctl, ws, sc, "Escape closes the Find bar", "bar still open");
+    FAIL.fail(ctl, ws, sc, "Escape closes the Find bar", "bar still open");
 }
-
-fn assert_file_unchanged(
-    ctl: &Control,
-    ws: &QaWorkspace,
-    sc: &Scenario,
-    path: &Path,
-    expected: &str,
-) {
-    let bytes = std::fs::read(path).expect("re-read page.html");
-    if bytes != expected.as_bytes() {
-        fail(
-            ctl,
-            ws,
-            sc,
-            "page.html unchanged on disk",
-            &format!("{bytes:?}"),
-        );
-    }
-}
-
 fn modes(h: &Harness) {
     h.scenario(
         "html preview: Interactive runs the page script, Safe does not, the switch toggles both ways",
@@ -261,7 +236,7 @@ fn modes(h: &Harness) {
                 json!(SCRIPTS_SWITCH)
             );
             ctl.wait_eval(&on, Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "switch reads Interactive on open", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "switch reads Interactive on open", &e.0));
             open_find(&ctl, &ws, sc);
             find_status(&ctl, &ws, sc, "script ran marker", None);
             // The text the script replaced is gone, so this is not a static page.
@@ -273,39 +248,39 @@ fn modes(h: &Harness) {
                 json!(INTERACTIVE_FRAME)
             );
             if ctl.eval(&isolated_frame).unwrap_or_default() != json!(true) {
-                fail(&ctl, &ws, sc, "Interactive HTML frame isolation", "expected a scripts-only sandbox with an inaccessible document");
+                FAIL.fail(&ctl, &ws, sc, "Interactive HTML frame isolation", "expected a scripts-only sandbox with an inaccessible document");
             }
             let inspector_token = format!(
                 "const frame = document.querySelector({}); const marked = document.querySelectorAll('[data-vr-inspector-token]'); return marked.length === 1 && marked[0] === frame && frame.dataset.vrInspectorToken;",
                 json!(INTERACTIVE_FRAME)
             );
             let first_registration = ctl.wait_eval(&inspector_token, Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "only active Interactive HTML offers inspection", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "only active Interactive HTML offers inspection", &e.0));
 
             // b. Safe: scriptless frame, same page, the script did not run.
             set_interactive(&ctl, &ws, sc, false);
             ctl.wait_eval(&safe_has("Static paragraph alpha"), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Safe frame renders the page", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Safe frame renders the page", &e.0));
             ctl.wait_eval(&safe_has("script not run"), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Safe frame keeps the unscripted text", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Safe frame keeps the unscripted text", &e.0));
             if ctl.eval(&safe_has("script ran marker")).unwrap_or_default() == json!(true) {
-                fail(&ctl, &ws, sc, "Safe frame must not run page scripts", "marker present");
+                FAIL.fail(&ctl, &ws, sc, "Safe frame must not run page scripts", "marker present");
             }
             if ctl.eval("return document.querySelector('[data-vr-inspector-token]') === null").unwrap_or_default() != json!(true) {
-                fail(&ctl, &ws, sc, "Safe mode offers no HTML inspector", "an inspector registration is exposed");
+                FAIL.fail(&ctl, &ws, sc, "Safe mode offers no HTML inspector", "an inspector registration is exposed");
             }
 
             // c. Back to Interactive: the script runs again in a fresh frame.
             set_interactive(&ctl, &ws, sc, true);
             let next_registration = ctl.wait_eval(&inspector_token, Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "restored Interactive HTML offers inspection", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "restored Interactive HTML offers inspection", &e.0));
             if first_registration == next_registration {
-                fail(&ctl, &ws, sc, "restored Interactive frame owns a fresh registration", "previous registration reused");
+                FAIL.fail(&ctl, &ws, sc, "restored Interactive frame owns a fresh registration", "previous registration reused");
             }
             open_find(&ctl, &ws, sc);
             find_status(&ctl, &ws, sc, "script ran marker", None);
 
-            assert_file_unchanged(&ctl, &ws, sc, &page, PAGE_HTML);
+            assert_file_unchanged(&FAIL, &ctl, &ws, sc, &page, PAGE_HTML, "page.html unchanged on disk");
             let _ = ctl.stop();
         },
     )
@@ -333,7 +308,7 @@ fn find(h: &Harness) {
 
             set_interactive(&ctl, &ws, sc, false);
             ctl.wait_eval(&safe_has("Static paragraph alpha"), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Safe frame renders the page", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Safe frame renders the page", &e.0));
             open_find(&ctl, &ws, sc);
             find_status(
                 &ctl,
@@ -344,7 +319,15 @@ fn find(h: &Harness) {
             );
             find_status(&ctl, &ws, sc, "no-such-text-zzz", Some("No matches"));
 
-            assert_file_unchanged(&ctl, &ws, sc, &page, PAGE_HTML);
+            assert_file_unchanged(
+                &FAIL,
+                &ctl,
+                &ws,
+                sc,
+                &page,
+                PAGE_HTML,
+                "page.html unchanged on disk",
+            );
             let _ = ctl.stop();
         },
     )
@@ -362,7 +345,7 @@ fn link(h: &Harness) {
             // then clicked with a real pointer.
             set_interactive(&ctl, &ws, sc, false);
             ctl.wait_eval(&safe_has("Journey page one"), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Safe frame shows page one", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Safe frame shows page one", &e.0));
             let point_js = format!(
                 "return (() => {{ try {{ const f = document.querySelector({frame}); \
                  const a = f?.contentDocument?.querySelector('a'); if (!a) return null; \
@@ -377,31 +360,31 @@ fn link(h: &Harness) {
             for _ in 0..3 {
                 let point = ctl
                     .wait_eval(&point_js, Duration::from_secs(20))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "locate the link in the frame", &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "locate the link in the frame", &e.0));
                 ctl.click(
                     point[0].as_f64().unwrap_or(0.0),
                     point[1].as_f64().unwrap_or(0.0),
                     "left",
                     1,
                 )
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click the link", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click the link", &e.0));
                 if ctl.wait_eval(&landed, Duration::from_secs(8)).is_ok() {
                     opened = true;
                     break;
                 }
             }
             if !opened {
-                fail(&ctl, &ws, sc, "linked page shown in the preview", "three clicks, no navigation");
+                FAIL.fail(&ctl, &ws, sc, "linked page shown in the preview", "three clicks, no navigation");
             }
             // The page one content is gone, not stacked under the new page.
             if ctl.eval(&safe_has("Journey page one")).unwrap_or_default() == json!(true) {
-                fail(&ctl, &ws, sc, "page one replaced by page two", "page one text still shown");
+                FAIL.fail(&ctl, &ws, sc, "page one replaced by page two", "page one text still shown");
             }
             let alerts = ctl
                 .eval("return document.querySelectorAll('[role=\"alert\"]').length")
                 .unwrap_or_default();
             if alerts != json!(0) {
-                fail(&ctl, &ws, sc, "no alert after the link opens", &format!("{alerts}"));
+                FAIL.fail(&ctl, &ws, sc, "no alert after the link opens", &format!("{alerts}"));
             }
             let tabs = ctl
                 .eval("return [...document.querySelectorAll('[data-vr-tab-path]')].map((t) => t.getAttribute('data-vr-tab-path').replace(/\\\\/g, '/'))")
@@ -445,7 +428,7 @@ fn start_files(sc: &Scenario, files: &[(&str, &[u8])]) -> (QaWorkspace, PathBuf,
         &active_tab_ends_with("/docs/page.html"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
     ctl.wait_eval(
         &format!(
             "return !!document.querySelector({})",
@@ -453,23 +436,8 @@ fn start_files(sc: &Scenario, files: &[(&str, &[u8])]) -> (QaWorkspace, PathBuf,
         ),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
     (ws, page, ctl)
-}
-
-/// JS (function body) returning the parent-viewport centre of the first `selector` match inside
-/// the Safe frame, or null while it is missing or has no box.
-fn frame_point_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const f = document.querySelector({frame}); \
-         const el = f?.contentDocument?.querySelector({sel}); if (!el) return null; \
-         const fr = f.getBoundingClientRect(); const r = el.getBoundingClientRect(); \
-         if (r.width <= 0 || r.height <= 0) return null; \
-         return [fr.left + r.left + r.width / 2, fr.top + r.top + r.height / 2]; }} \
-         catch (e) {{ return null; }} }})()",
-        frame = json!(SAFE_FRAME),
-        sel = json!(selector),
-    )
 }
 
 /// Clicks (twice when `double`) at the centre of the Safe-frame element `selector`, repeating the gesture
@@ -486,19 +454,19 @@ fn frame_click_until(
     for _ in 0..3 {
         let point = ctl
             .wait_eval(&frame_point_js(selector), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
         ctl.click(
             point[0].as_f64().unwrap_or(0.0),
             point[1].as_f64().unwrap_or(0.0),
             "left",
             if double { 2 } else { 1 },
         )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("click {what}"), &e.0));
         if ctl.wait_eval(done_js, Duration::from_secs(8)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -538,7 +506,7 @@ fn link_keeps_draft(h: &Harness) {
             );
             set_interactive(&ctl, &ws, sc, false);
             ctl.wait_eval(&safe_has("Draft target paragraph"), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Safe frame shows the paragraph", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Safe frame shows the paragraph", &e.0));
 
             // UNVERIFIED: double click opens the rich draft; `.ProseMirror` in the frame marks it.
             let editor_open = format!(
@@ -549,18 +517,18 @@ fn link_keeps_draft(h: &Harness) {
 
             // UNVERIFIED: the editor holds focus, so real key events type into it.
             ctl.type_text(EDIT_MARKER)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type into the draft", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type into the draft", &e.0));
             let typed = format!(
                 "return (document.querySelector({})?.contentDocument?.querySelector('.ProseMirror')?.textContent ?? '').includes({})",
                 json!(SAFE_FRAME),
                 json!(EDIT_MARKER)
             );
             ctl.wait_eval(&typed, Duration::from_secs(15))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0));
             // Nothing is written while the draft is open.
             if let Ok(text) = std::fs::read_to_string(&page) {
                 if text.contains(EDIT_MARKER) {
-                    fail(&ctl, &ws, sc, "draft not on disk before the link", &text);
+                    FAIL.fail(&ctl, &ws, sc, "draft not on disk before the link", &text);
                 }
             }
 
@@ -577,7 +545,7 @@ fn link_keeps_draft(h: &Harness) {
                 text = disk_contains(&page, EDIT_MARKER, 30);
             }
             let text = text.unwrap_or_else(|| {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -586,11 +554,11 @@ fn link_keeps_draft(h: &Harness) {
                 )
             });
             if !text.contains("href=\"other.html\"") || !text.contains("Edit journey") {
-                fail(&ctl, &ws, sc, "the rest of page.html is intact", &text);
+                FAIL.fail(&ctl, &ws, sc, "the rest of page.html is intact", &text);
             }
             let other = std::fs::read(page.with_file_name("other.html")).expect("re-read other.html");
             if other != OTHER_HTML.as_bytes() {
-                fail(&ctl, &ws, sc, "other.html unchanged", &format!("{other:?}"));
+                FAIL.fail(&ctl, &ws, sc, "other.html unchanged", &format!("{other:?}"));
             }
             let _ = ctl.stop();
         },
@@ -614,7 +582,7 @@ fn relative_assets(h: &Harness) {
             );
             set_interactive(&ctl, &ws, sc, false);
             ctl.wait_eval(&safe_has("Relative asset page"), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Safe frame shows the page", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Safe frame shows the page", &e.0));
             let doc = format!("document.querySelector({})?.contentDocument", json!(SAFE_FRAME));
             let styled = format!(
                 "return (() => {{ try {{ const d = {doc}; const h = d?.getElementById('styled'); \
@@ -622,13 +590,13 @@ fn relative_assets(h: &Harness) {
                  return s.color === 'rgb(12, 34, 56)' && s.fontSize === '33px'; }} catch (e) {{ return false; }} }})()"
             );
             ctl.wait_eval(&styled, Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "relative stylesheet applied in the Safe frame", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "relative stylesheet applied in the Safe frame", &e.0));
             let decoded = format!(
                 "return (() => {{ try {{ const i = {doc}?.getElementById('pic'); return !!i && i.complete && i.naturalWidth > 0; }} catch (e) {{ return false; }} }})()"
             );
             ctl.wait_eval(&decoded, Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "relative image decoded (naturalWidth > 0)", &e.0));
-            assert_file_unchanged(&ctl, &ws, sc, &page, ASSET_HTML);
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "relative image decoded (naturalWidth > 0)", &e.0));
+            assert_file_unchanged(&FAIL, &ctl, &ws, sc, &page, ASSET_HTML, "page.html unchanged on disk");
             let _ = ctl.stop();
         },
     )

@@ -18,9 +18,7 @@
 
 #![cfg(any(target_os = "macos", windows))]
 
-use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use rightkit_qa::control::Control;
@@ -35,12 +33,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), find: document.querySelector('[role="search"][aria-label="Find in document"] [role="status"]')?.textContent ?? null, palette: !!document.querySelector('[role="dialog"][aria-label="Command palette"]'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -100,76 +94,6 @@ fn highlights_ready(total: usize) -> String {
          return r.width > 0 && r.height > 0 && bg !== '' && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)'; }})()"
     )
 }
-
-fn crc32(bytes: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for &b in bytes {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            crc = if crc & 1 == 1 {
-                (crc >> 1) ^ 0xedb8_8320
-            } else {
-                crc >> 1
-            };
-        }
-    }
-    !crc
-}
-
-/// A ZIP of STORED (method 0) entries in the order given, each local header carrying its real CRC and
-/// sizes, then the central directory and end record. Names are ASCII, so the UTF-8 flag stays 0.
-fn stored_zip(parts: &[(&str, String)]) -> Vec<u8> {
-    const DOS_DATE: u16 = 0x0021; // 1980-01-01, time 0
-    let mut zip: Vec<u8> = Vec::new();
-    let mut central: Vec<u8> = Vec::new();
-    for (name, body) in parts {
-        let data = body.as_bytes();
-        let (crc, size, offset) = (crc32(data), data.len() as u32, zip.len() as u32);
-        let name = name.as_bytes();
-        zip.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
-        zip.extend_from_slice(&20u16.to_le_bytes()); // version needed
-        zip.extend_from_slice(&0u16.to_le_bytes()); // flags
-        zip.extend_from_slice(&0u16.to_le_bytes()); // method: stored
-        zip.extend_from_slice(&0u16.to_le_bytes()); // time
-        zip.extend_from_slice(&DOS_DATE.to_le_bytes());
-        zip.extend_from_slice(&crc.to_le_bytes());
-        zip.extend_from_slice(&size.to_le_bytes()); // compressed size
-        zip.extend_from_slice(&size.to_le_bytes()); // uncompressed size
-        zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
-        zip.extend_from_slice(&0u16.to_le_bytes()); // extra length
-        zip.extend_from_slice(name);
-        zip.extend_from_slice(data);
-        central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
-        central.extend_from_slice(&20u16.to_le_bytes()); // version made by
-        central.extend_from_slice(&20u16.to_le_bytes()); // version needed
-        central.extend_from_slice(&0u16.to_le_bytes()); // flags
-        central.extend_from_slice(&0u16.to_le_bytes()); // method
-        central.extend_from_slice(&0u16.to_le_bytes()); // time
-        central.extend_from_slice(&DOS_DATE.to_le_bytes());
-        central.extend_from_slice(&crc.to_le_bytes());
-        central.extend_from_slice(&size.to_le_bytes());
-        central.extend_from_slice(&size.to_le_bytes());
-        central.extend_from_slice(&(name.len() as u16).to_le_bytes());
-        central.extend_from_slice(&[0u8; 2]); // extra length
-        central.extend_from_slice(&[0u8; 2]); // comment length
-        central.extend_from_slice(&[0u8; 2]); // disk number start
-        central.extend_from_slice(&[0u8; 2]); // internal attributes
-        central.extend_from_slice(&[0u8; 4]); // external attributes
-        central.extend_from_slice(&offset.to_le_bytes());
-        central.extend_from_slice(name);
-    }
-    let (cd_offset, cd_size) = (zip.len() as u32, central.len() as u32);
-    zip.extend_from_slice(&central);
-    zip.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
-    zip.extend_from_slice(&[0u8; 4]); // this disk, disk with the central directory
-    zip.extend_from_slice(&(parts.len() as u16).to_le_bytes());
-    zip.extend_from_slice(&(parts.len() as u16).to_le_bytes());
-    zip.extend_from_slice(&cd_size.to_le_bytes());
-    zip.extend_from_slice(&cd_offset.to_le_bytes());
-    zip.extend_from_slice(&0u16.to_le_bytes()); // comment length
-    zip
-}
-
 /// One run of text, bold when asked.
 fn docx_run(text: &str, bold: bool) -> String {
     let props = if bold { "<w:rPr><w:b/></w:rPr>" } else { "" };
@@ -210,7 +134,11 @@ fn docx_package(body: &str) -> Vec<u8> {
             format!("{decl}<w:document xmlns:w=\"{W}\"><w:body>{body}{sect}</w:body></w:document>"),
         ),
     ];
-    stored_zip(&parts)
+    let entries: Vec<(&str, &[u8])> = parts
+        .iter()
+        .map(|(name, body)| (*name, body.as_bytes()))
+        .collect();
+    stored_zip(&entries).expect("stored zip")
 }
 
 /// Find and replace fixture: three "Alpha" matches over two paragraphs, under a heading.
@@ -257,7 +185,7 @@ fn copy_body() -> String {
 /// Waits for `js` with a deadline; the failure names `what`.
 fn wait_or_fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, js: &str, secs: u64, what: &str) {
     ctl.wait_eval(js, Duration::from_secs(secs))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
 }
 
 /// Presses `chord` until `done_js` is truthy, at most three presses: the first key into a hidden
@@ -272,12 +200,12 @@ fn press_until(
 ) {
     for _ in 0..3 {
         ctl.key(chord)
-            .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
         if ctl.wait_eval(done_js, Duration::from_secs(6)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -297,9 +225,9 @@ fn set_input(
 ) {
     let done = ctl
         .eval(&qa_set_input_js(selector, value))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
     if done != json!(true) {
-        fail(ctl, ws, sc, what, &format!("no element matches {selector}"));
+        FAIL.fail(ctl, ws, sc, what, &format!("no element matches {selector}"));
     }
 }
 
@@ -307,9 +235,9 @@ fn set_input(
 fn assert_no_alert(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, after: &str) {
     let alerts = ctl
         .eval("return [...document.querySelectorAll('[role=\"alert\"]')].map((a) => a.textContent.trim().slice(0, 160))")
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("read alerts after {after}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("read alerts after {after}"), &e.0));
     if alerts.as_array().map(|a| !a.is_empty()).unwrap_or(true) {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -351,7 +279,7 @@ fn wait_saved_package(
             }
         }
         if Instant::now() > deadline {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -369,7 +297,7 @@ fn wait_saved_package(
 /// An atomic save leaves no temporary sibling behind: rightkit-fs names them `.<name>.rktmp-...`.
 fn assert_no_temp_residue(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, dir: &Path) {
     let entries = std::fs::read_dir(dir).unwrap_or_else(|e| {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -380,7 +308,7 @@ fn assert_no_temp_residue(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, dir: &
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.contains(".rktmp-") || name.ends_with(".tmp") {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -389,54 +317,6 @@ fn assert_no_temp_residue(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, dir: &
             );
         }
     }
-}
-
-#[cfg(target_os = "macos")]
-fn clipboard_write(text: &str) -> std::io::Result<()> {
-    let mut cmd = Command::new("pbcopy");
-    finish_clipboard_write(&mut cmd, text)
-}
-
-#[cfg(windows)]
-fn clipboard_write(text: &str) -> std::io::Result<()> {
-    let mut cmd = Command::new("clip");
-    finish_clipboard_write(&mut cmd, text)
-}
-
-fn finish_clipboard_write(cmd: &mut Command, text: &str) -> std::io::Result<()> {
-    let mut child = cmd.stdin(Stdio::piped()).spawn()?;
-    child
-        .stdin
-        .take()
-        .ok_or_else(|| std::io::Error::other("no stdin pipe"))?
-        .write_all(text.as_bytes())?;
-    let status = child.wait()?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(std::io::Error::other(format!(
-            "clipboard writer exited with {status}"
-        )))
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn clipboard_read() -> std::io::Result<String> {
-    let out = Command::new("pbpaste").output()?;
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-#[cfg(windows)]
-fn clipboard_read() -> std::io::Result<String> {
-    let out = Command::new("powershell")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "Get-Clipboard -Raw",
-        ])
-        .output()?;
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// Find, Replace current match, Replace all, then save, and reopen with the change in place.
@@ -458,7 +338,7 @@ fn find_replace_save(h: &Harness) {
                 &active_tab_ends_with("/docs/ledger.docx"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "ledger.docx tab selected", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "ledger.docx tab selected", &e.0));
             wait_or_fail(
                 &ctl,
                 &ws,
@@ -500,7 +380,7 @@ fn find_replace_save(h: &Harness) {
                 3,
                 Duration::from_secs(8),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Next match reaches Match 2 of 3", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Next match reaches Match 2 of 3", &e.0));
 
             // c. Replace current match: the second "Alpha" becomes "Gamma", the other two stay.
             ctl.click_until(
@@ -509,7 +389,7 @@ fn find_replace_save(h: &Harness) {
                 3,
                 Duration::from_secs(8),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "replace field shown", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "replace field shown", &e.0));
             set_input(&ctl, &ws, sc, REPLACE_WITH, "Gamma", "type the replacement");
             ctl.click_until(
                 "button[title=\"Replace current match\"]",
@@ -521,7 +401,7 @@ fn find_replace_save(h: &Harness) {
                 3,
                 Duration::from_secs(8),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Replace current match changes only the active match", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Replace current match changes only the active match", &e.0));
 
             // d. Replace all: no "Alpha" is left, three "Gamma" are painted, and the find reports no matches.
             ctl.click_until(
@@ -534,20 +414,20 @@ fn find_replace_save(h: &Harness) {
                 3,
                 Duration::from_secs(8),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Replace all changes every match", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Replace all changes every match", &e.0));
             ctl.click_until(
                 "button[title=\"Close find\"]",
                 &format!("return !document.querySelector({})", json!(FIND)),
                 3,
                 Duration::from_secs(8),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Close find hides the bar", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Close find hides the bar", &e.0));
             assert_no_alert(&ctl, &ws, sc, "replacements");
 
             // e. Save with the shortcut: a changed ZIP package lands on disk, the tab is clean, and no
             // temporary sibling is left behind (atomic write evidence from outside the app).
             ctl.key(&format!("{MOD}+s"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "save shortcut", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "save shortcut", &e.0));
             let saved = wait_saved_package(&ctl, &ws, sc, &docx_path, &original);
             wait_or_fail(
                 &ctl,
@@ -562,7 +442,7 @@ fn find_replace_save(h: &Harness) {
 
             // f. Reopen: close the tab, open the saved file from the sidebar, and read the painted text.
             ctl.key(&format!("{MOD}+w"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "close tab shortcut", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "close tab shortcut", &e.0));
             wait_or_fail(
                 &ctl,
                 &ws,
@@ -593,10 +473,10 @@ fn find_replace_save(h: &Harness) {
             );
             let page_text = ctl
                 .eval(&format!("return {PAGE_TEXT}"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read reopened page text", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read reopened page text", &e.0));
             let page_text = page_text.as_str().unwrap_or_default().to_string();
             if page_text.contains("Alpha") {
-                fail(&ctl, &ws, sc, "no Alpha left after reopen", &format!("{page_text:?}"));
+                FAIL.fail(&ctl, &ws, sc, "no Alpha left after reopen", &format!("{page_text:?}"));
             }
             for expected in [
                 "Ledger Summary",
@@ -604,7 +484,7 @@ fn find_replace_save(h: &Harness) {
                 "Beta section cites Gamma again.",
             ] {
                 if !page_text.contains(expected) {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -645,7 +525,7 @@ fn regex_find(h: &Harness) {
                 &active_tab_ends_with("/docs/orders.docx"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "orders.docx tab selected", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "orders.docx tab selected", &e.0));
             wait_or_fail(
                 &ctl,
                 &ws,
@@ -669,7 +549,7 @@ fn regex_find(h: &Harness) {
                 3,
                 Duration::from_secs(8),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Regex toggle pressed", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Regex toggle pressed", &e.0));
             wait_or_fail(&ctl, &ws, sc, &status_is("Match 1 of 3"), 30, "regex on finds Match 1 of 3");
             wait_or_fail(
                 &ctl,
@@ -694,7 +574,7 @@ fn regex_find(h: &Harness) {
             // d. Finding never modifies the package on disk.
             let after = std::fs::read(&docx_path).expect("re-read orders.docx");
             if after != original {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -717,7 +597,7 @@ fn copy_as_markdown(h: &Harness) {
         "fast",
         &[PLATFORM],
         |sc| {
-            if let Err(e) = clipboard_write(SENTINEL) {
+            if let Err(e) = write_clipboard(SENTINEL) {
                 panic!("set the clipboard sentinel before the copy: {e}");
             }
             let ws = fresh_workspace(sc, "ws");
@@ -731,7 +611,7 @@ fn copy_as_markdown(h: &Harness) {
                 &active_tab_ends_with("/docs/report.docx"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "report.docx tab selected", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "report.docx tab selected", &e.0));
             wait_or_fail(
                 &ctl,
                 &ws,
@@ -768,20 +648,17 @@ fn copy_as_markdown(h: &Harness) {
                 3,
                 Duration::from_secs(8),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Copy as Markdown reports Markdown copied", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Copy as Markdown reports Markdown copied", &e.0));
 
             // c. The clipboard holds the Markdown: the heading, the bold run and the plain paragraph.
             let deadline = Instant::now() + Duration::from_secs(30);
-            let mut clip = String::new();
-            loop {
-                if let Ok(text) = clipboard_read() {
-                    clip = text;
-                    if clip.contains("# Quarterly Report") {
-                        break;
-                    }
+            let clip = loop {
+                let clip = read_clipboard();
+                if clip.contains("# Quarterly Report") {
+                    break clip;
                 }
                 if Instant::now() > deadline {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -790,14 +667,14 @@ fn copy_as_markdown(h: &Harness) {
                     );
                 }
                 std::thread::sleep(Duration::from_millis(250));
-            }
+            };
             for expected in [
                 "# Quarterly Report",
                 "**Total due** 4200 units",
                 "Plain body text for the copy check.",
             ] {
                 if !clip.contains(expected) {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -807,7 +684,7 @@ fn copy_as_markdown(h: &Harness) {
                 }
             }
             if clip.contains("<w:") {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,

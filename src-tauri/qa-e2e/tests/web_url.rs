@@ -15,7 +15,7 @@
 //! This exercises a qa-native build, not the installed package. It shares its launch, evidence and
 //! legal-gate handling with the other native journeys (`common/mod.rs`).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use rightkit_qa::control::Control;
@@ -29,12 +29,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         "return document.querySelector('[data-vr-tab-path][aria-selected=\"true\"]')?.getAttribute('data-vr-tab-path') ?? null",
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -70,7 +66,7 @@ fn start(sc: &Scenario) -> (QaWorkspace, PathBuf, Control) {
         &active_tab_ends_with("/docs/ext.html"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "ext.html tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "ext.html tab selected", &e.0));
     ctl.wait_eval(
         &format!(
             "return !!document.querySelector({})",
@@ -78,7 +74,7 @@ fn start(sc: &Scenario) -> (QaWorkspace, PathBuf, Control) {
         ),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
     (ws, page, ctl)
 }
 
@@ -94,26 +90,6 @@ fn interactive_link_point_js() -> String {
         frame = json!(INTERACTIVE_FRAME),
     )
 }
-
-fn assert_file_unchanged(
-    ctl: &Control,
-    ws: &QaWorkspace,
-    sc: &Scenario,
-    path: &Path,
-    expected: &str,
-) {
-    let bytes = std::fs::read(path).expect("re-read ext.html");
-    if bytes != expected.as_bytes() {
-        fail(
-            ctl,
-            ws,
-            sc,
-            "ext.html unchanged on disk",
-            &format!("{bytes:?}"),
-        );
-    }
-}
-
 /// Opens the Find bar with its shortcut. Returns at once when the bar is already open.
 fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     let bar_open = format!("return !!document.querySelector({})", json!(FIND));
@@ -122,12 +98,12 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
         ctl.key(&format!("{MOD}+f"))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "Find shortcut", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Find shortcut", &e.0));
         if ctl.wait_eval(&bar_open, Duration::from_secs(6)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -141,9 +117,9 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
 fn find_status(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, query: &str, expect: Option<&str>) {
     let done = ctl
         .eval(&qa_set_input_js(FIND_INPUT, query))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("type {query:?}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("type {query:?}"), &e.0));
     if done != json!(true) {
-        fail(ctl, ws, sc, "Find input present", "input not found");
+        FAIL.fail(ctl, ws, sc, "Find input present", "input not found");
     }
     let status = format!(
         "document.querySelector({})?.textContent ?? ''",
@@ -155,7 +131,7 @@ fn find_status(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, query: &str, expe
     };
     ctl.wait_eval(&js, Duration::from_secs(30))
         .unwrap_or_else(|e| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -176,7 +152,7 @@ fn close_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
     }
-    fail(ctl, ws, sc, "Escape closes the Find bar", "bar still open");
+    FAIL.fail(ctl, ws, sc, "Escape closes the Find bar", "bar still open");
 }
 
 /// #391: a web link in an opened HTML document does not navigate the app window.
@@ -193,28 +169,28 @@ fn web_link_does_not_navigate(h: &Harness) {
                 "return /^Match 1 of [1-9][0-9]*$/.test(document.querySelector('{FIND} [role=\"status\"]')?.textContent ?? '')"
             );
             ctl.eval(&qa_set_input_js(FIND_INPUT, "LINK-SEEN-391"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type the marker", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type the marker", &e.0));
             let mut clicked = false;
             for _ in 0..3 {
                 let point = ctl
                     .wait_eval(&interactive_link_point_js(), Duration::from_secs(20))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "locate the link in the frame", &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "locate the link in the frame", &e.0));
                 ctl.click(
                     point[0].as_f64().unwrap_or(0.0),
                     point[1].as_f64().unwrap_or(0.0),
                     "left",
                     1,
                 )
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click the web link", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click the web link", &e.0));
                 ctl.eval(&qa_set_input_js(FIND_INPUT, "LINK-SEEN-391"))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "re-run the marker search", &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "re-run the marker search", &e.0));
                 if ctl.wait_eval(&marker_found, Duration::from_secs(8)).is_ok() {
                     clicked = true;
                     break;
                 }
             }
             if !clicked {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -226,15 +202,15 @@ fn web_link_does_not_navigate(h: &Harness) {
             open_find(&ctl, &ws, sc);
             find_status(&ctl, &ws, sc, "Web link page", None);
             if ctl.eval(&active_tab_ends_with("/docs/ext.html")).unwrap_or_default() != json!(true) {
-                fail(&ctl, &ws, sc, "ext.html still the active tab", "active tab changed");
+                FAIL.fail(&ctl, &ws, sc, "ext.html still the active tab", "active tab changed");
             }
             let alerts = ctl
                 .eval("return document.querySelectorAll('[role=\"alert\"]').length")
                 .unwrap_or_default();
             if alerts != json!(0) {
-                fail(&ctl, &ws, sc, "no alert after the web link", &format!("{alerts}"));
+                FAIL.fail(&ctl, &ws, sc, "no alert after the web link", &format!("{alerts}"));
             }
-            assert_file_unchanged(&ctl, &ws, sc, &page, LINK_HTML);
+            assert_file_unchanged(&FAIL, &ctl, &ws, sc, &page, LINK_HTML, "ext.html unchanged on disk");
             close_find(&ctl, &ws, sc);
             let _ = ctl.stop();
         },

@@ -12,27 +12,22 @@
 
 use rightkit_app_settings::Document;
 use rightkit_tauri_shell::host::{
-    DocumentReceiptStore, LegalManifest, LegalReceiptService, LegalRecord,
+    DocumentReceiptStore, LegacyReceiptKeys, LegalManifest, LegalReceiptService, LegalRecord,
 };
-use serde_json::{json, Map, Value};
 
 const MANIFEST_JSON: &str = include_str!("../../legal/legal-manifest.json");
 
-/// The older receipt in a settings object: four flat fields. `None` unless all four are present and
-/// shaped like a record (the service then checks version, hash and time against the manifest).
-fn legacy_from(settings: &Map<String, Value>) -> Option<LegalRecord> {
-    serde_json::from_value(json!({
-        "version": settings.get("legalAcceptanceVersion")?.as_str()?,
-        "documentsHash": settings.get("legalMaterialSha256")?.as_str()?,
-        "acceptedAt": settings.get("legalAcceptedAt")?.as_str()?,
-        "eligibilityBasis": settings.get("legalEligibilityBasis")?,
-    }))
-    .ok()
-}
+/// The settings keys of the older receipt.
+const LEGACY_KEYS: LegacyReceiptKeys = LegacyReceiptKeys {
+    version: "legalAcceptanceVersion",
+    documents_hash: "legalMaterialSha256",
+    accepted_at: "legalAcceptedAt",
+    eligibility_basis: "legalEligibilityBasis",
+};
 
 /// Today's receipt from the settings document. Read-only; nothing is written or removed.
 fn legacy_record() -> Option<LegalRecord> {
-    legacy_from(&crate::commands::settings::stored_settings()?)
+    LEGACY_KEYS.record_in(&crate::commands::settings::stored_settings()?)
 }
 
 /// The legal receipt service over `legal-receipt.json`. A failure here must fail startup: an

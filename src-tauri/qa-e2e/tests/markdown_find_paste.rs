@@ -35,12 +35,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), bar: !!document.querySelector('[role="search"][aria-label="Find in document"]'), status: document.querySelector('[role="search"][aria-label="Find in document"] [role="status"]')?.textContent ?? null, focus: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? null, dirty: !!document.querySelector('[data-vr-tab-path][aria-selected="true"] [data-vr-tab-dirty-indicator]'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -169,7 +165,7 @@ fn wait_doc(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str) {
         &format!("return !!document.querySelector('{DOC}')"),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
 }
 
 /// Waits until the live Markdown surface does (or does not) contain `text`.
@@ -192,7 +188,7 @@ fn wait_in_doc(
         format!("return !!document.querySelector('{DOC}') && !{test}")
     };
     ctl.wait_eval(&js, within)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
 }
 
 /// The number of paragraphs in the live Markdown surface.
@@ -200,9 +196,9 @@ fn para_count(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) -> u64 {
     ctl.eval(&format!(
         "return document.querySelectorAll('{DOC} p').length"
     ))
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "count paragraphs", &e.0))
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "count paragraphs", &e.0))
     .as_u64()
-    .unwrap_or_else(|| fail(ctl, ws, sc, "count paragraphs", "not a number"))
+    .unwrap_or_else(|| FAIL.fail(ctl, ws, sc, "count paragraphs", "not a number"))
 }
 
 /// Opens the find bar with the app's own shortcut and waits until its query field has focus. The first
@@ -212,12 +208,12 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     let focused = "return document.activeElement?.getAttribute('aria-label') === 'Find text'";
     for _ in 0..3 {
         ctl.key(&format!("{MOD}+f"))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "Find shortcut", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Find shortcut", &e.0));
         if ctl.wait_eval(focused, Duration::from_secs(6)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -229,21 +225,21 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
 /// Closes the find bar with Escape and waits until it is gone.
 fn close_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     ctl.key("escape")
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "Escape closes Find", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Escape closes Find", &e.0));
     ctl.wait_eval(
         &format!("return !document.querySelector('{FIND}')"),
         Duration::from_secs(10),
     )
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "Find bar closed", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Find bar closed", &e.0));
 }
 
 /// Sets the find query through the input's native setter and an input event, as a user edit does.
 fn set_query(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, query: &str) {
     let done = ctl
         .eval(&qa_set_input_js(FIND_INPUT, query))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "type the find query", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "type the find query", &e.0));
     if done != json!(true) {
-        fail(ctl, ws, sc, "Find input present", "input not found");
+        FAIL.fail(ctl, ws, sc, "Find input present", "input not found");
     }
 }
 
@@ -258,12 +254,12 @@ fn set_regex(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, on: bool) {
             return;
         }
         ctl.click_selector(REGEX_TOGGLE)
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "click the Regex toggle", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "click the Regex toggle", &e.0));
         if ctl.wait_eval(&pressed, Duration::from_secs(8)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -278,15 +274,15 @@ fn place_caret_in_target(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     for _ in 0..3 {
         let point = ctl
             .wait_eval(&target_point_js(), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "locate the target paragraph", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "locate the target paragraph", &e.0));
         let x = point[0]
             .as_f64()
-            .unwrap_or_else(|| fail(ctl, ws, sc, "target x", "no coordinate"));
+            .unwrap_or_else(|| FAIL.fail(ctl, ws, sc, "target x", "no coordinate"));
         let y = point[1]
             .as_f64()
-            .unwrap_or_else(|| fail(ctl, ws, sc, "target y", "no coordinate"));
+            .unwrap_or_else(|| FAIL.fail(ctl, ws, sc, "target y", "no coordinate"));
         ctl.click(x, y, "left", 1)
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "click the target paragraph", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "click the target paragraph", &e.0));
         if ctl
             .wait_eval(&caret_in_doc_js(), Duration::from_secs(6))
             .is_ok()
@@ -294,7 +290,7 @@ fn place_caret_in_target(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -351,7 +347,7 @@ fn regex_find_in_markdown_and_txt(h: &Harness) {
                 &active_tab_ends_with("/docs/rows.md"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "rows.md tab selected", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "rows.md tab selected", &e.0));
             wait_doc(&ctl, &ws, sc, "rows.md live surface mounted");
             wait_in_doc(
                 &ctl,
@@ -369,29 +365,29 @@ fn regex_find_in_markdown_and_txt(h: &Harness) {
             set_query(&ctl, &ws, sc, MD_PATTERN);
             ctl.wait_eval(&status_matches_js(MD_ROWS), Duration::from_secs(30))
                 .unwrap_or_else(|e| {
-                    fail(&ctl, &ws, sc, "regex finds 240 rows in Markdown", &e.0)
+                    FAIL.fail(&ctl, &ws, sc, "regex finds 240 rows in Markdown", &e.0)
                 });
             ctl.click_selector(FIND_INPUT)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "focus the Find field", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "focus the Find field", &e.0));
             ctl.key("enter")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Enter steps to the next match", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Enter steps to the next match", &e.0));
             ctl.wait_eval(&status_is_js("Match 2 of 240"), Duration::from_secs(10))
                 .unwrap_or_else(|e| {
-                    fail(&ctl, &ws, sc, "Enter steps to Match 2 of 240", &e.0)
+                    FAIL.fail(&ctl, &ws, sc, "Enter steps to Match 2 of 240", &e.0)
                 });
 
             // b. Regex off: the same characters are a literal search and find nothing.
             set_regex(&ctl, &ws, sc, false);
             ctl.wait_eval(&status_is_js("No matches"), Duration::from_secs(30))
                 .unwrap_or_else(|e| {
-                    fail(&ctl, &ws, sc, "literal search finds nothing for the regex text", &e.0)
+                    FAIL.fail(&ctl, &ws, sc, "literal search finds nothing for the regex text", &e.0)
                 });
 
             // c. Regex on again: the matches return for the same query.
             set_regex(&ctl, &ws, sc, true);
             ctl.wait_eval(&status_matches_js(MD_ROWS), Duration::from_secs(30))
                 .unwrap_or_else(|e| {
-                    fail(&ctl, &ws, sc, "regex finds 240 rows again", &e.0)
+                    FAIL.fail(&ctl, &ws, sc, "regex finds 240 rows again", &e.0)
                 });
             close_find(&ctl, &ws, sc);
 
@@ -401,30 +397,30 @@ fn regex_find_in_markdown_and_txt(h: &Harness) {
                 &format!("return !!document.querySelector('{CM_CONTENT}')"),
                 Duration::from_secs(60),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "note.txt source editor mounted", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "note.txt source editor mounted", &e.0));
             open_find(&ctl, &ws, sc);
             set_regex(&ctl, &ws, sc, true);
             set_query(&ctl, &ws, sc, TXT_PATTERN);
             ctl.wait_eval(&status_matches_js(3), Duration::from_secs(30))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "regex finds 3 matches in TXT", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "regex finds 3 matches in TXT", &e.0));
             set_regex(&ctl, &ws, sc, false);
             ctl.wait_eval(&status_is_js("No matches"), Duration::from_secs(30))
                 .unwrap_or_else(|e| {
-                    fail(&ctl, &ws, sc, "literal search finds nothing in TXT", &e.0)
+                    FAIL.fail(&ctl, &ws, sc, "literal search finds nothing in TXT", &e.0)
                 });
             close_find(&ctl, &ws, sc);
 
             // e. Finding writes nothing: no dirty tab, and both files are byte-for-byte what was written.
             if ctl.eval(&format!("return {DIRTY}")).unwrap_or(Value::Null) == json!(true) {
-                fail(&ctl, &ws, sc, "finding leaves the tab clean", "dirty indicator shown");
+                FAIL.fail(&ctl, &ws, sc, "finding leaves the tab clean", "dirty indicator shown");
             }
             let md_after = std::fs::read(&md_path).expect("re-read rows.md");
             if md_after != md_text.as_bytes() {
-                fail(&ctl, &ws, sc, "rows.md bytes unchanged", "bytes differ from the written fixture");
+                FAIL.fail(&ctl, &ws, sc, "rows.md bytes unchanged", "bytes differ from the written fixture");
             }
             let txt_after = std::fs::read(&txt_path).expect("re-read note.txt");
             if txt_after != TXT_SOURCE.as_bytes() {
-                fail(&ctl, &ws, sc, "note.txt bytes unchanged", "bytes differ from the written fixture");
+                FAIL.fail(&ctl, &ws, sc, "note.txt bytes unchanged", "bytes differ from the written fixture");
             }
             let _ = ctl.stop();
         },
@@ -450,7 +446,7 @@ fn markdown_newline_paste_undo(h: &Harness) {
                 &active_tab_ends_with("/docs/large.md"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "large.md tab selected", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "large.md tab selected", &e.0));
             wait_doc(&ctl, &ws, sc, "large.md live surface mounted");
             wait_in_doc(
                 &ctl,
@@ -471,7 +467,7 @@ fn markdown_newline_paste_undo(h: &Harness) {
             let before = para_count(&ctl, &ws, sc);
             let started = Instant::now();
             ctl.key("enter")
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "press Enter in the document", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "press Enter in the document", &e.0));
             ctl.wait_eval(
                 &format!(
                     "return document.querySelectorAll('{DOC} p').length === {}",
@@ -480,7 +476,7 @@ fn markdown_newline_paste_undo(h: &Harness) {
                 Duration::from_millis(ENTER_BUDGET_MS),
             )
             .unwrap_or_else(|e| {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -493,7 +489,7 @@ fn markdown_newline_paste_undo(h: &Harness) {
                 started.elapsed().as_millis()
             ));
             ctl.type_text(NEWLINE_MARK)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type after Enter", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type after Enter", &e.0));
             wait_in_doc(
                 &ctl,
                 &ws,
@@ -504,27 +500,27 @@ fn markdown_newline_paste_undo(h: &Harness) {
                 Duration::from_secs(10),
             );
             ctl.wait_eval(&format!("return {DIRTY}"), Duration::from_secs(10))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "edit marks the tab dirty", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "edit marks the tab dirty", &e.0));
 
             // c. Copy a marker from the Find field, then paste it at the caret in the document.
             open_find(&ctl, &ws, sc);
             ctl.type_text(PASTE_MARK)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type the clipboard text", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type the clipboard text", &e.0));
             ctl.wait_eval(
                 &format!("return document.querySelector('{FIND_INPUT}')?.value === {}", json!(PASTE_MARK)),
                 Duration::from_secs(5),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Find field holds the clipboard text", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Find field holds the clipboard text", &e.0));
             ctl.key(&format!("{MOD}+a"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "select the Find field text", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "select the Find field text", &e.0));
             ctl.key(&format!("{MOD}+c"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "copy the Find field text", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "copy the Find field text", &e.0));
             close_find(&ctl, &ws, sc);
 
             place_caret_in_target(&ctl, &ws, sc);
             let before_paste = para_count(&ctl, &ws, sc);
             ctl.key(&format!("{MOD}+v"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "paste in the document", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "paste in the document", &e.0));
             wait_in_doc(
                 &ctl,
                 &ws,
@@ -537,7 +533,7 @@ fn markdown_newline_paste_undo(h: &Harness) {
 
             // d. One Undo removes the paste and nothing else: the typed text and the split stay.
             ctl.key(&format!("{MOD}+z"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "undo in the document", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "undo in the document", &e.0));
             wait_in_doc(
                 &ctl,
                 &ws,
@@ -558,7 +554,7 @@ fn markdown_newline_paste_undo(h: &Harness) {
             );
             let after_undo = para_count(&ctl, &ws, sc);
             if after_undo != before_paste {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -570,7 +566,7 @@ fn markdown_newline_paste_undo(h: &Harness) {
             // e. Nothing was saved: the file on disk is still what the journey wrote.
             let on_disk = std::fs::read(&md_path).expect("re-read large.md");
             if on_disk != md_text.as_bytes() {
-                fail(&ctl, &ws, sc, "large.md bytes unchanged", "bytes differ from the written fixture");
+                FAIL.fail(&ctl, &ws, sc, "large.md bytes unchanged", "bytes differ from the written fixture");
             }
             let _ = ctl.stop();
         },
@@ -595,7 +591,7 @@ fn markdown_outline_button_clear_of_toolbar(h: &Harness) {
                 &active_tab_ends_with("/docs/outline.md"),
                 Duration::from_secs(90),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "outline.md tab selected", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "outline.md tab selected", &e.0));
             wait_doc(&ctl, &ws, sc, "outline.md live surface mounted");
 
             // Open the raw source drawer, whose toolbar holds the outline dropdown (headings exist).
@@ -605,14 +601,14 @@ fn markdown_outline_button_clear_of_toolbar(h: &Harness) {
                 3,
                 Duration::from_secs(8),
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "open the raw source drawer", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "open the raw source drawer", &e.0));
             ctl.wait_eval(&overlap_js(), Duration::from_secs(20))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "outline button shown", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "outline button shown", &e.0));
 
             let mut tested: Vec<u32> = Vec::new();
             for width in [1200u32, 900, 700, 560, 480] {
                 ctl.set_viewport(width, 900)
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, &format!("resize to {width} px"), &e.0));
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, &format!("resize to {width} px"), &e.0));
                 if ctl
                     .wait_eval(
                         &format!("return window.innerWidth <= {}", width + 2),
@@ -622,7 +618,7 @@ fn markdown_outline_button_clear_of_toolbar(h: &Harness) {
                 {
                     let floor = ctl
                         .eval("return window.innerWidth")
-                        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read window width", &e.0));
+                        .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read window width", &e.0));
                     sc.note(format!("window would not go below {floor} px; {width} px not reached"));
                     break;
                 }
@@ -630,16 +626,16 @@ fn markdown_outline_button_clear_of_toolbar(h: &Harness) {
                 let report = ctl
                     .wait_eval(&overlap_js(), Duration::from_secs(10))
                     .unwrap_or_else(|e| {
-                        fail(&ctl, &ws, sc, &format!("outline box read at {width} px"), &e.0)
+                        FAIL.fail(&ctl, &ws, sc, &format!("outline box read at {width} px"), &e.0)
                     });
                 let overlaps = report
                     .get("overlaps")
                     .and_then(Value::as_array)
                     .unwrap_or_else(|| {
-                        fail(&ctl, &ws, sc, "overlap report shape", &report.to_string())
+                        FAIL.fail(&ctl, &ws, sc, "overlap report shape", &report.to_string())
                     });
                 if !overlaps.is_empty() || report["inViewport"] != json!(true) {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -651,7 +647,7 @@ fn markdown_outline_button_clear_of_toolbar(h: &Harness) {
             }
             let narrowest = tested.last().copied().unwrap_or(u32::MAX);
             if narrowest > 700 {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -681,7 +677,7 @@ fn cmd_w_closes_to_most_recent_tab(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &docs.join("a.md"));
             ctl.wait_eval(&active_tab_ends_with("/docs/a.md"), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "a.md tab selected", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "a.md tab selected", &e.0));
             wait_doc(&ctl, &ws, sc, "a.md live surface mounted");
 
             // Strip order is a, b, c. Activation order ends c, a, b, so the most recently used tab
@@ -696,7 +692,7 @@ fn cmd_w_closes_to_most_recent_tab(h: &Harness) {
             activate_tab(&ctl, &ws, sc, "b.md");
 
             ctl.key(&format!("{MOD}+w"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "press Cmd+W", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "press Cmd+W", &e.0));
             ctl.wait_eval(
                 &format!(
                     "return (() => {{ const tabs = [...document.querySelectorAll('{TABS}')].map((t) => t.getAttribute('data-vr-tab-path').replace(/\\\\/g, '/')); \
@@ -705,7 +701,7 @@ fn cmd_w_closes_to_most_recent_tab(h: &Harness) {
                 Duration::from_secs(10),
             )
             .unwrap_or_else(|e| {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,

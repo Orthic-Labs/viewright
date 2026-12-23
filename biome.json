@@ -18,7 +18,6 @@
       "!**/qwik",
       "!**/release-artifacts",
       "!**/src/styles/index.css",
-      "!**/vendor",
       "!**/docs/design",
       "!**/docs/qa/fixtures",
       "!**/tmp",

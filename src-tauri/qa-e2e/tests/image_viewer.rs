@@ -38,12 +38,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), img: (() => { const i = document.querySelector('[data-vr-pane-state="active"] img.rk-iv-img'); if (!i) return null; const r = i.getBoundingClientRect(); return {complete: i.complete, natural: [i.naturalWidth, i.naturalHeight], painted: [r.width, r.height]}; })(), transform: document.querySelector('[data-vr-pane-state="active"] .rk-iv-canvas-box')?.style.transform ?? null, zoom: document.querySelector('select[aria-label="Zoom percent"]')?.value ?? null, alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -65,32 +61,16 @@ const ROTATE_LEFT: &str = "button[aria-label=\"Rotate left\"]";
 
 const WIDTH: u32 = 16;
 const HEIGHT: u32 = 8;
-
-fn crc32(bytes: &[u8]) -> u32 {
-    let mut crc = 0xffff_ffffu32;
-    for &b in bytes {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            crc = if crc & 1 == 1 {
-                (crc >> 1) ^ 0xedb8_8320
-            } else {
-                crc >> 1
-            };
+/// A valid WIDTH x HEIGHT RGB PNG with a diagonal gradient, so no fixture or image crate is needed.
+fn png() -> Vec<u8> {
+    let mut rgb = Vec::new();
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            rgb.extend_from_slice(&[(x * 16) as u8, (y * 32) as u8, 160]);
         }
     }
-    !crc
+    rightkit_qa::media::encode_png_rgb(WIDTH, HEIGHT, &rgb).expect("encode the fixture PNG")
 }
-
-/// A valid WIDTH x HEIGHT RGB PNG (stored deflate block, no compression) with a diagonal gradient,
-/// so no fixture or image crate is needed.
-fn png() -> Vec<u8> {
-    fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
-        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
-        let mut body = kind.to_vec();
-        body.extend_from_slice(data);
-        out.extend_from_slice(&body);
-        out.extend_from_slice(&crc32(&body).to_be_bytes());
-    }
     let mut raw = Vec::new();
     for y in 0..HEIGHT {
         raw.push(0u8); // filter type: none
@@ -133,7 +113,7 @@ fn start(sc: &Scenario) -> (QaWorkspace, Control) {
         &active_tab_ends_with("/docs/pic.png"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "pic.png tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "pic.png tab selected", &e.0));
     ctl.wait_eval(
         &format!(
             "return (() => {{ const i = document.querySelector({}); return !!i && i.complete && i.naturalWidth > 0; }})()",
@@ -141,9 +121,9 @@ fn start(sc: &Scenario) -> (QaWorkspace, Control) {
         ),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "pic.png decoded in the active pane", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "pic.png decoded in the active pane", &e.0));
     ctl.click_selector(STAGE)
-        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "warm up the stage", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "warm up the stage", &e.0));
     (ws, ctl)
 }
 
@@ -154,14 +134,14 @@ fn painted(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) -> (f64, f64) {
             "const r = document.querySelector({}).getBoundingClientRect(); return [r.width, r.height]",
             json!(IMAGE)
         ))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "read the painted size", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "read the painted size", &e.0));
     (v[0].as_f64().unwrap_or(0.0), v[1].as_f64().unwrap_or(0.0))
 }
 
 /// Clicks `button` once with a real click (the toolbar acts on mouse down).
 fn press(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, button: &str) {
     ctl.click_selector(button)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {button}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("click {button}"), &e.0));
 }
 
 /// Waits until the painted width satisfies `cond` (a JS expression over `w`, the painted width) and
@@ -178,7 +158,7 @@ fn wait_width(
         json!(IMAGE)
     );
     ctl.wait_eval(&js, Duration::from_secs(20))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, what, &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, what, &e.0));
     painted(ctl, ws, sc)
 }
 
@@ -188,7 +168,7 @@ fn rotation(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) -> f64 {
         "const m = /rotate\\((-?[0-9.]+)deg\\)/.exec(document.querySelector({})?.style.transform ?? ''); return m ? Number(m[1]) : null",
         json!(CANVAS_BOX)
     ))
-    .unwrap_or_else(|e| fail(ctl, ws, sc, "read the stage rotation", &e.0))
+    .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "read the stage rotation", &e.0))
     .as_f64()
     .unwrap_or(f64::NAN)
 }
@@ -209,9 +189,9 @@ fn shows(h: &Harness) {
                     "const i = document.querySelector({}); return [i.naturalWidth, i.naturalHeight]",
                     json!(IMAGE)
                 ))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read the natural size", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read the natural size", &e.0));
             if natural != json!([WIDTH, HEIGHT]) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -228,15 +208,15 @@ fn shows(h: &Harness) {
                     img = json!(IMAGE),
                     stage = json!(STAGE),
                 ))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "image inside the stage", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "image inside the stage", &e.0));
             if inside != json!(true) {
-                fail(&ctl, &ws, sc, "image is painted inside the stage", "outside or empty");
+                FAIL.fail(&ctl, &ws, sc, "image is painted inside the stage", "outside or empty");
             }
             let alerts = ctl
                 .eval("return document.querySelectorAll('[role=\"alert\"]').length")
                 .unwrap_or_default();
             if alerts != json!(0) {
-                fail(&ctl, &ws, sc, "no alert after opening", &format!("{alerts}"));
+                FAIL.fail(&ctl, &ws, sc, "no alert after opening", &format!("{alerts}"));
             }
             let _ = ctl.stop();
         },
@@ -262,7 +242,7 @@ fn zoom(h: &Harness) {
                 Duration::from_secs(20),
             )
             .unwrap_or_else(|e| {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -302,7 +282,7 @@ fn zoom(h: &Harness) {
                 ))
                 .unwrap_or_default();
             if select == json!("100") {
-                fail(&ctl, &ws, sc, "zoom select follows Zoom in", "still 100");
+                FAIL.fail(&ctl, &ws, sc, "zoom select follows Zoom in", "still 100");
             }
 
             // Fit from the zoomed-in state: it comes back to at most the natural size and the Fit
@@ -316,7 +296,7 @@ fn zoom(h: &Harness) {
                 &format!("w < {twice_w} - 1"),
             );
             if fit_w > f64::from(WIDTH) + 0.5 || fit_h > f64::from(HEIGHT) + 0.5 {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -331,7 +311,7 @@ fn zoom(h: &Harness) {
                 ))
                 .unwrap_or_default();
             if pressed != json!("true") {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -372,7 +352,7 @@ fn rotate(h: &Harness) {
                 &format!("Math.abs(w - {WIDTH}) <= 1"),
             );
             if !near(w0, f64::from(WIDTH)) || !near(h0, f64::from(HEIGHT)) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -392,7 +372,7 @@ fn rotate(h: &Harness) {
             );
             let angle = rotation(&ctl, &ws, sc);
             if angle != 90.0 || !near(h1, f64::from(WIDTH)) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -412,7 +392,7 @@ fn rotate(h: &Harness) {
             );
             let angle = rotation(&ctl, &ws, sc);
             if angle != 180.0 {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -432,7 +412,7 @@ fn rotate(h: &Harness) {
             );
             let angle = rotation(&ctl, &ws, sc);
             if angle != 90.0 {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -453,7 +433,7 @@ fn rotate(h: &Harness) {
             );
             let angle = rotation(&ctl, &ws, sc);
             if angle != 0.0 || !near(hr, f64::from(HEIGHT)) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,

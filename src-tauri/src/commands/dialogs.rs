@@ -2,7 +2,9 @@ use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::path_broker::PathBroker;
+use crate::workspace_host::APP_NAME;
 use rightkit_docs::files as documents;
+use rightkit_document_workspace::document_io::{self, LinkedDocumentPolicy};
 use rightkit_document_workspace::{broker_error, WorkspaceError as ViewRightError};
 
 #[tauri::command]
@@ -105,70 +107,9 @@ pub fn grant_known_file_token(
         .map_err(broker_error)
 }
 
-/// Grant a path the user referenced from ViewRight itself, instead of exposing a generic
-/// "grant any existing path" command to the renderer.
-///
-/// `from`, when present, must already be a granted path (an open document) and `target` must be a
-/// sibling or descendant of that document's granted site root (its inferred project root, else its
-/// own folder) — "open a link found in something you already opened" never reaches outside the
-/// tree the document was granted. When `from` is absent, `target` is a path the user explicitly
-/// typed or pasted into a ViewRight-owned surface (the Open URL dialog, or an open-from-clipboard
-/// paste) — the same trust level as picking it from the native open-file dialog. In every case
-/// `target` must be an existing file of a format ViewRight opens.
-///
-/// A request from an opaque (`null`) origin, i.e. from a page in the preview, never gets here:
-/// `refuse_page_script` rejects it first.
-fn open_linked_document_impl(
-    broker: &PathBroker,
-    from: Option<String>,
-    target: String,
-) -> Result<Option<String>, ViewRightError> {
-    let target_path = crate::path_broker::normalize_existing_file(&target).map_err(broker_error)?;
-    if !super::html_assets::is_safe_relative_document_link(&target_path) {
-        return Err(ViewRightError::UnsupportedFormat(
-            "linked file type is not openable in ViewRight".into(),
-        ));
-    }
-    if let Some(from) = from {
-        let normalized_from =
-            crate::path_broker::normalize_existing_file(&from).map_err(broker_error)?;
-        broker
-            .require_granted_normalized(&normalized_from, "source document")
-            .map_err(broker_error)?;
-        let root = crate::site_root::infer_site_root(&normalized_from)
-            .map(|(root, _)| root)
-            .or_else(|| normalized_from.parent().map(std::path::Path::to_path_buf))
-            .ok_or_else(|| {
-                ViewRightError::FileNotFound("source document has no parent directory".into())
-            })?;
-        if !target_path.starts_with(&root) {
-            return Err(ViewRightError::BrokerDenied(
-                "linked document is outside the source document's site root".into(),
-            ));
-        }
-    }
-    broker
-        .grant_normalized(target_path)
-        .map(Some)
-        .map_err(broker_error)
-}
-
-/// Refuses a call issued from an opaque origin (`Origin: null`), which is what a page in the
-/// `sandbox="allow-scripts"` preview iframe sends. Only the app's own window opens files by path;
-/// links in a page reach the app by `postMessage` and stay inside the document's folder.
-fn refuse_page_script(headers: &tauri::http::HeaderMap) -> Result<(), ViewRightError> {
-    let from_page = headers
-        .get("origin")
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.trim().eq_ignore_ascii_case("null"));
-    if from_page {
-        return Err(ViewRightError::BrokerDenied(
-            "a page in the preview cannot open files".into(),
-        ));
-    }
-    Ok(())
-}
-
+/// Open a document the user referenced from ViewRight itself (a link, the Open URL dialog, a
+/// paste). The policy, including the refusal of calls from a page in the preview, is
+/// `open_linked_document` in `rightkit-document-workspace`.
 #[tauri::command]
 pub async fn open_linked_document(
     request: tauri::ipc::Request<'_>,
@@ -176,8 +117,18 @@ pub async fn open_linked_document(
     from: Option<String>,
     target: String,
 ) -> Result<Option<String>, ViewRightError> {
-    refuse_page_script(request.headers())?;
-    open_linked_document_impl(&broker, from, target)
+    let policy = LinkedDocumentPolicy {
+        app_name: APP_NAME,
+        is_openable: &super::html_assets::is_safe_relative_document_link,
+        site_root: &|doc| crate::site_root::infer_site_root(doc).map(|(root, _)| root),
+        grant: &|path| broker.grant_normalized(path),
+    };
+    let origin = request
+        .headers()
+        .get("origin")
+        .and_then(|v| v.to_str().ok());
+    document_io::open_linked_document(broker.inner(), &policy, origin, from.as_deref(), &target)
+        .map(Some)
 }
 
 /// Re-grant a path that was just written by `write_document`/`write_document_base64` (save-as,

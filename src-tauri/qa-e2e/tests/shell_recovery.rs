@@ -27,9 +27,7 @@
 
 use std::time::Duration;
 
-use rightkit_qa::control::Control;
-use rightkit_qa::harness::{Harness, Scenario};
-use rightkit_qa::workspace::QaWorkspace;
+use rightkit_qa::harness::Harness;
 use serde_json::json;
 
 use viewright_qa::*;
@@ -37,12 +35,8 @@ use viewright_qa::*;
 const FAIL: Fail = Fail {
     label: "shell_recovery",
     state_js: Some(r#"return JSON.stringify({csp: window.__vrCspProbe ?? null})"#),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -63,7 +57,7 @@ fn refuses_eval_and_remote_scripts(h: &Harness) {
 
             let mut ctl = qa_launch(&FAIL, &ws, sc, &file);
             ctl.wait_eval(&active_tab_ends_with("/docs/a.md"), Duration::from_secs(90))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "a.md tab selected", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "a.md tab selected", &e.0));
 
             // 1. Run-time string evaluation: the policy refuses indirect `eval` and `new Function`.
             let refused = ctl
@@ -71,9 +65,9 @@ fn refuses_eval_and_remote_scripts(h: &Harness) {
                     "return (() => { const refused = (run) => { try { run(); return false; } catch (e) { return true; } }; ",
                     "return { eval: refused(() => (0, eval)('1')), function: refused(() => new Function('return 1')) }; })()"
                 ))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "run the eval probe", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "run the eval probe", &e.0));
             if refused != json!({"eval": true, "function": true}) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -93,13 +87,13 @@ fn refuses_eval_and_remote_scripts(h: &Harness) {
                 "s.addEventListener('error', () => { window.__vrCspProbe.errored = true; }); ",
                 "document.head.appendChild(s); return true;"
             ))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "inject the remote script probe", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "inject the remote script probe", &e.0));
             ctl.wait_eval(
                 "return window.__vrCspProbe.violations.length > 0 || window.__vrCspProbe.loaded",
                 Duration::from_secs(15),
             )
             .unwrap_or_else(|e| {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -111,12 +105,12 @@ fn refuses_eval_and_remote_scripts(h: &Harness) {
                 .eval(
                     "return !window.__vrCspProbe.loaded && window.__vrCspProbe.violations.some((v) => String(v.directive).startsWith('script-src'))",
                 )
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read the remote script probe", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read the remote script probe", &e.0));
             if blocked != json!(true) {
                 let state = ctl
                     .eval("return window.__vrCspProbe")
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "read the probe state", &e.0));
-                fail(
+                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "read the probe state", &e.0));
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,

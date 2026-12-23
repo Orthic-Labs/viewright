@@ -12,9 +12,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use rightkit_qa::control::Control;
-use rightkit_qa::harness::{Harness, Scenario};
-use rightkit_qa::workspace::QaWorkspace;
+use rightkit_qa::harness::Harness;
 use serde_json::{json, Value};
 
 use viewright_qa::*;
@@ -24,12 +22,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({editors: [...document.querySelectorAll('[data-pdf-inline-text-editor]')].map(e => e.dataset.draftKind + ':' + e.textContent), dirty: !!document.querySelector('[data-vr-tab-dirty-indicator]'), tab: document.querySelector('[data-vr-tab-path][aria-selected="true"]')?.getAttribute('data-vr-tab-path') ?? null, gate: !!document.querySelector('.rk-legal-gate'), editPressed: document.querySelector('[aria-label="Edit PDF text"]')?.getAttribute('aria-pressed') ?? null})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -234,17 +228,17 @@ fn pdf_edit(h: &Harness) {
             "return document.querySelector('[data-page=\"1\"] canvas')?.width > 0 && document.querySelector('[data-page=\"1\"]').clientWidth > 400",
             Duration::from_secs(60),
         )
-        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "PDF page 1 painted", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "PDF page 1 painted", &e.0));
         // The page slot must be full size before island coordinates mean anything.
         let _ = ctl.eval("document.querySelector('[data-page=\"1\"]').scrollIntoView({block: 'start'}); return true");
 
         // c. Enter text edit mode (toolbar button), then edit one existing word.
-        ctl.click_selector("[aria-label=\"Edit PDF text\"]").unwrap_or_else(|e| fail(&ctl, &ws, sc, "click Edit PDF text", &e.0));
+        ctl.click_selector("[aria-label=\"Edit PDF text\"]").unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click Edit PDF text", &e.0));
         ctl.wait_eval(
             "return document.querySelector('[aria-label=\"Edit PDF text\"]')?.getAttribute('aria-pressed') === 'true'",
             Duration::from_secs(10),
         )
-        .unwrap_or_else(|e| fail(&ctl, &ws, sc, "edit mode active", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "edit mode active", &e.0));
 
         let mut edited: Option<(String, String)> = None; // (original island text, new island text)
         for (island, new_text) in candidates.iter().take(6) {
@@ -252,7 +246,7 @@ fn pdf_edit(h: &Harness) {
             let center = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
             let Ok(point) = ctl.eval(&screen_points_js(&[center], media)) else { continue };
             let (Some(x), Some(y)) = (point.get(0).and_then(Value::as_f64), point.get(1).and_then(Value::as_f64)) else { continue };
-            ctl.click(x, y, "left", 1).unwrap_or_else(|e| fail(&ctl, &ws, sc, "click island", &e.0));
+            ctl.click(x, y, "left", 1).unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click island", &e.0));
             let opened = ctl.wait_eval(
                 &format!("return document.querySelector('{EDITOR}[data-draft-kind=\"sourceEdit\"]') !== null"),
                 Duration::from_secs(4),
@@ -280,27 +274,27 @@ fn pdf_edit(h: &Harness) {
             ctl.eval(&format!(
                 "return (() => {{ const e = document.querySelector('{EDITOR}'); e.focus(); const r = document.createRange(); r.selectNodeContents(e); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return s.toString().length; }})()"
             ))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "select all in editor", &e.0));
-            ctl.type_text(new_text).unwrap_or_else(|e| fail(&ctl, &ws, sc, "type replacement", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "select all in editor", &e.0));
+            ctl.type_text(new_text).unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type replacement", &e.0));
             ctl.wait_eval(&editor_text_is(new_text), Duration::from_secs(15))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "editor shows replaced text", &e.0));
-            ctl.key("enter").unwrap_or_else(|e| fail(&ctl, &ws, sc, "commit replacement", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "editor shows replaced text", &e.0));
+            ctl.key("enter").unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "commit replacement", &e.0));
             sc.note(format!("replaced island text {draft_text:?} with {new_text:?}"));
             edited = Some((draft_text, new_text.clone()));
             break;
         }
         let Some((original_island, new_island)) = edited else {
-            fail(&ctl, &ws, sc, "replace a word", "none of the first 6 editable islands opened an inline editor");
+            FAIL.fail(&ctl, &ws, sc, "replace a word", "none of the first 6 editable islands opened an inline editor");
         };
         ctl.wait_eval(&format!("return document.querySelector('{EDITOR}') === null && {DIRTY}"), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "replacement committed (editor closed, tab dirty)", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "replacement committed (editor closed, tab dirty)", &e.0));
 
         // c. Add one text block in empty space.
         let mut added = false;
         for chunk in empty.chunks(40) {
             let Ok(point) = ctl.eval(&screen_points_js(chunk, media)) else { break };
             let (Some(x), Some(y)) = (point.get(0).and_then(Value::as_f64), point.get(1).and_then(Value::as_f64)) else { continue };
-            ctl.click(x, y, "left", 1).unwrap_or_else(|e| fail(&ctl, &ws, sc, "click empty space", &e.0));
+            ctl.click(x, y, "left", 1).unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click empty space", &e.0));
             // A click that lands while the page repaints after the replacement opens nothing; try
             // the next empty point instead of failing on the first, as step b does for islands.
             if ctl
@@ -313,21 +307,21 @@ fn pdf_edit(h: &Harness) {
                 sc.note(format!("click at ({x:.0}, {y:.0}) opened no add-text editor; trying the next empty point"));
                 continue;
             }
-            ctl.type_text(ADDED_TEXT).unwrap_or_else(|e| fail(&ctl, &ws, sc, "type added text", &e.0));
+            ctl.type_text(ADDED_TEXT).unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type added text", &e.0));
             ctl.wait_eval(&editor_text_is(ADDED_TEXT), Duration::from_secs(15))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "editor shows added text", &e.0));
-            ctl.key("enter").unwrap_or_else(|e| fail(&ctl, &ws, sc, "commit added text", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "editor shows added text", &e.0));
+            ctl.key("enter").unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "commit added text", &e.0));
             added = true;
             break;
         }
         if !added {
-            fail(&ctl, &ws, sc, "add text", "no empty point in the viewport opened an add-text editor");
+            FAIL.fail(&ctl, &ws, sc, "add text", "no empty point in the viewport opened an add-text editor");
         }
         ctl.wait_eval(&format!("return document.querySelector('{EDITOR}') === null"), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "added text committed", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "added text committed", &e.0));
 
         // d. Save with the app's own shortcut, then wait for the file to change and the tab to go clean.
-        ctl.key(&format!("{MOD}+s")).unwrap_or_else(|e| fail(&ctl, &ws, sc, "save shortcut", &e.0));
+        ctl.key(&format!("{MOD}+s")).unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "save shortcut", &e.0));
         let deadline = std::time::Instant::now() + Duration::from_secs(90);
         let saved = loop {
             let now = std::fs::read(&doc_path).expect("read saved PDF");
@@ -335,15 +329,15 @@ fn pdf_edit(h: &Harness) {
                 break now;
             }
             if std::time::Instant::now() > deadline {
-                fail(&ctl, &ws, sc, "file on disk changes after save", "the PDF bytes never changed within 90s");
+                FAIL.fail(&ctl, &ws, sc, "file on disk changes after save", "the PDF bytes never changed within 90s");
             }
             std::thread::sleep(Duration::from_millis(250));
         };
         ctl.wait_eval(&format!("return !({DIRTY})"), Duration::from_secs(60))
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "document clean after save", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "document clean after save", &e.0));
         if visual_enabled() {
             let shot = sc.dir().join("pdf-edit-after-save.png");
-            ctl.screenshot_to(&shot).unwrap_or_else(|e| fail(&ctl, &ws, sc, "screenshot after save", &e.0));
+            ctl.screenshot_to(&shot).unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "screenshot after save", &e.0));
             sc.keep("after-save", &shot);
         }
 

@@ -18,7 +18,7 @@
 //! This exercises a qa-native build, not the installed package. It shares its launch, evidence and
 //! legal-gate handling with the other native journeys (`common/mod.rs`).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use rightkit_qa::control::Control;
@@ -32,12 +32,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         "return document.querySelector('[data-vr-tab-path][aria-selected=\"true\"]')?.getAttribute('data-vr-tab-path') ?? null",
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -49,7 +45,6 @@ const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
 
 const INTERACTIVE_FRAME: &str =
     "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]";
-const SAFE_FRAME: &str = "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]";
 /// The HTML scripts switch (`DocActionBar.tsx` ScriptsSwitch). Interactive is `aria-checked="true"`.
 const SCRIPTS_SWITCH: &str = "button[role=\"switch\"][aria-label^=\"Scripts o\"]";
 const FIND: &str = "[role=\"search\"][aria-label=\"Find in document\"]";
@@ -98,7 +93,7 @@ fn start_files(sc: &Scenario, files: &[(&str, &[u8])]) -> (QaWorkspace, PathBuf,
         &active_tab_ends_with("/docs/page.html"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "page.html tab selected", &e.0));
     ctl.wait_eval(
         &format!(
             "return !!document.querySelector({})",
@@ -106,29 +101,9 @@ fn start_files(sc: &Scenario, files: &[(&str, &[u8])]) -> (QaWorkspace, PathBuf,
         ),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Interactive preview frame mounted", &e.0));
     (ws, page, ctl)
 }
-
-fn assert_file_unchanged(
-    ctl: &Control,
-    ws: &QaWorkspace,
-    sc: &Scenario,
-    path: &Path,
-    expected: &str,
-) {
-    let bytes = std::fs::read(path).expect("re-read page.html");
-    if bytes != expected.as_bytes() {
-        fail(
-            ctl,
-            ws,
-            sc,
-            "page.html unchanged on disk",
-            &format!("{bytes:?}"),
-        );
-    }
-}
-
 /// JS (function body) that is truthy once the Safe frame's own text contains `text`. The Safe frame
 /// is same-origin (`sandbox="allow-same-origin"`), so its document is readable.
 fn safe_has(text: &str) -> String {
@@ -163,7 +138,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     );
     if ctl.eval(&off).unwrap_or_default() != json!(true) {
         ctl.click_until(SCRIPTS_SWITCH, &off, 3, Duration::from_secs(8))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "scripts switch click", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "scripts switch click", &e.0));
     }
     ctl.wait_eval(
         &format!(
@@ -174,7 +149,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         Duration::from_secs(30),
     )
     .unwrap_or_else(|e| {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -192,12 +167,12 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
         ctl.key(&format!("{MOD}+f"))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "Find shortcut", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Find shortcut", &e.0));
         if ctl.wait_eval(&bar_open, Duration::from_secs(6)).is_ok() {
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
@@ -211,9 +186,9 @@ fn open_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
 fn find_status(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, query: &str, expect: Option<&str>) {
     let done = ctl
         .eval(&qa_set_input_js(FIND_INPUT, query))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("type {query:?}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("type {query:?}"), &e.0));
     if done != json!(true) {
-        fail(ctl, ws, sc, "Find input present", "input not found");
+        FAIL.fail(ctl, ws, sc, "Find input present", "input not found");
     }
     let status = format!(
         "document.querySelector({})?.textContent ?? ''",
@@ -225,7 +200,7 @@ fn find_status(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, query: &str, expe
     };
     ctl.wait_eval(&js, Duration::from_secs(30))
         .unwrap_or_else(|e| {
-            fail(
+            FAIL.fail(
                 ctl,
                 ws,
                 sc,
@@ -246,7 +221,7 @@ fn close_find(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
             return;
         }
     }
-    fail(ctl, ws, sc, "Escape closes the Find bar", "bar still open");
+    FAIL.fail(ctl, ws, sc, "Escape closes the Find bar", "bar still open");
 }
 
 /// #220: relative stylesheet and image in an Interactive page resolve without an inlining fallback.
@@ -267,7 +242,15 @@ fn interactive_subresources(h: &Harness) {
             open_find(&ctl, &ws, sc);
             // The page script's verdict is searched for; "No matches" here means the check failed.
             find_status(&ctl, &ws, sc, "CHECK-OK-220", None);
-            assert_file_unchanged(&ctl, &ws, sc, &page, CHECK_HTML);
+            assert_file_unchanged(
+                &FAIL,
+                &ctl,
+                &ws,
+                sc,
+                &page,
+                CHECK_HTML,
+                "page.html unchanged on disk",
+            );
             close_find(&ctl, &ws, sc);
             let _ = ctl.stop();
         },
@@ -291,7 +274,7 @@ fn find_spans_document_switch(h: &Harness) {
             );
             set_safe(&ctl, &ws, sc);
             ctl.wait_eval(&safe_has("Static paragraph alpha"), Duration::from_secs(60))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "Safe frame shows page one", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "Safe frame shows page one", &e.0));
             open_find(&ctl, &ws, sc);
             find_status(&ctl, &ws, sc, "Static paragraph alpha", None);
 
@@ -300,21 +283,23 @@ fn find_spans_document_switch(h: &Harness) {
             for _ in 0..3 {
                 let point = ctl
                     .wait_eval(&safe_point_js("a"), Duration::from_secs(20))
-                    .unwrap_or_else(|e| fail(&ctl, &ws, sc, "locate the link in the frame", &e.0));
+                    .unwrap_or_else(|e| {
+                        FAIL.fail(&ctl, &ws, sc, "locate the link in the frame", &e.0)
+                    });
                 ctl.click(
                     point[0].as_f64().unwrap_or(0.0),
                     point[1].as_f64().unwrap_or(0.0),
                     "left",
                     1,
                 )
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "click the link", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "click the link", &e.0));
                 if ctl.wait_eval(&landed, Duration::from_secs(8)).is_ok() {
                     opened = true;
                     break;
                 }
             }
             if !opened {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,
@@ -327,7 +312,15 @@ fn find_spans_document_switch(h: &Harness) {
             open_find(&ctl, &ws, sc);
             find_status(&ctl, &ws, sc, "Second page body", None);
             find_status(&ctl, &ws, sc, "Static paragraph alpha", Some("No matches"));
-            assert_file_unchanged(&ctl, &ws, sc, &page, BROWSE_ONE);
+            assert_file_unchanged(
+                &FAIL,
+                &ctl,
+                &ws,
+                sc,
+                &page,
+                BROWSE_ONE,
+                "page.html unchanged on disk",
+            );
             close_find(&ctl, &ws, sc);
             let _ = ctl.stop();
         },

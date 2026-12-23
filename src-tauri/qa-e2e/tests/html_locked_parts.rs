@@ -35,12 +35,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), safe: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="HTML preview"]'), draft: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="HTML preview"]')?.contentDocument?.querySelector('.ProseMirror'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -51,7 +47,6 @@ const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
 
 const INTERACTIVE_FRAME: &str =
     "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]";
-const SAFE_FRAME: &str = "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]";
 const SCRIPTS_SWITCH: &str = "button[role=\"switch\"][aria-label^=\"Scripts o\"]";
 
 const LOCKED_HTML: &str = "<!doctype html><html><head><title>Locked journey</title></head><body>\
@@ -100,20 +95,6 @@ fn source_has_js(text: &str) -> String {
     )
 }
 
-/// JS (function body): the parent-viewport centre of `selector` in the Safe frame, or null.
-fn frame_point_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const f = document.querySelector({frame}); \
-         const el = f?.contentDocument?.querySelector({sel}); if (!el) return null; \
-         const fr = f.getBoundingClientRect(); const r = el.getBoundingClientRect(); \
-         if (r.width <= 0 || r.height <= 0) return null; \
-         return [fr.left + r.left + r.width / 2, fr.top + r.top + r.height / 2]; }} \
-         catch (e) {{ return null; }} }})()",
-        frame = json!(SAFE_FRAME),
-        sel = json!(selector),
-    )
-}
-
 /// JS (function body): the parent-viewport centre of the first text in the Safe frame that contains
 /// `needle` (the text itself, not its element), or null. Used to double-click a container's own text.
 fn frame_text_point_js(needle: &str) -> String {
@@ -128,21 +109,6 @@ fn frame_text_point_js(needle: &str) -> String {
          return null; }} catch (e) {{ return null; }} }})()",
         frame = json!(SAFE_FRAME),
         needle = json!(needle),
-    )
-}
-
-/// JS (function body): the parent-viewport centre of `selector`, looked up in the parent document
-/// first and then in the Safe frame document, or null.
-fn any_point_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const el = document.querySelector({sel}); \
-         if (el) {{ const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }} \
-         const f = document.querySelector({frame}); const inner = f?.contentDocument?.querySelector({sel}); if (!inner) return null; \
-         const fr = f.getBoundingClientRect(); const r = inner.getBoundingClientRect(); \
-         return [fr.left + r.left + r.width / 2, fr.top + r.top + r.height / 2]; }} \
-         catch (e) {{ return null; }} }})()",
-        sel = json!(selector),
-        frame = json!(SAFE_FRAME),
     )
 }
 
@@ -162,7 +128,7 @@ fn launch(sc: &Scenario, ws: &QaWorkspace, page: &Path) -> Control {
         &active_tab_ends_with("/docs/page.html"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, ws, sc, "page.html tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, ws, sc, "page.html tab selected", &e.0));
     ctl.wait_eval(
         &format!(
             "return !!document.querySelector({})",
@@ -170,7 +136,7 @@ fn launch(sc: &Scenario, ws: &QaWorkspace, page: &Path) -> Control {
         ),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(&ctl, ws, sc, "Interactive preview frame mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, ws, sc, "Interactive preview frame mounted", &e.0));
     ctl
 }
 
@@ -180,7 +146,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, text: &str) {
     let off = "return document.querySelector('button[role=\"switch\"][aria-label^=\"Scripts o\"]')?.getAttribute('aria-checked') === 'false'";
     if ctl.eval(off).unwrap_or_default() != json!(true) {
         ctl.click_until(SCRIPTS_SWITCH, off, 3, Duration::from_secs(8))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "scripts switch click", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "scripts switch click", &e.0));
     }
     ctl.wait_eval(
         &format!(
@@ -191,7 +157,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, text: &str) {
         Duration::from_secs(60),
     )
     .unwrap_or_else(|e| {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -200,7 +166,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, text: &str) {
         )
     });
     ctl.wait_eval(&safe_has(text), Duration::from_secs(60))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "Safe frame shows the page text", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Safe frame shows the page text", &e.0));
 }
 
 /// Double-clicks the point `point_js` finds until the rich draft opens.
@@ -208,14 +174,14 @@ fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, point_
     for _ in 0..3 {
         let point = ctl
             .wait_eval(point_js, Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
         ctl.click(
             point[0].as_f64().unwrap_or(0.0),
             point[1].as_f64().unwrap_or(0.0),
             "left",
             2,
         )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("double click {what}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("double click {what}"), &e.0));
         if ctl
             .wait_eval(&draft_open_js(), Duration::from_secs(8))
             .is_ok()
@@ -223,40 +189,13 @@ fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, point_
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
         "rich draft opens",
         &format!("no editor for {what} after three double clicks"),
     );
-}
-
-/// Clicks the element `selector` (parent document or Safe frame) until `done` is truthy.
-fn click_any_until(
-    ctl: &Control,
-    ws: &QaWorkspace,
-    sc: &Scenario,
-    what: &str,
-    selector: &str,
-    done: &str,
-) {
-    for _ in 0..3 {
-        let point = ctl
-            .wait_eval(&any_point_js(selector), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
-        ctl.click(
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-            "left",
-            1,
-        )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
-        if ctl.wait_eval(done, Duration::from_secs(8)).is_ok() {
-            return;
-        }
-    }
-    fail(ctl, ws, sc, what, "state never reached after three clicks");
 }
 
 /// Commits the open draft with Done (when one is open), saves with the app's shortcut and returns the
@@ -271,6 +210,7 @@ fn commit_and_save(
 ) -> String {
     if ctl.eval(&draft_open_js()).unwrap_or_default() == json!(true) {
         click_any_until(
+            &FAIL,
             ctl,
             ws,
             sc,
@@ -283,7 +223,7 @@ fn commit_and_save(
         );
     }
     ctl.key(&format!("{MOD}+s"))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "save shortcut", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "save shortcut", &e.0));
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         let text = std::fs::read_to_string(path).unwrap_or_default();
@@ -291,7 +231,7 @@ fn commit_and_save(
             return text;
         }
         if Instant::now() > deadline {
-            fail(ctl, ws, sc, what, &format!("actual file:\n{text}"));
+            FAIL.fail(ctl, ws, sc, what, &format!("actual file:\n{text}"));
         }
         std::thread::sleep(Duration::from_millis(250));
     }
@@ -310,27 +250,27 @@ fn locked_container_keeps_its_locked_part(h: &Harness) {
             // Double-click the container's own text (its first word), not the sibling paragraph.
             open_draft(&ctl, &ws, sc, "the container text", &frame_text_point_js(CONTAINER_TEXT));
             ctl.wait_eval(&draft_has_js("Sibling paragraph"), Duration::from_secs(15))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "the container opens with its sibling paragraph in the draft", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "the container opens with its sibling paragraph in the draft", &e.0));
 
             ctl.type_text(TYPED_CONTAINER_TEXT)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type into the container draft", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type into the container draft", &e.0));
             ctl.wait_eval(&draft_has_js(TYPED_CONTAINER_TEXT), Duration::from_secs(15))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0));
 
             let saved = commit_and_save(&ctl, &ws, sc, &page, "saved page shows the typed text", |t| {
                 t.contains(TYPED_CONTAINER_TEXT)
             });
 
             if saved.matches(LOCKED_BYTES).count() != 1 {
-                fail(&ctl, &ws, sc, "the locked part is byte-identical after editing its sibling", &saved);
+                FAIL.fail(&ctl, &ws, sc, "the locked part is byte-identical after editing its sibling", &saved);
             }
             let head = LOCKED_HTML.split(BOX_OPEN).next().unwrap_or("");
             let tail = LOCKED_HTML.rsplit("</div>").next().unwrap_or("");
             if !saved.starts_with(head) || !saved.ends_with(tail) {
-                fail(&ctl, &ws, sc, "the text before and after the container is unchanged", &saved);
+                FAIL.fail(&ctl, &ws, sc, "the text before and after the container is unchanged", &saved);
             }
             if !saved.contains("Sibling paragraph") {
-                fail(&ctl, &ws, sc, "the sibling paragraph is kept", &saved);
+                FAIL.fail(&ctl, &ws, sc, "the sibling paragraph is kept", &saved);
             }
             let _ = ctl.stop();
         },
@@ -349,11 +289,14 @@ fn source_keeps_the_typed_draft(h: &Harness) {
             set_safe(&ctl, &ws, sc, "Source target paragraph");
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             ctl.type_text(TYPED_SOURCE_TEXT)
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "type into the draft", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type into the draft", &e.0));
             ctl.wait_eval(&draft_has_js(TYPED_SOURCE_TEXT), Duration::from_secs(15))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0));
+                .unwrap_or_else(|e| {
+                    FAIL.fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0)
+                });
 
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -375,7 +318,7 @@ fn source_keeps_the_typed_draft(h: &Harness) {
                     let state = ctl
                         .eval(&draft_has_js(TYPED_SOURCE_TEXT))
                         .unwrap_or_default();
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,
@@ -384,7 +327,7 @@ fn source_keeps_the_typed_draft(h: &Harness) {
                     )
                 });
             if ctl.eval(&draft_open_js()).unwrap_or_default() != json!(false) {
-                fail(
+                FAIL.fail(
                     &ctl,
                     &ws,
                     sc,

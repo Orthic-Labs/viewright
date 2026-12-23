@@ -43,7 +43,6 @@ Use this as the audit map. The Windows app working is not proof that these work 
 - Node/pnpm versions match `package.json` and lockfile expectations.
 - Rust stable toolchain is installed for the target Mac architecture.
 - Tauri CLI can build the app without Windows-only assumptions.
-- Vendored DOCX packages under `vendor/docx-editor/` resolve on a case-sensitive filesystem.
 - pdf.js decoder WASM assets are bundled and load from `/pdfjs/` in the packaged app.
 - No build script assumes PowerShell, `cmd.exe`, Windows paths, or `.exe` artifacts for Mac steps.
 - Native dependencies used by Tauri/WebKit are available on the runner/local Mac.
@@ -113,7 +112,7 @@ Use this as the audit map. The Windows app working is not proof that these work 
 
 ### Filesystem, Paths, And Watchers
 
-- APFS case sensitivity does not break imports or vendored package paths.
+- APFS case sensitivity does not break imports or package paths.
 - Symlink containment checks work on APFS.
 - External edit watchers work on Desktop, Downloads, iCloud Drive, and external volumes.
 - Atomic save/backup behavior works on APFS.

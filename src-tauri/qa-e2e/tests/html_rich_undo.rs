@@ -39,12 +39,8 @@ const FAIL: Fail = Fail {
     state_js: Some(
         r#"return JSON.stringify({tabs: [...document.querySelectorAll('[data-vr-tab-path]')].map(t => t.getAttribute('data-vr-tab-path') + (t.getAttribute('aria-selected') === 'true' ? ' (active)' : '')), safe: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="HTML preview"]'), draft: !!document.querySelector('[data-vr-pane-state="active"] iframe[title="HTML preview"]')?.contentDocument?.querySelector('.ProseMirror'), alerts: [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent.slice(0, 160))})"#,
     ),
+    visual_env: VISUAL_ENV,
 };
-
-fn fail(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, detail: &str) -> ! {
-    FAIL.fail(ctl, ws, sc, what, detail)
-}
-
 const PLATFORM: &str = if cfg!(windows) {
     "platform:windows"
 } else {
@@ -55,7 +51,6 @@ const MOD: &str = if cfg!(windows) { "ctrl" } else { "cmd" };
 
 const INTERACTIVE_FRAME: &str =
     "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]";
-const SAFE_FRAME: &str = "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]";
 const SCRIPTS_SWITCH: &str = "button[role=\"switch\"][aria-label^=\"Scripts o\"]";
 
 const ORIGINAL_TARGET_TEXT: &str = "Undo target paragraph";
@@ -91,35 +86,6 @@ fn draft_has_js(text: &str) -> String {
     )
 }
 
-/// JS (function body): the parent-viewport centre of `selector` in the Safe frame, or null.
-fn frame_point_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const f = document.querySelector({frame}); \
-         const el = f?.contentDocument?.querySelector({sel}); if (!el) return null; \
-         const fr = f.getBoundingClientRect(); const r = el.getBoundingClientRect(); \
-         if (r.width <= 0 || r.height <= 0) return null; \
-         return [fr.left + r.left + r.width / 2, fr.top + r.top + r.height / 2]; }} \
-         catch (e) {{ return null; }} }})()",
-        frame = json!(SAFE_FRAME),
-        sel = json!(selector),
-    )
-}
-
-/// JS (function body): the parent-viewport centre of `selector`, looked up in the parent document
-/// first and then in the Safe frame document, or null.
-fn any_point_js(selector: &str) -> String {
-    format!(
-        "return (() => {{ try {{ const el = document.querySelector({sel}); \
-         if (el) {{ const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }} \
-         const f = document.querySelector({frame}); const inner = f?.contentDocument?.querySelector({sel}); if (!inner) return null; \
-         const fr = f.getBoundingClientRect(); const r = inner.getBoundingClientRect(); \
-         return [fr.left + r.left + r.width / 2, fr.top + r.top + r.height / 2]; }} \
-         catch (e) {{ return null; }} }})()",
-        sel = json!(selector),
-        frame = json!(SAFE_FRAME),
-    )
-}
-
 /// JS (function body): a point on the status bar (outside the frame), so keys go to the app window.
 fn status_bar_point_js() -> String {
     "return (() => { const r = document.querySelector('[data-vr-doc-status-bar]')?.getBoundingClientRect(); \
@@ -143,7 +109,7 @@ fn launch(sc: &Scenario, ws: &QaWorkspace, page: &Path) -> Control {
         &active_tab_ends_with("/docs/page.html"),
         Duration::from_secs(90),
     )
-    .unwrap_or_else(|e| fail(&ctl, ws, sc, "page.html tab selected", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, ws, sc, "page.html tab selected", &e.0));
     ctl.wait_eval(
         &format!(
             "return !!document.querySelector({})",
@@ -151,7 +117,7 @@ fn launch(sc: &Scenario, ws: &QaWorkspace, page: &Path) -> Control {
         ),
         Duration::from_secs(60),
     )
-    .unwrap_or_else(|e| fail(&ctl, ws, sc, "Interactive preview frame mounted", &e.0));
+    .unwrap_or_else(|e| FAIL.fail(&ctl, ws, sc, "Interactive preview frame mounted", &e.0));
     ctl
 }
 
@@ -160,7 +126,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
     let off = "return document.querySelector('button[role=\"switch\"][aria-label^=\"Scripts o\"]')?.getAttribute('aria-checked') === 'false'";
     if ctl.eval(off).unwrap_or_default() != json!(true) {
         ctl.click_until(SCRIPTS_SWITCH, off, 3, Duration::from_secs(8))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, "scripts switch click", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "scripts switch click", &e.0));
     }
     ctl.wait_eval(
         &format!(
@@ -171,7 +137,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         Duration::from_secs(60),
     )
     .unwrap_or_else(|e| {
-        fail(
+        FAIL.fail(
             ctl,
             ws,
             sc,
@@ -180,7 +146,7 @@ fn set_safe(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
         )
     });
     ctl.wait_eval(&safe_has(ORIGINAL_TARGET_TEXT), Duration::from_secs(60))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "Safe frame shows the paragraph", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "Safe frame shows the paragraph", &e.0));
 }
 
 /// Double-clicks the point `point_js` finds until the rich draft opens.
@@ -188,14 +154,14 @@ fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, point_
     for _ in 0..3 {
         let point = ctl
             .wait_eval(point_js, Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
+            .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
         ctl.click(
             point[0].as_f64().unwrap_or(0.0),
             point[1].as_f64().unwrap_or(0.0),
             "left",
             2,
         )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("double click {what}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("double click {what}"), &e.0));
         if ctl
             .wait_eval(&draft_open_js(), Duration::from_secs(8))
             .is_ok()
@@ -203,69 +169,13 @@ fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, what: &str, point_
             return;
         }
     }
-    fail(
+    FAIL.fail(
         ctl,
         ws,
         sc,
         "rich draft opens",
         &format!("no editor for {what} after three double clicks"),
     );
-}
-
-/// Clicks the element `selector` (parent document or Safe frame) until `done` is truthy.
-fn click_any_until(
-    ctl: &Control,
-    ws: &QaWorkspace,
-    sc: &Scenario,
-    what: &str,
-    selector: &str,
-    done: &str,
-) {
-    for _ in 0..3 {
-        let point = ctl
-            .wait_eval(&any_point_js(selector), Duration::from_secs(20))
-            .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
-        ctl.click(
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-            "left",
-            1,
-        )
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("click {what}"), &e.0));
-        if ctl.wait_eval(done, Duration::from_secs(8)).is_ok() {
-            return;
-        }
-    }
-    fail(ctl, ws, sc, what, "state never reached after three clicks");
-}
-
-/// Polls the file until `ready` accepts its text (60 s deadline); returns the text.
-fn wait_file(
-    ctl: &Control,
-    ws: &QaWorkspace,
-    sc: &Scenario,
-    path: &Path,
-    what: &str,
-    expected: &str,
-    ready: impl Fn(&str) -> bool,
-) -> String {
-    let deadline = Instant::now() + Duration::from_secs(60);
-    loop {
-        let text = std::fs::read_to_string(path).unwrap_or_default();
-        if ready(text.as_str()) {
-            return text;
-        }
-        if Instant::now() > deadline {
-            fail(
-                ctl,
-                ws,
-                sc,
-                what,
-                &format!("expected: {expected}\nactual file:\n{text}"),
-            );
-        }
-        std::thread::sleep(Duration::from_millis(250));
-    }
 }
 
 /// Commits the open draft with Done (when one is open), saves with the app's shortcut and returns the
@@ -280,6 +190,7 @@ fn commit_and_save(
 ) -> String {
     if ctl.eval(&draft_open_js()).unwrap_or_default() == json!(true) {
         click_any_until(
+            &FAIL,
             ctl,
             ws,
             sc,
@@ -292,14 +203,17 @@ fn commit_and_save(
         );
     }
     ctl.key(&format!("{MOD}+s"))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "save shortcut", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "save shortcut", &e.0));
     wait_file(
+        &FAIL,
         ctl,
         ws,
         sc,
         path,
-        what,
-        "the saved file to pass the check named above",
+        FileGoal {
+            what,
+            expected: "the saved file to pass the check named above",
+        },
         ready,
     )
 }
@@ -314,24 +228,26 @@ fn save_until_equals(
     what: &str,
 ) {
     ctl.key(&format!("{MOD}+s"))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "save shortcut", &e.0));
-    wait_file(ctl, ws, sc, path, what, expected, |t| t == expected);
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "save shortcut", &e.0));
+    wait_file(&FAIL, ctl, ws, sc, path, FileGoal { what, expected }, |t| {
+        t == expected
+    });
 }
 
 /// The point of the status bar, where a click gives the app window keyboard focus.
 fn status_point(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) -> (f64, f64) {
     let p = ctl
         .wait_eval(&status_bar_point_js(), Duration::from_secs(10))
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "locate the status bar", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "locate the status bar", &e.0));
     (p[0].as_f64().unwrap_or(0.0), p[1].as_f64().unwrap_or(0.0))
 }
 
 /// Focuses the app window on the status bar and presses `chord`.
 fn press(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, focus: (f64, f64), chord: &str) {
     ctl.click(focus.0, focus.1, "left", 1)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, "focus the app window", &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "focus the app window", &e.0));
     ctl.key(chord)
-        .unwrap_or_else(|e| fail(ctl, ws, sc, &format!("press {chord}"), &e.0));
+        .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, &format!("press {chord}"), &e.0));
 }
 
 /// Undo must restore the exact original file; a redo must restore the exact edited file `applied`;
@@ -379,54 +295,6 @@ fn at(text: &str, needle: &str) -> Option<usize> {
     text.find(needle)
 }
 
-#[cfg(target_os = "macos")]
-fn set_clipboard(value: &str) {
-    use std::io::Write;
-    let mut child = std::process::Command::new("pbcopy")
-        .stdin(std::process::Stdio::piped())
-        .spawn()
-        .expect("start pbcopy");
-    child
-        .stdin
-        .take()
-        .expect("pbcopy stdin")
-        .write_all(value.as_bytes())
-        .expect("write pbcopy");
-    assert!(
-        child.wait().expect("wait pbcopy").success(),
-        "pbcopy failed"
-    );
-}
-
-#[cfg(target_os = "macos")]
-fn read_clipboard() -> String {
-    let out = std::process::Command::new("pbpaste")
-        .output()
-        .expect("run pbpaste");
-    String::from_utf8_lossy(&out.stdout).into_owned()
-}
-
-#[cfg(windows)]
-fn powershell(script: &str) -> std::process::Output {
-    use std::os::windows::process::CommandExt;
-    std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .creation_flags(0x0800_0000)
-        .output()
-        .expect("run powershell")
-}
-
-#[cfg(windows)]
-fn set_clipboard(value: &str) {
-    let out = powershell(&format!("Set-Clipboard -Value '{value}'"));
-    assert!(out.status.success(), "Set-Clipboard failed");
-}
-
-#[cfg(windows)]
-fn read_clipboard() -> String {
-    String::from_utf8_lossy(&powershell("Get-Clipboard -Raw").stdout).into_owned()
-}
-
 fn insert_block_undo_redo(h: &Harness) {
     h.scenario(
         "html block Insert block adds a heading; undo, redo and Ctrl/Cmd+Y reach the file",
@@ -438,6 +306,7 @@ fn insert_block_undo_redo(h: &Harness) {
             set_safe(&ctl, &ws, sc);
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -501,6 +370,7 @@ fn move_block_undo_redo(h: &Harness) {
             set_safe(&ctl, &ws, sc);
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -531,6 +401,7 @@ fn delete_block_undo_redo(h: &Harness) {
             set_safe(&ctl, &ws, sc);
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -578,6 +449,7 @@ fn restyle_block_undo_redo(h: &Harness) {
             set_safe(&ctl, &ws, sc);
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -619,24 +491,26 @@ fn copy_still_copies(h: &Harness) {
             let (ws, page) = fresh_page(sc, PAGE_HTML);
             let mut ctl = launch(sc, &ws, &page);
             set_safe(&ctl, &ws, sc);
-            set_clipboard(CLIPBOARD_SENTINEL);
+            write_clipboard(CLIPBOARD_SENTINEL).expect("set the clipboard sentinel");
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             ctl.wait_eval(&draft_has_js(ORIGINAL_TARGET_TEXT), Duration::from_secs(15))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "the draft shows the paragraph", &e.0));
+                .unwrap_or_else(|e| {
+                    FAIL.fail(&ctl, &ws, sc, "the draft shows the paragraph", &e.0)
+                });
 
             // Triple-click selects the whole paragraph inside the draft.
             let point = ctl
                 .wait_eval(&frame_point_js(".ProseMirror p"), Duration::from_secs(20))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "locate the draft paragraph", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "locate the draft paragraph", &e.0));
             ctl.click(
                 point[0].as_f64().unwrap_or(0.0),
                 point[1].as_f64().unwrap_or(0.0),
                 "left",
                 3,
             )
-            .unwrap_or_else(|e| fail(&ctl, &ws, sc, "select the draft paragraph", &e.0));
+            .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "select the draft paragraph", &e.0));
             ctl.key(&format!("{MOD}+c"))
-                .unwrap_or_else(|e| fail(&ctl, &ws, sc, "press copy", &e.0));
+                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "press copy", &e.0));
 
             let deadline = Instant::now() + Duration::from_secs(15);
             loop {
@@ -645,7 +519,7 @@ fn copy_still_copies(h: &Harness) {
                     break;
                 }
                 if Instant::now() > deadline {
-                    fail(
+                    FAIL.fail(
                         &ctl,
                         &ws,
                         sc,

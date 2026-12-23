@@ -9,7 +9,20 @@ use rightkit_qa::control::{self, Control, LaunchSpec, Mode};
 use rightkit_qa::harness::{Harness, Scenario};
 use rightkit_qa::lock::{self, LockOptions};
 use rightkit_qa::workspace::{self, QaWorkspace};
-use serde_json::{json, Value};
+use serde_json::json;
+
+// The journey helpers (failure wrapper, point clicks, file polls, clipboard, ZIP fixture) live in
+// rightkit-qa::journey; re-exported here so the journeys name them as before.
+pub use rightkit_qa::journey::{
+    assert_file_unchanged, click_until, point_of_js, read_clipboard, stored_zip, wait_file,
+    write_clipboard, Fail, FileGoal,
+};
+
+/// The env var that turns failure screenshots on (`1`). Screenshots are audit evidence only.
+pub const VISUAL_ENV: &str = "VIEWRIGHT_QA_VISUAL";
+
+/// The app's Safe frame: the HTML preview iframe in the active pane.
+pub const SAFE_FRAME: &str = "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]";
 
 pub const ACTIVE_TAB: &str = "[data-vr-tab-path][aria-selected=\"true\"]";
 
@@ -49,53 +62,7 @@ pub fn fresh_workspace(sc: &Scenario, label: &str) -> QaWorkspace {
 
 /// Screenshots are audit evidence only. Set VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:native:visual`) to take them.
 pub fn visual_enabled() -> bool {
-    std::env::var("VIEWRIGHT_QA_VISUAL")
-        .map(|v| v == "1")
-        .unwrap_or(false)
-}
-
-/// How one journey reports a failure: its name and an optional JS function body whose JSON
-/// string result is printed as the page state.
-pub struct Fail {
-    pub label: &'static str,
-    pub state_js: Option<&'static str>,
-}
-
-impl Fail {
-    /// Fails the scenario with the page's recent errors and the app log tail; a screenshot only when visual.
-    pub fn fail(
-        &self,
-        ctl: &Control,
-        _ws: &QaWorkspace,
-        sc: &Scenario,
-        what: &str,
-        detail: &str,
-    ) -> ! {
-        // 0.7.1 writes `<dir>/FAIL-failure.json` (url, page errors, log tail, screenshot path) and
-        // returns its path; the PNG is only written in a visual run.
-        let evidence = match ctl.failure_evidence(sc.dir(), "FAIL", visual_enabled()) {
-            Ok(path) => {
-                let shot = sc.dir().join("FAIL-failure.png");
-                if shot.is_file() {
-                    sc.keep("failure", &shot);
-                }
-                std::fs::read_to_string(&path)
-                    .unwrap_or_else(|e| format!("unreadable {}: {e}", path.display()))
-            }
-            Err(e) => format!("failure evidence unavailable: {}", e.0),
-        };
-        let state = match self.state_js {
-            Some(js) => format!(
-                "\nstate: {}",
-                ctl.eval(js).map(|v| v.to_string()).unwrap_or_default()
-            ),
-            None => String::new(),
-        };
-        panic!(
-            "{} scenario failed at: {what}\n{detail}{state}\n{}",
-            self.label, evidence
-        );
-    }
+    std::env::var(VISUAL_ENV).map(|v| v == "1").unwrap_or(false)
 }
 
 /// Return when the workspace is ready. A current receipt opens it directly.
@@ -144,53 +111,6 @@ pub fn active_tab_ends_with(suffix: &str) -> String {
         "return (document.querySelector('{ACTIVE_TAB}')?.getAttribute('data-vr-tab-path') ?? '').replace(/\\\\/g, '/').endsWith({})",
         json!(suffix)
     )
-}
-
-/// JS (a function body) returning the viewport centre of the first `selector` match whose
-/// `attr` value, separators normalised to `/`, ends with `suffix`. The match is scrolled into view
-/// first; it returns null while the element is missing or not fully inside the viewport.
-pub fn point_of_js(selector: &str, attr: &str, suffix: &str) -> String {
-    format!(
-        "return (() => {{ const el = [...document.querySelectorAll({sel})].find((n) => (n.getAttribute({attr}) ?? '').replace(/\\\\/g, '/').endsWith({suffix})); \
-         if (!el) return null; el.scrollIntoView({{block: 'center', inline: 'nearest'}}); const r = el.getBoundingClientRect(); \
-         if (r.width <= 0 || r.height <= 0 || r.top < 0 || r.bottom > innerHeight) return null; return [r.left + r.width / 2, r.top + r.height / 2]; }})()",
-        sel = json!(selector),
-        attr = json!(attr),
-        suffix = json!(suffix),
-    )
-}
-
-/// Clicks the element `point_js` finds and waits until `done_js` is truthy. The first click into a
-/// hidden WebView2 can be spent on activating the surface, and a row can shift while the sidebar is
-/// still scrolling to the revealed file, so the point is re-read and the click repeated (never more
-/// than three real clicks) until the state is reached.
-pub fn click_until(
-    f: &Fail,
-    ctl: &Control,
-    ws: &QaWorkspace,
-    sc: &Scenario,
-    what: &str,
-    point_js: &str,
-    done_js: &str,
-) {
-    for _ in 0..3 {
-        if ctl.eval(done_js).unwrap_or(Value::Null) == json!(true) {
-            return;
-        }
-        let point = ctl
-            .wait_eval(point_js, Duration::from_secs(20))
-            .unwrap_or_else(|e| f.fail(ctl, ws, sc, &format!("locate {what}"), &e.0));
-        let (x, y) = (
-            point[0].as_f64().unwrap_or(0.0),
-            point[1].as_f64().unwrap_or(0.0),
-        );
-        ctl.click(x, y, "left", 1)
-            .unwrap_or_else(|e| f.fail(ctl, ws, sc, &format!("click {what}"), &e.0));
-        if ctl.wait_eval(done_js, Duration::from_secs(8)).is_ok() {
-            return;
-        }
-    }
-    f.fail(ctl, ws, sc, what, "state never reached after three clicks");
 }
 
 /// Launches the qa-native build hidden at 1440x900 with `open` queued through the QA-only open key
@@ -262,6 +182,41 @@ pub fn qa_click_button_text(
         1,
     )
     .unwrap_or_else(|e| f.fail(ctl, ws, sc, &format!("click button {text}"), &e.0));
+}
+
+/// The page scripts of rightkit-qa::journey for the app's Safe frame.
+pub fn frame_point_js(selector: &str) -> String {
+    rightkit_qa::journey::frame_point_js(SAFE_FRAME, selector)
+}
+
+pub fn any_point_js(selector: &str) -> String {
+    rightkit_qa::journey::any_point_js(SAFE_FRAME, selector)
+}
+
+pub fn any_exists_js(selector: &str) -> String {
+    rightkit_qa::journey::any_exists_js(SAFE_FRAME, selector)
+}
+
+pub fn set_any_input_js(selector: &str, value: &str) -> String {
+    rightkit_qa::journey::set_any_input_js(SAFE_FRAME, selector, value)
+}
+
+/// Clicks the point of `selector` in the Safe frame, or in the parent document, until `done` is
+/// truthy (three clicks at most).
+pub fn click_any_until(
+    f: &Fail,
+    ctl: &Control,
+    ws: &QaWorkspace,
+    sc: &Scenario,
+    what: &str,
+    selector: &str,
+    done: &str,
+) {
+    let target = rightkit_qa::journey::FrameElement {
+        frame: SAFE_FRAME,
+        selector,
+    };
+    rightkit_qa::journey::click_any_until(f, ctl, ws, sc, what, target, done);
 }
 
 /// JS (a function body) that sets an `<input>`'s value through the native setter and fires the

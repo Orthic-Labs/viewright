@@ -27,7 +27,7 @@ Every contract has the same shape, taken from the Pulse Send contract:
 | [html-and-web-preview.md](html-and-web-preview.md) | HTML preview and Interactive mode, `viewright-site://` protocol, content webviews and DevTools, main-window CSP, live web preview |
 | [text-and-image.md](text-and-image.md) | CodeMirror text and source editor, image viewer and editor |
 | [pdf.md](pdf.md) | pdf.js viewer, native macOS PDFKit host, PDF editor and OCR, bench instrumentation |
-| [docx.md](docx.md) | Vendored EigenPal DOCX editor, editor host, raw-body save |
+| [docx.md](docx.md) | DOCX editor (`@rightkit/docx-editor`), editor host, raw-body save |
 | [settings-licensing-update.md](settings-licensing-update.md) | Settings, licence and activation, in-app update, legal assent |
 | [logging-diagnostics-crash.md](logging-diagnostics-crash.md) | Native and renderer diagnostics logs, support email, crash capture |
 | [website-and-hosting.md](website-and-hosting.md) | `site/`, Cloudflare `functions/`, the `workers/waitlist` Worker, hosting move |
