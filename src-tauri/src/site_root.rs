@@ -40,7 +40,6 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use rightkit_tauri_shell::site::{self, SitePolicy};
-use rightkit_tauri_shell::ShellError;
 use tauri::http::{Request, Response};
 
 use crate::path_broker::PathBroker;
@@ -64,24 +63,6 @@ fn policy() -> &'static SitePolicy {
 /// flag is true when a project marker was found (a marker in the document's own folder counts).
 pub fn infer_site_root(doc_path: &Path) -> Option<(PathBuf, bool)> {
     site::infer_site_root_report(doc_path, policy()).map(|found| (found.root, found.marker_found))
-}
-
-/// Validate a user-picked site root for `doc_path`: it must be an existing directory that
-/// contains the document, must not be too broad (filesystem root or home), and is returned
-/// canonicalized. A directory that does not contain the document is refused, so the picker can
-/// never widen access to folders unrelated to the open file. The directory checks are the shared
-/// `validate_chosen_site_root`; the document-containment rule is ViewRight's.
-pub fn validate_chosen_site_root(doc_path: &Path, chosen: &Path) -> Result<PathBuf, String> {
-    let chosen = site::validate_chosen_site_root(chosen).map_err(|e| match e {
-        ShellError::Invalid(_) => "chosen site root is not a directory".to_string(),
-        ShellError::BrokerDenied(_) => "chosen site root is too broad".to_string(),
-        other => other.message().to_string(),
-    })?;
-    let doc = std::fs::canonicalize(doc_path).map_err(|e| e.to_string())?;
-    if !doc.starts_with(&chosen) {
-        return Err("chosen site root does not contain the document".into());
-    }
-    Ok(chosen)
 }
 
 /// Serve a `viewright-site://localhost/<token>/<relative path>` request.
