@@ -187,8 +187,6 @@ func sidebarTabsHasTab(s *vr.Session, suffix string) bool {
 
 // TestSidebarListsFilesAndEachOpenAddsOneTab is the sidebar tree listing the three files: each open
 // from the sidebar adds exactly one tab in order, and opening an open file again adds none.
-//
-// Not covered here, still in Rust: nothing.
 func TestSidebarListsFilesAndEachOpenAddsOneTab(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		sidebarTabsStart(s)

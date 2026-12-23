@@ -1,8 +1,6 @@
 package journeys
 
 import (
-	"os/exec"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -147,41 +145,6 @@ func pdfReadingReplaceLine(s *vr.Session, candidates []pdfReadingCandidate, slot
 	}
 	s.T.Fatal("replace a word: none of the first 6 editable lines opened an inline editor")
 	return "", ""
-}
-
-// pdfReadingSetClipboard puts text on the general clipboard from outside the app: pbcopy on Mac,
-// Set-Clipboard on Windows, as the tester's page does.
-func pdfReadingSetClipboard(t *testing.T, text string) {
-	t.Helper()
-	cmd := pdfReadingClipboardCmd(true)
-	cmd.Stdin = strings.NewReader(text)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("set the clipboard: %v: %s", err, out)
-	}
-}
-
-// pdfReadingGetClipboard reads the general clipboard from outside the app: pbpaste or Get-Clipboard.
-func pdfReadingGetClipboard(t *testing.T) string {
-	t.Helper()
-	out, err := pdfReadingClipboardCmd(false).Output()
-	if err != nil {
-		t.Fatalf("read the clipboard: %v", err)
-	}
-	return string(out)
-}
-
-func pdfReadingClipboardCmd(set bool) *exec.Cmd {
-	if runtime.GOOS == "windows" {
-		script := "Get-Clipboard -Raw"
-		if set {
-			script = "Set-Clipboard -Value ([Console]::In.ReadToEnd())"
-		}
-		return exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
-	}
-	if set {
-		return exec.Command("pbcopy")
-	}
-	return exec.Command("pbpaste")
 }
 
 // pdfReadingOpenPalette opens the command palette with the app's shortcut, three times at most.
@@ -338,18 +301,17 @@ func TestPDFUndoAndRedoAfterZoomChanges(t *testing.T) {
 // TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard is pdf_copy_as_markdown_puts_page_text_on_the_clipboard:
 // the palette's Copy as Markdown puts Markdown with the page 1 text on the clipboard.
 //
-// This test replaces the real clipboard, so run it by name (go test -run) on a machine nobody is using.
-// The Rust original is the one that is not run by default; this port has no such default yet, and the
-// lead must decide how it is kept out of a full run. The clipboard is written and read outside the app
-// (pbcopy and pbpaste, or PowerShell), not through the door.
+// The test replaces the real clipboard: takeClipboard gates it before the app starts. The clipboard is
+// written and read outside the app through clipboardWrite and clipboardRead, not through the door.
 func TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard(t *testing.T) {
+	takeClipboard(t)
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		doc := s.Copy(pdfReadingFixture, pdfReadingDoc)
 		s.OpenFile(doc)
 		s.Eventually("page 1 shown on open", 90*time.Second, func() bool { return pdfReadingPage(s) == "1" })
 
-		pdfReadingSetClipboard(t, pdfReadingSentinel)
-		if got := strings.TrimSpace(pdfReadingGetClipboard(t)); got != pdfReadingSentinel {
+		clipboardWrite(t, pdfReadingSentinel)
+		if got := strings.TrimSpace(clipboardRead(t)); got != pdfReadingSentinel {
 			t.Fatalf("clipboard sentinel set: the OS clipboard holds %q, not the sentinel", got)
 		}
 
@@ -365,7 +327,7 @@ func TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard(t *testing.T) {
 
 		copied := ""
 		if !s.Within(60*time.Second, func() bool {
-			copied = pdfReadingGetClipboard(t)
+			copied = clipboardRead(t)
 			return copied != pdfReadingSentinel && strings.Contains(copied, pdfReadingPageOneText)
 		}) {
 			t.Fatalf("clipboard carries Markdown with page 1 text: ACTUAL clipboard %q EXPECTED text containing %q",

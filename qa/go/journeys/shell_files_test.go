@@ -101,9 +101,6 @@ func shellFilesRefuse(t testing.TB, file string) func() {
 // TestRefusedTextSaveKeepsThePreviousFileAndTheEdit is a text save that the file system refuses: the
 // previous file stays on disk byte for byte, the error shows, the unsaved edit stays in the editor
 // and the tab still shows unsaved changes. Once the file is writable again the same save reaches disk.
-//
-// Not covered here, still in Rust: nothing. The Rust header names the other journeys that cover the
-// successful saves, the 5,000 row folder, the tab switch and the paste.
 func TestRefusedTextSaveKeepsThePreviousFileAndTheEdit(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		file := s.Write("docs/keep.md", []byte(shellFilesOriginal))

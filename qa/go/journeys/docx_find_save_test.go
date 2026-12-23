@@ -307,6 +307,7 @@ func TestDocxRegexFindOnThePagedSurface(t *testing.T) {
 // TestDocxCopyAsMarkdownReachesTheClipboard: Copy as Markdown from the command palette puts the
 // converted Markdown on the clipboard.
 func TestDocxCopyAsMarkdownReachesTheClipboard(t *testing.T) {
+	takeClipboard(t)
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		clipboardWrite(s.T, docxFindSaveSentinel)
 		path := s.Write("docs/report.docx", docxFindSavePackage(s, docxFindSaveCopyBody()))

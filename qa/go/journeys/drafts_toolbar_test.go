@@ -154,8 +154,6 @@ func draftsToolbarInside(b vr.Box) bool {
 // TestDirtyMarkdownTabAsksBeforeClosing: an edit marks the tab dirty without touching the file;
 // closing asks "Save changes?"; Cancel keeps the tab and its edit; "Don't save" closes the tab and the
 // file is still the original.
-//
-// Not covered here, still in Rust: nothing.
 func TestDirtyMarkdownTabAsksBeforeClosing(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		path := draftsToolbarStart(s, "draft.md", draftsToolbarMDOriginal)
@@ -195,8 +193,6 @@ func TestDirtyMarkdownTabAsksBeforeClosing(t *testing.T) {
 
 // TestClosePromptSaveWritesTheFile is the close prompt's Save: the edit reaches the file, the tab
 // closes, and only the marker was added.
-//
-// Not covered here, still in Rust: nothing.
 func TestClosePromptSaveWritesTheFile(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		path := draftsToolbarStart(s, "draft.md", draftsToolbarMDOriginal)
