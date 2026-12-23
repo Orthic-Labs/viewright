@@ -33,7 +33,7 @@ Keep product scope, release state, and open fidelity gaps explicit.
 - Separate source verification from installed native and document-fidelity acceptance.
 
 ## Verification
-- Replace redundant microtests with outcome-driven E2E workflows & delete superseded cases after replacements pass; record exact deletions, replacement workflows & uniquely necessary isolated coverage in `docs/TESTING.md`.
+- Record in `docs/TESTING.md` every deleted test & why it protected no distinct behavior.
 - Run the affected format or UI journey before the full gate build.
 - Inspect rendered PDF, DOCX, image, and print output for affected formats.
 - Verify installed native behaviors separately on Mac and Windows when touched.
