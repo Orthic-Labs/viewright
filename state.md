@@ -9,10 +9,13 @@ This file is a running log, newest first. Only the first sections describe the p
 
 - Source 0.1.165 on `main` now uses the shared document packages with the new look. Last published: macOS 0.1.111 and Windows 0.1.43.
 - Release audit: 123 of 141 findings fixed, 18 kept with reasons (`docs/audit/2026-12-23-release-audit-leftovers.md`).
+- Last build with all five parts passing before this entry: `91fe67a3` (Mac, 269 s, 97 to 99% of compiled crates reused).
+- A signed, notarised and stapled Mac installer was made from `91fe67a3` and accepted by Gatekeeper: `ViewRight_0.1.165_universal.dmg`, 38,676,402 bytes, SHA-256 `12b93e17bb7252193d2e3e4923dd12f7bdeb24eef01c50ab08bbcc533f5a695b`, seal `viewright-0.1.165-91fe67a3`. It is not published. Later commits need a new one.
+- What was checked, per platform: `docs/qa/ACCEPTANCE.md`.
 - Mac checks run in a signed test build on sample files, with the app's real data restored and compared after every session.
 - Library advisories: none left in what ships. The gate does not check them; run `pnpm audit --prod` and compare the Rust locks with RustSec before each release.
 - The old test path (`src-tauri/qa-e2e`, feature `qa-native`) stays until `viewright-dev` is qualified on Windows too (#393).
-- Not done: Windows checks, signed installers for this source, the upgrade from the published versions, and publication.
+- Not done: Windows checks, the signed Windows installer, the upgrade from the published versions, and publication.
 
 ## Owed checks reconciled 2026-10-12
 

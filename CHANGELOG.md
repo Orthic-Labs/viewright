@@ -12,7 +12,7 @@ All notable ViewRight release changes are recorded here. The project follows the
   and dark grey themes, tabs in the title bar and one tool bar under the page.
 - Two documents side by side, pinned tabs, and a preview of each tab on hover.
 - Search for text in every text file of a folder.
-- PDF: fill in forms, draw a signature, list notes and highlights, rearrange
+- PDF: fill in forms on the page, draw a signature, list notes and highlights, rearrange
   and extract pages, black out content so it is removed from the file, make
   scanned pages searchable, and present full screen.
 - Tables for CSV files, a tree for JSON, colours and folding for code, and a

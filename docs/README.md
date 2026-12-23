@@ -16,6 +16,7 @@ Read in this order:
 Operational appendices:
 
 - [Testing](TESTING.md) - outcome-first browser workflows, retained unit boundaries & completed reductions.
+- [Acceptance checks](qa/ACCEPTANCE.md) - what was checked in the real app, on which platform and at which commit.
 - [Test replacement inventory](TEST_QUALITY_INVENTORY_2026-10-06.md) - exact deleted cases, E2E replacements & verification receipts.
 - [Audit reports](audit/) - historical, non-canonical audit reports (`VR audit.md`, `SITE_AUDIT_2026-06-28.md`, `AUDIT-FINDINGS-DISPOSITION-2026-07-16.md`). The outcome of the December 2026 release audit is in [`2026-12-23-release-audit-leftovers.md`](audit/2026-12-23-release-audit-leftovers.md). Read for history; verify claims against code and `state.md`.
 - Tracked Markdown/MDX dogfood fixtures live in `dogfood/`; `../dogfood-fixtures/` is gitignored local scratch. Both are test inputs, not documentation.

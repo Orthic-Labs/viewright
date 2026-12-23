@@ -83,7 +83,7 @@ rightkit-credentials = "=0.5.16"
 rightkit-ocr = { version = "=0.3.0", default-features = false, features = ["native"] }
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
 # local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).
-rightkit-pdf = { version = "=0.3.8", features = ["host", "forms", "redact"] }
+rightkit-pdf = { version = "=0.3.9", features = ["host", "forms", "redact"] }
 tokio = { version = "1.53.3", features = ["sync", "time"] }
 
 [target.'cfg(windows)'.dependencies]
