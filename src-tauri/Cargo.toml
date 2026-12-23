@@ -44,7 +44,7 @@ viewright-env = { path = "env" }
 rightkit-roots = "=0.3.4"
 # The local service behind `viewright-cli open` (src/command_service.rs).
 rightkit-agent-tools = { version = "=0.4.11", default-features = false }
-rightkit-daemon = "=0.9.10"
+rightkit-daemon = "=0.9.11"
 # The native legal receipt document (`legal_host.rs`); the shell takes `Document` from it but does not re-export it.
 rightkit-app-settings = { version = "=0.4.6", default-features = false }
 # Document format table and encoding-faithful text IO.
