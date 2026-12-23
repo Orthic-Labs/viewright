@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
 import packageJson from "../../package.json";
-// @ts-expect-error The release config is plain JavaScript without types.
 import release from "../../right-release.config.mjs";
 import { APP_VERSION, INSTALLER_PATHS } from "./updateLicense";
 
