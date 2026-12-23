@@ -7,15 +7,12 @@
 //! shell's managed `LogsRuntime` (the same store, writer and gate the renderer commands use). Before
 //! that, the panic hook and the startup errors have no Tauri app to hold a runtime, so they append
 //! synchronously to the same file under the same persisted diagnostics gate.
-use rightkit_logs::{EventRecord, JsonlStore, Level};
+use rightkit_logs::Level;
 use rightkit_tauri_shell::host::{CrashHostService, HostServicesBuilder, ServiceTrust};
-use rightkit_tauri_shell::logs_commands::{self, LogsConfig, LogsRuntime};
-use serde_json::{json, Value};
+use rightkit_tauri_shell::logs_commands::{LogsConfig, NativeLog};
+use serde_json::Value;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{LazyLock, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Wry};
 
 use crate::app_paths::app_data_namespace;
 
@@ -34,30 +31,14 @@ fn load_persisted_enabled() -> bool {
     crate::settings_host::persisted_diagnostics_enabled()
 }
 
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
-        .unwrap_or(0)
-}
-
-/// The app handle, set once the shell runtime is installed. Until then native records take the
-/// early path below.
-static APP: OnceLock<AppHandle<Wry>> = OnceLock::new();
-
-/// Gate for the early (pre-`setup`) path. Read once from the persisted settings on first use, so an
-/// "off" choice survives relaunch before any native event is written.
-static EARLY_ENABLED: LazyLock<AtomicBool> =
-    LazyLock::new(|| AtomicBool::new(load_persisted_enabled()));
-
-/// Early-path store over the same file the shell runtime appends to.
-static EARLY_STORE: LazyLock<JsonlStore> =
-    LazyLock::new(|| JsonlStore::new(log_path(), MAX_LOG_BYTES));
-
-/// The shell runtime, once installed.
-fn runtime() -> Option<tauri::State<'static, LogsRuntime>> {
-    APP.get()?.try_state::<LogsRuntime>()
-}
+/// The shell's native records: appended to the file before `setup`, through the runtime after it,
+/// under the persisted diagnostics choice.
+static LOG: NativeLog = NativeLog::new(
+    log_path,
+    MAX_LOG_BYTES,
+    load_persisted_enabled,
+    "ViewRight: ",
+);
 
 /// Create the shell's logs runtime for this app and make native records use it. Call once in
 /// `setup`, before the first native record that should go through the writer. The runtime's gate
@@ -73,14 +54,7 @@ pub fn install(app: &AppHandle<Wry>) -> Result<(), String> {
         .redaction
         .additional_key_fragments
         .insert("html".to_string());
-    logs_commands::install(app, config).map_err(|error| error.to_string())?;
-    if let Some(runtime) = app.try_state::<LogsRuntime>() {
-        runtime.set_recording(EARLY_ENABLED.load(Ordering::Relaxed));
-    }
-    if APP.set(app.clone()).is_err() {
-        return Err("logs are already installed".to_string());
-    }
-    Ok(())
+    LOG.install(app, config)
 }
 
 /// Register the caller policy of the shell's log and renderer-crash commands: the main window only
@@ -95,45 +69,23 @@ pub fn register_host_services(builder: HostServicesBuilder) -> HostServicesBuild
 /// Update the native logging gate after renderer settings mirror writes. Startup reads the same
 /// persisted mirror before first native event, so off survives relaunch.
 pub fn set_enabled(enabled: bool) {
-    EARLY_ENABLED.store(enabled, Ordering::Relaxed);
-    if let Some(runtime) = runtime() {
-        runtime.set_recording(enabled);
-    }
-}
-
-fn append(event: EventRecord) {
-    if let Some(runtime) = runtime() {
-        let is_error = event.level == Level::Error;
-        if runtime.writer().append(event) && is_error {
-            // Error records come from startup failures and panic hooks that may abort the process
-            // next; wait briefly so they reach the file.
-            runtime.flush(Duration::from_millis(250));
-        }
-        return;
-    }
-    if EARLY_ENABLED.load(Ordering::Relaxed) {
-        if let Err(error) = EARLY_STORE.append(&event) {
-            eprintln!("ViewRight: early log not written ({error})");
-        }
-    }
+    LOG.set_enabled(enabled);
 }
 
 pub fn record(event: impl Into<String>, level: Level) {
-    append(EventRecord::new(now_ms(), level, event));
+    LOG.record(event, level);
 }
 
 /// Log a step whose failure changes nothing for the caller.
 pub fn note_failure<T, E: std::fmt::Display>(event: &str, result: Result<T, E>) {
-    if let Err(error) = result {
-        record_detail(event, Level::Warn, error.to_string());
-    }
+    LOG.note_failure(event, result);
 }
 
 /// Record an event with a free-form detail field. Used for startup errors and
 /// panic hooks where the message carries diagnostic context (error text, panic
 /// location) that a bare event name can't convey.
 pub fn record_detail(event: impl Into<String>, level: Level, detail: impl Into<String>) {
-    append(EventRecord::new(now_ms(), level, event).with_field("detail", json!(detail.into())));
+    LOG.record_detail(event, level, detail);
 }
 
 /// The one crash configuration: `lib.rs` installs the panic hook with it and the shell's renderer

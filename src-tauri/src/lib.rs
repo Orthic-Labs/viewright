@@ -37,6 +37,7 @@ use rightkit_tauri_shell::harden::{Hardening, HardeningScript};
 use rightkit_tauri_shell::nav::NavPolicy;
 use rightkit_tauri_shell::open_paths::{self, PendingOpenPaths};
 use rightkit_tauri_shell::recovery::RecoverySpec;
+use rightkit_tauri_shell::startup_error::{self, StartupErrorOptions};
 use serde::Serialize;
 use std::path::PathBuf;
 use tauri::{DragDropEvent, Emitter, Manager, PhysicalPosition, Window, WindowEvent};
@@ -92,60 +93,16 @@ fn nav_policy() -> NavPolicy {
     }
 }
 
-/// Tell the user why ViewRight cannot start, before any window exists. The text always goes to
-/// stderr; a native alert is added with no new dependency (osascript on macOS, a WScript popup on
-/// Windows, zenity where present). The alert is an owned child of `rightkit-child-process`,
-/// waited on without a deadline of ours (a deadline would close the dialog under the user); each
-/// alert carries its own two-minute timeout, so an unattended launch cannot hang on it, and any
-/// failure to show it is ignored: the caller exits either way.
+/// Tell the user why ViewRight cannot start, before any window exists: the shell's startup dialog,
+/// which closes itself after two minutes so an unattended launch cannot hang on it.
 fn report_fatal_startup(message: &str) {
-    eprintln!("ViewRight: {message}");
-    let mut alert;
-    #[cfg(target_os = "macos")]
-    {
-        alert = rightkit_child_process::OwnedCommand::new("osascript");
-        alert.command_mut().args([
-            "-e",
-            "on run argv",
-            "-e",
-            "display alert (item 1 of argv) message (item 2 of argv) as critical giving up after 120",
-            "-e",
-            "end run",
-            "--",
-            "ViewRight cannot start",
-            message,
-        ]);
-    }
-    #[cfg(target_os = "windows")]
-    {
-        // The text travels in the environment, never in the command line, so it needs no quoting.
-        alert = rightkit_child_process::OwnedCommand::new("powershell.exe");
-        alert.windows_hide();
-        alert
-            .command_mut()
-            .args([
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                "(New-Object -ComObject WScript.Shell).Popup($env:VIEWRIGHT_FATAL_MESSAGE, 120, 'ViewRight cannot start', 16) | Out-Null",
-            ])
-            .env("VIEWRIGHT_FATAL_MESSAGE", message);
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    {
-        alert = rightkit_child_process::OwnedCommand::new("zenity");
-        alert.command_mut().args([
-            "--error",
-            "--no-markup",
-            "--title=ViewRight cannot start",
-            "--timeout=120",
-            "--text",
-            message,
-        ]);
-    }
-    if let Err(error) = alert.spawn().and_then(|mut child| child.wait()) {
-        eprintln!("ViewRight: the alert was not shown ({error})");
-    }
+    startup_error::show_with(
+        "ViewRight cannot start",
+        message,
+        &StartupErrorOptions::new()
+            .stderr_prefix("ViewRight: ")
+            .give_up_after(std::time::Duration::from_secs(120)),
+    );
 }
 
 /// The open-path queue the shell delivers to the renderer (`open_paths`): existing regular files on
