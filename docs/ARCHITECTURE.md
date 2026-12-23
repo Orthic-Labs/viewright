@@ -182,7 +182,7 @@ Remaining release/revenue gates:
 Packaging targets:
 
 - Windows: NSIS installer, Start menu shortcut, file associations, and per-association document icons registered through the post-install hook
-- macOS: `.app` and universal `.dmg` with matching document icons declared through merged `CFBundleDocumentTypes`; signed/notarized builds are published through RightApps (`state.md` records macOS patch releases), and broader native release dogfood is still required before broad claims
+- macOS: `.app` and Apple silicon `.dmg` with matching document icons declared through merged `CFBundleDocumentTypes`; signed/notarized builds are published through RightApps (`state.md` records macOS patch releases), and broader native release dogfood is still required before broad claims
 - Linux: `tauri.linux.conf.json` and `build:linux:local:unsigned` produce local unsigned AppImage and deb builds only; there is no Linux release target (`scripts/check-release-truth.mjs:185-189`)
 
 Checks before a release: [Testing](TESTING.md). Signing: [Signing](SIGNING.md). Publishing:

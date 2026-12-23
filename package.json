@@ -61,7 +61,6 @@
     "@biomejs/biome": "2.6.3",
     "@rightkit/lint": "0.2.3",
     "@rightkit/qa": "0.7.1",
-    "@rightkit/qa-chrome": "0.1.12",
     "@rightkit/release": "0.6.120-rc.32",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "2.12.4",

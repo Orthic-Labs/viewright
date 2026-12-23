@@ -25,7 +25,7 @@ There is no `pnpm test`. The app has no unit tests, so an empty run cannot pass 
 
 A journey drives the real app and checks what a person would see, or the bytes on disk. The steps are in [`qa/journeys/`](qa/journeys); the Rust tests that run them are in [`src-tauri/qa-e2e/tests`](../src-tauri/qa-e2e/tests), one file per page with the same name. Results go in [`qa/ACCEPTANCE.md`](qa/ACCEPTANCE.md), nowhere else.
 
-Four pages have no Rust test and are done by hand: `markdown-untouched`, `pdf-redact`, `pdf-tools` and `windows-print`. `qa/native/smoke.e2e.mjs` is the short start-up check that `right-qa.config.mjs` names.
+Four pages have no Rust test and are done by hand: `markdown-untouched`, `pdf-redact`, `pdf-tools` and `windows-print`.
 
 How a run works:
 
@@ -44,6 +44,12 @@ The rule above asks for the installed app on real data. The harness does not do 
 - The app has no credential-owner step before start-up, so credentials cannot be snapshotted and restored ([rightkit#1552](https://github.com/bogusyogi/rightkit/issues/1552)).
 
 Until these are settled, results are from a signed test build, not from the installed release.
+
+## Moving to `viewright-dev`
+
+`viewright-dev` is the app's own test entry: the real app plus the control service, never packaged or shipped. Checks on the Mac for this release used it. It replaced the WebDriver start-up check and the `dev-native` build, which were removed on 23 December 2026.
+
+The Rust journeys still launch a `qa-native` build, so that feature and `src-tauri/qa-e2e` stay until the journeys run through `viewright-dev` and it has run on Windows ([#393](https://github.com/bogusyogi/viewright/issues/393)). The test window-button and private-clipboard commands in `src-tauri/src` go with them.
 
 ## What no journey covers
 

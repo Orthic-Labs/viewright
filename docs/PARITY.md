@@ -25,7 +25,7 @@ UNKNOWN in a Mac or Windows cell means the value needs a measurement or a real r
 
 Row ids are stable so other docs can cite them. Sections 1 to 7 follow #382. Section 8 lists every Rust file that has `cfg(target_os)` and the rows that cover it.
 
-Platforms: macOS arm64 (the contracts say arm64; the release config builds universal, see row U2) and Windows x64.
+Platforms: macOS arm64 and Windows x64.
 
 Capture devices, sample rates and model download are not in this product. ViewRight is a document viewer and editor. No audio or camera capture code and no model store were found in the `cfg` gates read for this file. Section 3 therefore covers input from the OS (open, drop, clipboard, keys). Section 2 covers the OCR backend, which is the only recognition engine.
 
@@ -108,7 +108,7 @@ The main journey is: trigger (double-click, drop, CLI or menu) then read then re
 | Id | Area | Mac | Windows | Differs | Why | Source |
 | --- | --- | --- | --- | --- | --- | --- |
 | U1 | Installer product | Signed, notarized DMG; DMG window 660 x 400 with background art | NSIS installer with a custom template and hooks | Yes | OS API. | `src-tauri/tauri.macos.conf.json:24-39`, `src-tauri/tauri.windows.conf.json:4`, `src-tauri/tauri.conf.json:216-220`, `right-release.config.mjs,10` |
-| U2 | CPU architecture of the release | Release config builds `universal-apple-darwin` and names `ViewRight_<version>_universal.dmg`; the contracts say arm64 | x86_64 (`x86_64-pc-windows-msvc`) | Yes | Unknown. The Mac architecture is undecided and the config disagrees with itself (build-release-update D13). | `right-release.config.mjs,300`, `docs/contracts/build-release-update.md:77` |
+| U2 | CPU architecture of the release | Apple silicon only (`aarch64-apple-darwin`) until ViewRight goes live; the published 0.1.123 is universal | x86_64 (`x86_64-pc-windows-msvc`) | Yes | Adrian, 23 December 2026: Intel Macs are left out for now to shorten builds. | `right-release.config.mjs` |
 | U3 | Update channel | Tauri updater, status URL gets `platform=darwin` | Tauri updater, status URL gets `platform=windows`. `installMode` is `passive` | Yes, platform filter and install mode | OS API (per-platform releases). Mac also carries an `NSUpdateSecurityPolicy` so only the Developer ID team's `app.viewright` may replace the bundle. The updater plugin is retired in policy but still the live transport (D2). | `src-tauri/src/license_host.rs:165-177`, `src-tauri/tauri.conf.json:38-45`, `src-tauri/Info.plist:10-20` |
 | U4 | Update and install recovery | No installer hook found | NSIS hook runs `--prepare-setup` so open documents are preserved, then relaunches after setup; uninstall is deliberately not an update | Yes | OS API (NSIS scripting). Whether the Mac update flow preserves dirty state is UNKNOWN. Run: update an installed Mac build with an unsaved document open. | `src-tauri/windows/hooks.nsi:1,44-52`, `rightkit/packages/document-workspace/src/app/useDocumentRuntimeEffects.ts:499`, `src-tauri/src/app_lifecycle.rs:23-26` |
 | U5 | Signing | Developer ID Application identity, hardened runtime, notarization with profile `apple-dev-notary` | Windows publisher identity per E19 (every build carries the one identity). Identity string is not in the repo | Yes | OS API. Windows value: UNKNOWN. Run: `signtool verify` on the installed exe and on a dev build. | `src-tauri/tauri.macos.conf.json:28-29`, `right-release.config.mjs`, `docs/contracts/desktop-shell.md:17,99` |

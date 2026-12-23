@@ -6,8 +6,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
-    const ACTIVE_DEV_CONFIG: &str = "../.cache/tauri-dev/tauri.dev.active.json";
-
     println!("cargo:rerun-if-changed=tauri.conf.json");
     println!("cargo:rerun-if-changed=../package.json");
     println!("cargo:rerun-if-changed=tauri.windows.conf.json");
@@ -17,14 +15,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=icons/icon.icns");
     println!("cargo:rerun-if-changed=icons/icon.png");
     println!("cargo:rerun-if-changed=../shared/document_formats.tsv");
-    // Managed RightKit builds do not inherit TAURI_CONFIG from Tauri CLI. Restore the selected
-    // per-run dev URL when dev-native is enabled (never emit rerun-if-changed on gitignored cache).
-    if viewright_env::var("CARGO_FEATURE_DEV_NATIVE").is_some() {
-        rightkit_identity::build_info::build_script::set_env_from_file(
-            "TAURI_CONFIG",
-            ACTIVE_DEV_CONFIG,
-        );
-    }
 
     // Declare the application ACL manifest: every app command (ViewRight's and the shell's
     // `rk_shell_*`) needs an `allow-<command>` permission from a capability, so a webview that no

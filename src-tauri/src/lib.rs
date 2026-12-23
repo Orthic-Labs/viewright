@@ -39,13 +39,6 @@ use rightkit_tauri_shell::startup_error::{self, StartupErrorOptions};
 use tauri::Manager;
 use watcher::{ExplorerWatchState, WatcherState};
 
-#[cfg(feature = "dev-native")]
-const WEBDRIVER_CAPABILITY: &str =
-    r#"{"identifier":"dev-native","webviews":["main"],"permissions":["wdio-webdriver:default"]}"#;
-#[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
-const WEBDRIVER_CAPABILITY: &str =
-    r#"{"identifier":"qa-native","webviews":["main"],"permissions":["wdio-webdriver:default"]}"#;
-
 /// Run the one-shot OCR worker before Tauri initializes any UI or single-instance machinery.
 /// The worker is intentionally a private CLI protocol used by the macOS command bridge.
 #[cfg(target_os = "macos")]
@@ -58,23 +51,15 @@ pub fn run_ocr_worker_if_requested() -> bool {
 pub(crate) const OCR_WORKER_ARG: &str = "--viewright-ocr-worker";
 
 /// Single-instance forwarding is on for every build except the automation builds.
-#[cfg(any(feature = "qa-native", feature = "dev-native"))]
+#[cfg(feature = "qa-native")]
 fn single_instance_enabled() -> bool {
     false
 }
 
 /// See the automation-build variant above.
-#[cfg(not(any(feature = "qa-native", feature = "dev-native")))]
+#[cfg(not(feature = "qa-native"))]
 fn single_instance_enabled() -> bool {
     true
-}
-
-#[cfg(feature = "qa-native")]
-fn rightkit_native_qa_enabled() -> bool {
-    // A rightkit-qa launch sets RIGHTKIT_CONTROL_SERVICE and drives the app through the embedded
-    // control plugin; the WebDriver endpoint is then not wanted (and not started).
-    viewright_env::var("RIGHTKIT_QA_NATIVE").as_deref() == Some("1")
-        && viewright_env::var("RIGHTKIT_CONTROL_SERVICE").is_none()
 }
 
 /// Hidden rightkit-qa launch: the window may show, but the app must never take focus.
@@ -88,7 +73,7 @@ fn nav_policy() -> NavPolicy {
     NavPolicy {
         internal_hosts: vec!["viewright-preview.localhost".to_string()],
         broker_host: Some("open.viewright.invalid".to_string()),
-        allow_loopback: cfg!(feature = "dev-native"),
+        allow_loopback: false,
         ..NavPolicy::default()
     }
 }
@@ -188,9 +173,6 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             .capability(include_str!("../capabilities/default.json"))
             .capability(include_str!("../capabilities/print-preview.json"))
             .app_acl_manifest(true);
-    // Audit the runtime WebDriver grant alongside the bundled grants whenever this build carries it.
-    #[cfg(any(feature = "dev-native", feature = "qa-native"))]
-    let content_webview = content_webview.capability(WEBDRIVER_CAPABILITY);
     let shell = rightkit_tauri_shell::Shell::builder(&app_id)
         .app_name("ViewRight")
         // The HTML preview protocol is the app's own content: a content window may load it in
@@ -248,7 +230,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
         );
     #[cfg(target_os = "macos")]
     let shell = shell.menu(native_menu::spec());
-    #[cfg(not(any(feature = "qa-native", feature = "dev-native")))]
+    #[cfg(not(feature = "qa-native"))]
     let shell = shell.on_second_instance(app_lifecycle::on_second_instance);
     // The app creates its own windows (config windows, print preview, the HTML DevTools content
     // window), so the shell restores no window state and shows no window on ready, but keeps JS
@@ -278,14 +260,6 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             Some(plugin) => builder.plugin(plugin),
             None => builder,
         }
-    };
-    #[cfg(feature = "dev-native")]
-    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init_with_port(4445));
-    #[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
-    let builder = if rightkit_native_qa_enabled() {
-        builder.plugin(tauri_plugin_wdio_webdriver::init())
-    } else {
-        builder
     };
 
     let builder = extension.attach(builder);
@@ -418,12 +392,6 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             #[cfg(all(feature = "qa-native", target_os = "macos"))]
             if rightkit_qa_hidden() {
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            }
-            #[cfg(feature = "dev-native")]
-            app.add_capability(WEBDRIVER_CAPABILITY)?;
-            #[cfg(all(feature = "qa-native", not(feature = "dev-native")))]
-            if rightkit_native_qa_enabled() {
-                app.add_capability(WEBDRIVER_CAPABILITY)?;
             }
             #[cfg(target_os = "macos")]
             if startup::hidden() {

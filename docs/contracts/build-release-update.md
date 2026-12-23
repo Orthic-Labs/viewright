@@ -234,3 +234,7 @@ R2 holds one current object per platform. To undo a bad release, publish the las
 ## Update 2026-12-23: where ViewRight is published from
 
 C11 is replaced by the current workspace rules in `AGENTS.md`: apps are built, tested and published on the Mac or the Dell, CI runs for an app only when Adrian asks for it, and a release happens only when Adrian asks for that release. C11 was a chat's decision of 29 October, marked reversible.
+
+## Update 2026-12-23: Mac builds are Apple silicon only for now
+
+Replaces C22 and G3. Adrian, 23 December 2026, on Intel Macs: "other option is to remove it for now and only serve apple silicone, till we actually go live, since it adds to every buil today while we're not even close to serving any intel macs". `macPackage.triple` is `aarch64-apple-darwin`, the file is `ViewRight_<version>_aarch64.dmg` and the only Mac updater entry is `darwin-aarch64`. The download key keeps its old name because the website and installed apps link to it. The published 0.1.123 is universal and is still served to Intel Macs.

@@ -12,7 +12,7 @@ One app for Markdown, DOCX, HTML, images, and PDF — local-first, Windows and M
 
 ViewRight is a native desktop document editor and viewer for Windows and Mac. It opens the formats you actually work with, without requiring a different app for each one.
 
-Platforms: a Windows x64 installer (NSIS) and a universal macOS DMG (Apple silicon and Intel). This repository has no iOS, iPadOS, or Android build, and no release target for Linux (`src-tauri/tauri.linux.conf.json` only supports local unsigned AppImage and deb builds).
+Platforms: a Windows x64 installer (NSIS) and a macOS DMG for Apple silicon. The next macOS build is for Apple silicon only; Intel Macs come back when ViewRight goes live. The published macOS 0.1.123 runs on both. This repository has no iOS, iPadOS, or Android build, and no release target for Linux (`src-tauri/tauri.linux.conf.json` only supports local unsigned AppImage and deb builds).
 
 | Format | Edit | View |
 |---|---|---|
@@ -110,7 +110,7 @@ The project config sets no minimum Windows version, so Windows 10 and 11 is the 
 
 ## Install, macOS
 
-The macOS installer is a universal DMG (Apple silicon and Intel), signed with a Developer ID certificate and notarized through `pnpm run package:mac` (`right-release package --platform mac`). The project config sets no minimum macOS version, so this repository does not pin a supported range.
+The macOS installer is a DMG for Apple silicon, signed with a Developer ID certificate and notarized through `pnpm run package:mac` (`right-release package --platform mac`). The project config sets no minimum macOS version, so this repository does not pin a supported range.
 
 ---
 
@@ -133,7 +133,7 @@ Third-party prices change and are not verified here. `docs/COMPETITORS.md` lists
 
 The following are under active consideration. Nothing here is a commitment.
 
-- **macOS and Windows acceptance**: signed, notarized universal DMG builds ship through `pnpm run package:mac`. [state.md](state.md) records the published versions (customers have macOS 0.1.123 and Windows 0.1.48), and [docs/qa/ACCEPTANCE.md](docs/qa/ACCEPTANCE.md) records which installed-app checks have run on each platform. Windows checks for the current source are mostly not run.
+- **macOS and Windows acceptance**: signed, notarized DMG builds ship through `pnpm run package:mac`. [state.md](state.md) records the published versions (customers have macOS 0.1.123 and Windows 0.1.48), and [docs/qa/ACCEPTANCE.md](docs/qa/ACCEPTANCE.md) records which installed-app checks have run on each platform. Windows checks for the current source are mostly not run.
 - **Broader PDF editing** — paragraph reflow and page insert. Not yet built.
 - **Windows reputation warm-up** — keep release evidence current while SmartScreen reputation builds on the signed publisher identity.
 

@@ -66,7 +66,7 @@ without uploading files to the cloud, and without an account.
 - **Free, forever.** Every feature is in the free app. Paid = lifetime update access.
 - **Small footprint.** Tauri + the OS WebView, not Chromium. [doc — Tauri stack]
 - **Windows and Mac.** Signed/notarized builds wire up cleanly; broad release claims
-  still need current native dogfood [doc / policy] (`docs/qa/ACCEPTANCE.md`: Mac checks pass; Windows checks mostly not run). Builds are a Windows x64 NSIS installer (`src-tauri/tauri.windows.conf.json`) and a universal macOS DMG; there is no iOS, iPadOS, Android or Linux release target [code: `src-tauri/tauri.windows.conf.json`, `right-release.config.mjs`, `scripts/check-release-truth.mjs`].
+  still need current native dogfood [doc / policy] (`docs/qa/ACCEPTANCE.md`: Mac checks pass; Windows checks mostly not run). Builds are a Windows x64 NSIS installer (`src-tauri/tauri.windows.conf.json`) and a macOS DMG (Apple silicon only for the next build; the published 0.1.123 is universal); there is no iOS, iPadOS, Android or Linux release target [code: `src-tauri/tauri.windows.conf.json`, `right-release.config.mjs`, `scripts/check-release-truth.mjs`].
 
 ---
 

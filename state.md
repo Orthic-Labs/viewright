@@ -22,6 +22,7 @@ Updated 23 December 2026. This page says what is true today. Open work lives in 
 - Run `pnpm audit --prod` and compare the Rust locks with the RustSec list. The gate checks neither.
 - Do not open 0.1.166 on a computer whose `%APPDATA%\ViewRight` holds a signing key, such as the Dell: its first launch copies that whole folder. Not yet checked in 0.1.167, where RightKit's `legacy_import` does this copy.
 - An app version is sealed to one commit once it is packaged. 0.1.166 is used up.
+- The next macOS build is for Apple silicon only (Adrian, 23 December 2026). The update feed serves Intel Macs today: 0.1.123 is universal. Before publishing, decide what Intel users see: the website and installed apps link to `ViewRight_universal.dmg`, and that link would then hold a build that does not run on Intel.
 - `qa-native` and `src-tauri/qa-e2e` stay until `viewright-dev` is qualified on both platforms (#393). Windows journeys also wait on the credential snapshot (bogusyogi/rightkit#1552).
 
 ## Known limits

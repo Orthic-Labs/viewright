@@ -130,3 +130,7 @@ On installed builds, Mac and Dell, outside the broker, from a clean commit throu
 ## 7. Decisions for Adrian
 
 None: every item is resolved or routed (see §4, §5).
+
+## Update 2026-12-23: the WebDriver lane is gone
+
+`qa/native/smoke.e2e.mjs`, `right-qa.config.mjs`, the `dev-native` feature and `tauri-plugin-wdio-webdriver` are removed. `viewright-dev` replaces them, and every journey already waits for a rendered workspace. `qa-native` stays for the Rust journeys (#393).

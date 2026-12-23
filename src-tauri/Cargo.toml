@@ -18,22 +18,17 @@ path = "src/main.rs"
 
 [build-dependencies]
 viewright-env = { path = "env" }
-rightkit-identity = "=0.1.4"
 tauri-build = { version = "2", features = [] }
 
 [features]
-# Dev-shell automation keeps Tauri's devUrl path active while exposing a deterministic local
-# WebDriver endpoint. It must not enable `tauri/custom-protocol`, which would embed `../dist`.
-dev-native = ["dep:tauri-plugin-wdio-webdriver"]
 # `tauri/custom-protocol` serves the built frontend from `../dist` instead of the vite dev URL, so a
 # native QA run drives the real bundle and never depends on someone having a dev server up.
-qa-native = ["dep:tauri-plugin-wdio-webdriver", "dep:rightkit-qa", "rightkit-qa/control", "tauri/custom-protocol", "rightkit-tauri-shell/qa-probes"]
+qa-native = ["dep:rightkit-qa", "rightkit-qa/control", "tauri/custom-protocol", "rightkit-tauri-shell/qa-probes"]
 
 [dependencies]
 # The shell's content-devtools feature supplies Tauri inspection support for registered HTML.
 # On macOS it uses a private API. ViewRight ships via direct download.
 tauri = { version = "2.12.5", features = [] }
-tauri-plugin-wdio-webdriver = { version = "1.5.1", optional = true }
 # Debug-only in-app control server for real-app QA (`rightkit-qa`, see qa-e2e/). Compiled only with
 # `qa-native` (itself barred from release builds); wv2-0_39 matches Tauri 2.12 / wry 0.57.
 rightkit-qa = { version = "=0.10.31", optional = true, default-features = false, features = ["control", "wv2-0_39"] }

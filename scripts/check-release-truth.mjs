@@ -19,7 +19,7 @@ requireProduct(tauri.version === "../package.json" || tauri.version === version,
 requireProduct(config.distribution?.provider === "r2-rightapps", "ViewRight needs its private update provider");
 requireProduct(config.buildInputs?.include?.includes("scripts/check-release-truth.mjs"), "The product check is missing from build inputs");
 
-const installer = { mac: `ViewRight_${version}_universal.dmg`, win: `ViewRight_${version}_x64-setup.exe` };
+const installer = { mac: `ViewRight_${version}_aarch64.dmg`, win: `ViewRight_${version}_x64-setup.exe` };
 for (const [platform, channel] of [["mac", "mac"], ["win", "windows"]]) {
   const target = config.targets[platform];
   const downloads = target.installer?.artifacts ?? [];
@@ -32,7 +32,7 @@ for (const [platform, channel] of [["mac", "mac"], ["win", "windows"]]) {
     `Invalid ViewRight ${platform} update channel or signature`);
 }
 const { mac, win } = config.targets;
-requireProduct(mac.artifacts?.includes(installer.mac), "The universal DMG must be a release artifact");
+requireProduct(mac.artifacts?.includes(installer.mac), "The Mac DMG must be a release artifact");
 requireProduct(win.sign?.files?.some((file) => basename(file) === installer.win), "Windows signing must include the ViewRight installer");
 const blocked = new Set(config.releaseSwitches?.forbid?.map((entry) => entry.name ?? entry));
 for (const marker of ["RIGHTKIT-TEST-MODE-COMPILED", "RIGHTKIT-QA-CONTROL-SERVER-PRESENT", "RIGHTKIT_VIEWRIGHT_QA_DATA_DIR"]) {

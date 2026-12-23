@@ -40,16 +40,16 @@ Use a stable publisher identity. Never change it once set; SmartScreen reputatio
 - Signing identity: `Developer ID Application` certificate with Team ID `6KLGD3LLKF` (`src-tauri/tauri.macos.conf.json:29`). Use the Developer ID Application certificate, not an App Store distribution certificate.
 - Hardened runtime is on (`src-tauri/tauri.macos.conf.json:30`).
 - Contract: `macos-developer-id-notarized-portable-v1` (`right-release.config.mjs`).
-- Order, from `right-release.config.mjs`: universal build, sign the `.app`, notarize and staple it, build the branded DMG, sign and notarize the DMG.
+- Order, from `right-release.config.mjs`: Apple silicon build, sign the `.app`, notarize and staple it, build the branded DMG, sign and notarize the DMG.
 - Notarization uses the notarytool keychain profile `apple-dev-notary` (`right-release.config.mjs`). The profile is created on the build Mac; no secret value is stored in the repository.
-- DMG name: `ViewRight_<version>_universal.dmg` (`right-release.config.mjs`).
+- DMG name: `ViewRight_<version>_aarch64.dmg` (`right-release.config.mjs`).
 
 Verify (macOS):
 
 ```bash
 codesign --verify --deep --strict --verbose=2 "ViewRight.app"
 spctl --assess --type execute --verbose "ViewRight.app"     # should say: accepted, Developer ID
-xcrun stapler validate "ViewRight_<version>_universal.dmg"
+xcrun stapler validate "ViewRight_<version>_aarch64.dmg"
 ```
 
 Use notarized output for Mac release artifacts.

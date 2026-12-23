@@ -1,11 +1,14 @@
 // Kept equal to package.json by scripts/check-release-truth.mjs.
 const version = "0.1.167";
-const macDmg = `ViewRight_${version}_universal.dmg`;
+// Apple silicon only until ViewRight goes live (Adrian, 2026-12-23). To serve Intel Macs again, drop
+// macPackage.triple, restore the universal-apple-darwin paths and add the darwin-x86_64 updater entry.
+const macTriple = "aarch64-apple-darwin";
+const macDmg = `ViewRight_${version}_aarch64.dmg`;
 // winPackage builds with an explicit --target (rightkit#345), so output lands under target/<triple>/release.
 const windowsRawExe = "src-tauri/target/x86_64-pc-windows-msvc/release/viewright.exe";
 const windowsNsisDir = "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis";
 const windowsInstaller = `${windowsNsisDir}/ViewRight_${version}_x64-setup.exe`;
-const macApp = "src-tauri/target/universal-apple-darwin/release/bundle/macos/ViewRight.app";
+const macApp = `src-tauri/target/${macTriple}/release/bundle/macos/ViewRight.app`;
 const macUpdater = "ViewRight.app.tar.gz";
 
 export default {
@@ -155,8 +158,9 @@ export default {
       externalBin: { names: ["viewright-cli"] },
       signed: true,
       signingContract: "macos-developer-id-notarized-portable-v1",
-      // rightkit#345: tauri build (universal) -> sign -> notarize+staple the .app -> branded DMG -> sign -> notarize.
+      // rightkit#345: tauri build (macTriple) -> sign -> notarize+staple the .app -> branded DMG -> sign -> notarize.
       macPackage: {
+        triple: macTriple,
         updater: true,
         cargoTargetRoot: true,
         stageSidecars: { config: "right-release.config.mjs" },
@@ -180,6 +184,7 @@ export default {
       hardening: [macDmg],
       installer: {
         artifacts: [
+          // The key keeps its old name: the website and installed apps link to it.
           { file: macDmg, key: "viewright/installers/mac/current/ViewRight_universal.dmg" },
         ],
       },
@@ -189,12 +194,6 @@ export default {
             file: macUpdater,
             signature: `${macUpdater}.sig`,
             platform: "darwin-aarch64",
-            key: "viewright/updates/mac/current/ViewRight.app.tar.gz",
-          },
-          {
-            file: macUpdater,
-            signature: `${macUpdater}.sig`,
-            platform: "darwin-x86_64",
             key: "viewright/updates/mac/current/ViewRight.app.tar.gz",
           },
         ],

@@ -3,27 +3,11 @@
   "app": "viewright",
   "switches": [
     {
-      "name": "RIGHTKIT_QA_NATIVE",
-      "class": "S1",
-      "channel": "env",
-      "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:76",
-      "note": "rightkit-qa native launch marker. The function sits under cfg(feature = \"qa-native\"), a feature the release feature-closure scan refuses."
-    },
-    {
-      "name": "RIGHTKIT_CONTROL_SERVICE",
-      "class": "S3",
-      "channel": "env",
-      "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:77",
-      "note": "rightkit-qa control-service endpoint; read only to decide whether the WebDriver endpoint is wanted. Same qa-native function as RIGHTKIT_QA_NATIVE."
-    },
-    {
       "name": "RIGHTKIT_QA_HIDDEN",
       "class": "S1",
       "channel": "env",
       "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:83",
+      "anchor": "src-tauri/src/lib.rs:68",
       "note": "Hidden rightkit-qa launch. The read sits under cfg(feature = \"qa-native\"), a feature the release feature-closure scan refuses."
     },
     {
@@ -31,16 +15,8 @@
       "class": "S4",
       "channel": "env",
       "compiledOut": "feature:qa-native",
-      "anchor": "src-tauri/src/lib.rs:121",
+      "anchor": "src-tauri/src/lib.rs:106",
       "note": "One path a QA launch opens (rightkit-qa cannot pass argv). The read sits under cfg(feature = \"qa-native\"); same compile-out as RIGHTKIT_QA_HIDDEN."
-    },
-    {
-      "name": "CARGO_FEATURE_DEV_NATIVE",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "bool",
-      "anchor": "src-tauri/build.rs:22",
-      "note": "Set by Cargo from the resolved feature graph, not by a caller. Read only by the build script, which is not part of the shipped binary."
     },
     {
       "name": "VITE_PORT",
@@ -49,14 +25,6 @@
       "valueType": "int",
       "anchor": "vite.config.ts:13",
       "note": "Dev-server port. vite.config.ts is a build input, not part of the bundle."
-    },
-    {
-      "name": "CARGO_TARGET_DIR",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "enum",
-      "anchor": "right-qa.config.mjs:6",
-      "note": "Build output folder, set by the build tool. Read by right-qa.config.mjs to find a built app; not part of the bundle."
     }
   ],
   "dynamicReads": [
