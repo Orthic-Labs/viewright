@@ -2,15 +2,26 @@
 //! only programs of the signed-in user, returns no file content and no path, and refuses while the
 //! legal terms are unaccepted (docs/contracts/cli-contract.md C3, C7).
 
+use rightkit_agent_tools::file_open::{checked_open_path, Wording};
 use rightkit_agent_tools::{serve_commands, AppProfile, CommandPolicy};
 use rightkit_daemon::{Allowlist, Hosted, ServiceConfig, ServiceError, Suite};
 use serde_json::{json, Value};
-use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
 const APP: &str = "viewright";
 const CALLERS: [&str; 2] = ["right-ctl", "viewright-cli"];
+
+/// The service's messages; a caller reads the refusal text as the command's answer.
+const SERVICE_WORDING: Wording<'static> = Wording {
+    name_one_file: "name one file",
+    file_missing: "that file does not exist",
+    not_a_file: "that path is not a file",
+    not_unicode: "the path is not valid Unicode",
+    unsupported: "ViewRight does not open this format",
+    app_not_found: "ViewRight was not found beside this program",
+    app_not_started: "ViewRight could not be started",
+};
 
 /// Held for the app's lifetime; dropping it ends the service.
 struct CommandHost {
@@ -26,16 +37,11 @@ fn open(app: &AppHandle, path: &str) -> Result<Value, ServiceError> {
             "open ViewRight and accept its terms first",
         ));
     }
-    let path = PathBuf::from(path);
-    if !path.is_absolute() || !path.is_file() {
-        return Err(ServiceError::new("not_found", "that file does not exist"));
-    }
-    if !rightkit_docs::files::is_openable_format(&path.to_string_lossy()) {
-        return Err(ServiceError::new(
-            "unsupported",
-            "ViewRight does not open this format",
-        ));
-    }
+    let path = checked_open_path(
+        path,
+        rightkit_docs::files::is_openable_format,
+        &SERVICE_WORDING,
+    )?;
     rightkit_tauri_shell::open_paths::deliver(app, vec![path]);
     Ok(json!({ "accepted": true }))
 }
