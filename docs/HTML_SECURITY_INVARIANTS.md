@@ -24,6 +24,11 @@ Interactive HTML uses an opaque-origin iframe on the preview protocol:
   each one with its own CSP header (`INTERACTIVE_CSP`). That header, not the app CSP, must allow
   `'unsafe-inline'`, `http:` and `https:` scripts and connections (browser parity, 2026-06-06), or
   pages that use CDN libraries render static.
+- The app CSP allows `http:` and `https:` only where a feature loads them: `frame-src` for the web preview
+  tabs; `style-src`, `font-src` and `img-src` for printing an Interactive HTML page, whose markup is mounted
+  in the app window and in the Windows print preview.
+  `media-src` has neither, because no feature plays remote sound or video outside a preview frame, and those
+  frames carry their own policy.
 - The app CSP covers ViewRight's own window. Its `script-src` and `connect-src` must not allow
   `http:`, `https:`, `ws:` or `wss:`: the window's own requests go through native commands.
   `scripts/check-csp.mjs` is not present in this repository (unwired, `docs/contracts/html-and-web-preview.md` H3), so nothing enforces both. A `srcdoc` frame inherits the app CSP, so never move
