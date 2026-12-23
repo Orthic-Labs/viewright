@@ -100,9 +100,13 @@ func htmlUndoRedoFill(s *vr.Session, target any, text string) {
 // htmlUndoRedoSaveUntil saves with the app's shortcut and waits until the file holds needle (present)
 // or lacks it.
 func htmlUndoRedoSaveUntil(s *vr.Session, path, needle string, present bool) {
+	verb := "lacks"
+	if present {
+		verb = "holds"
+	}
 	s.Key(vr.Mod() + "+s")
-	s.WaitFile(fmt.Sprintf("the file %s %q after save", map[bool]string{true: "holds", false: "lacks"}[present], needle),
-		path, 60*time.Second, func(b []byte) bool { return strings.Contains(string(b), needle) == present })
+	s.WaitFile(fmt.Sprintf("the file %s %q after save", verb, needle), path, 60*time.Second,
+		func(b []byte) bool { return strings.Contains(string(b), needle) == present })
 }
 
 // htmlUndoRedoDoneAndSave commits the open draft with Done and saves until the file holds needle.
