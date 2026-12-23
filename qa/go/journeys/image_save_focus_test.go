@@ -407,8 +407,8 @@ func TestImageToolPanelsShowAFocusRingByKeyboard(t *testing.T) {
 // writes the file in place and only the brightness changed; reopening shows the saved file and
 // leaves its bytes alone.
 //
-// Not covered here, still in Rust: the saved PNG's pixels are read by the browser's canvas there;
-// here the same bytes are decoded by Go's image/png.
+// Ported in another form: the saved PNG's pixels are decoded from the bytes on disk by Go's
+// image/png; Rust decoded them in the page's canvas.
 func TestImageBrightnessSaveAndReopen(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		original := imageSaveFocusPNG()
