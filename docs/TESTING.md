@@ -67,7 +67,7 @@ The Rust journeys still launch a `qa-native` build, so that feature and `src-tau
 
 ## Checks the Go journeys cannot make yet
 
-The journeys in `qa/go/journeys` replace the Rust journeys one for one: 65 of 65 are written, none has been compiled or run yet. They drive `viewright-dev` through `right-ctl qa`, which takes no page script. Eight checks need something it does not answer. Each stays in its Rust journey, which is deleted only after its Go journey has passed on the installed app and these checks have a new place.
+The journeys in `qa/go/journeys` replace the Rust journeys one for one: 65 of 65 are written and compile, none has been run yet. A plain `go test` skips them all: a run that wants them sets `VIEWRIGHT_QA_JOURNEYS=1`. They drive `viewright-dev` through `right-ctl qa`, which takes no page script. Eight checks need something it does not answer. Each stays in its Rust journey, which is deleted only after its Go journey has passed on the installed app and these checks have a new place.
 
 | Go test | Check | Why | Rust test that keeps it |
 |---|---|---|---|

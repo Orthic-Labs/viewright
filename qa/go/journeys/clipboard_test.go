@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/bogusyogi/rightkit/qa/go/clipboard"
+	"github.com/bogusyogi/viewright/qa/go/vr"
 )
 
 // takeClipboard is the first line of every journey that replaces the system clipboard. The test's
@@ -13,6 +14,7 @@ import (
 // VIEWRIGHT_QA_CLIPBOARD=1 says nobody is using the machine.
 func takeClipboard(t testing.TB) {
 	t.Helper()
+	vr.Wanted(t)
 	if os.Getenv("VIEWRIGHT_QA_CLIPBOARD") != "1" {
 		t.Fatal("BLOCKED: replaces the real clipboard; set VIEWRIGHT_QA_CLIPBOARD=1 on a machine nobody is using")
 	}

@@ -45,6 +45,16 @@ type Session struct {
 	options  Options
 }
 
+// Wanted lets a journey start only in a run that asked for journeys with VIEWRIGHT_QA_JOURNEYS=1, so
+// a plain `go test` opens no app. Run calls it; a journey that touches the computer before Run, such
+// as its clipboard, calls it first.
+func Wanted(t testing.TB) {
+	t.Helper()
+	if os.Getenv("VIEWRIGHT_QA_JOURNEYS") != "1" {
+		t.Skip("a journey drives the real app; set VIEWRIGHT_QA_JOURNEYS=1 to run it")
+	}
+}
+
 // Run opens a session, accepts the terms and runs the journey. The session closes with the test,
 // which fails when the user's data was not put back.
 //
@@ -54,6 +64,7 @@ type Session struct {
 // drive: the sidebar lists nothing from the system's temporary folder.
 func Run(t *testing.T, options Options, journey func(*Session)) {
 	t.Helper()
+	Wanted(t)
 	if options.Width == 0 {
 		options.Width = 1440
 	}
