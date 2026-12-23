@@ -134,7 +134,10 @@ fn docx_package(body: &str) -> Vec<u8> {
             format!("{decl}<w:document xmlns:w=\"{W}\"><w:body>{body}{sect}</w:body></w:document>"),
         ),
     ];
-    let entries: Vec<(&str, &[u8])> = parts.iter().map(|(name, body)| (*name, body.as_bytes())).collect();
+    let entries: Vec<(&str, &[u8])> = parts
+        .iter()
+        .map(|(name, body)| (*name, body.as_bytes()))
+        .collect();
     stored_zip(&entries).expect("stored zip")
 }
 
@@ -649,12 +652,10 @@ fn copy_as_markdown(h: &Harness) {
 
             // c. The clipboard holds the Markdown: the heading, the bold run and the plain paragraph.
             let deadline = Instant::now() + Duration::from_secs(30);
-            let mut clip = String::new();
-            loop {
-                let text = read_clipboard();
-                clip = text;
+            let clip = loop {
+                let clip = read_clipboard();
                 if clip.contains("# Quarterly Report") {
-                    break;
+                    break clip;
                 }
                 if Instant::now() > deadline {
                     FAIL.fail(
@@ -666,7 +667,7 @@ fn copy_as_markdown(h: &Harness) {
                     );
                 }
                 std::thread::sleep(Duration::from_millis(250));
-            }
+            };
             for expected in [
                 "# Quarterly Report",
                 "**Total due** 4200 units",

@@ -210,7 +210,8 @@ fn commit_and_save(
 ) -> String {
     if ctl.eval(&draft_open_js()).unwrap_or_default() == json!(true) {
         click_any_until(
-            &FAIL, ctl,
+            &FAIL,
+            ctl,
             ws,
             sc,
             "Done",
@@ -290,9 +291,12 @@ fn source_keeps_the_typed_draft(h: &Harness) {
             ctl.type_text(TYPED_SOURCE_TEXT)
                 .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type into the draft", &e.0));
             ctl.wait_eval(&draft_has_js(TYPED_SOURCE_TEXT), Duration::from_secs(15))
-                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0));
+                .unwrap_or_else(|e| {
+                    FAIL.fail(&ctl, &ws, sc, "the draft shows the typed text", &e.0)
+                });
 
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,

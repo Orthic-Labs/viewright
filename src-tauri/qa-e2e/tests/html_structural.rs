@@ -134,7 +134,8 @@ fn done_and_save(
     ready: impl Fn(&str) -> bool,
 ) -> String {
     click_any_until(
-        &FAIL, ctl,
+        &FAIL,
+        ctl,
         ws,
         sc,
         "Done",
@@ -208,6 +209,7 @@ fn table_add_column(h: &Harness) {
             set_safe(&ctl, &ws, sc, "Structure journey");
             open_draft(&ctl, &ws, sc, "#cell");
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -258,6 +260,7 @@ fn list_insert(h: &Harness) {
             set_safe(&ctl, &ws, sc, "List journey");
             open_draft(&ctl, &ws, sc, "#first");
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -314,6 +317,7 @@ fn image_replace(h: &Harness) {
             set_safe(&ctl, &ws, sc, "Image journey");
             open_draft(&ctl, &ws, sc, "#pic");
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -330,6 +334,7 @@ fn image_replace(h: &Harness) {
             )
             .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type the new image URL", &e.0));
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,

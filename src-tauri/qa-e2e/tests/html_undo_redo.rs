@@ -142,7 +142,8 @@ fn open_draft(ctl: &Control, ws: &QaWorkspace, sc: &Scenario) {
 /// Commits the open draft with the Done control and saves with the app's shortcut.
 fn done_and_save(ctl: &Control, ws: &QaWorkspace, sc: &Scenario, path: &Path, needle: &str) {
     click_any_until(
-        &FAIL, ctl,
+        &FAIL,
+        ctl,
         ws,
         sc,
         "Done",
@@ -283,6 +284,7 @@ fn html_undo_redo(h: &Harness) {
             // 2. Block type edit: <p> to <h2>.
             open_draft(&ctl, &ws, sc);
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -297,6 +299,7 @@ fn html_undo_redo(h: &Harness) {
             // 3. Attribute edit: data-note on the paragraph, through More > Properties.
             open_draft(&ctl, &ws, sc);
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -312,6 +315,7 @@ fn html_undo_redo(h: &Harness) {
             ctl.wait_eval(&set_any_input_js("[aria-label=\"Attribute value\"]", "vrqa-347-attr"), Duration::from_secs(5))
                 .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "type the attribute value", &e.0));
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,

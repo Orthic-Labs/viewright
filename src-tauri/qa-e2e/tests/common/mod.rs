@@ -15,7 +15,7 @@ use serde_json::json;
 // rightkit-qa::journey; re-exported here so the journeys name them as before.
 pub use rightkit_qa::journey::{
     assert_file_unchanged, click_until, point_of_js, read_clipboard, stored_zip, wait_file,
-    write_clipboard, Fail,
+    write_clipboard, Fail, FileGoal,
 };
 
 /// The env var that turns failure screenshots on (`1`). Screenshots are audit evidence only.
@@ -62,9 +62,7 @@ pub fn fresh_workspace(sc: &Scenario, label: &str) -> QaWorkspace {
 
 /// Screenshots are audit evidence only. Set VIEWRIGHT_QA_VISUAL=1 (`pnpm qa:native:visual`) to take them.
 pub fn visual_enabled() -> bool {
-    std::env::var(VISUAL_ENV)
-        .map(|v| v == "1")
-        .unwrap_or(false)
+    std::env::var(VISUAL_ENV).map(|v| v == "1").unwrap_or(false)
 }
 
 /// Return when the workspace is ready. A current receipt opens it directly.
@@ -214,7 +212,11 @@ pub fn click_any_until(
     selector: &str,
     done: &str,
 ) {
-    rightkit_qa::journey::click_any_until(f, ctl, ws, sc, what, SAFE_FRAME, selector, done);
+    let target = rightkit_qa::journey::FrameElement {
+        frame: SAFE_FRAME,
+        selector,
+    };
+    rightkit_qa::journey::click_any_until(f, ctl, ws, sc, what, target, done);
 }
 
 /// JS (a function body) that sets an `<input>`'s value through the native setter and fires the

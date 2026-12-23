@@ -27,9 +27,7 @@
 
 use std::time::Duration;
 
-use rightkit_qa::control::Control;
-use rightkit_qa::harness::{Harness, Scenario};
-use rightkit_qa::workspace::QaWorkspace;
+use rightkit_qa::harness::Harness;
 use serde_json::json;
 
 use viewright_qa::*;

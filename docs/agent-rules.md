@@ -23,7 +23,7 @@ Keep product scope, release state, and open fidelity gaps explicit.
 ## Locked invariants
 - Keep the product view-first and let feature docs own exact format capabilities.
 - Keep locked pricing and brand decisions in their canonical product and market docs.
-- Keep `vendor/docx-editor/` tracked for reproducibility and free of nested Git metadata.
+- Take the DOCX editor from `@rightkit/docx-editor` (RightKit, awaiting publication). Do not vendor it into this repository.
 - Keep Source Serif 4 as a user-selectable font even when it is not default.
 - Keep the production marketing site in RightSites rather than this repository.
 - Keep standalone Cloudflare functions thin and grant them no new licensing authority.

@@ -286,8 +286,9 @@ fn switching(h: &Harness) {
                 json!(ACTIVE_TAB)
             ))
             .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "focus the selected tab", &e.0));
-            ctl.key("right")
-                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "ArrowRight on the focused tab", &e.0));
+            ctl.key("right").unwrap_or_else(|e| {
+                FAIL.fail(&ctl, &ws, sc, "ArrowRight on the focused tab", &e.0)
+            });
             assert_shows_only(&ctl, &ws, sc, "c.md");
             let _ = ctl.stop();
         },

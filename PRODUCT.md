@@ -87,9 +87,9 @@ without uploading files to the cloud, and without an account.
 | MDX        |  ✓   |  ✓   | `src/documents/mdx/{MdxPreviewFrame,MdxSplitPane,mdxCompiler,mdxResolver}.{tsx,ts}` |
 | TXT / code |  ✓   |  ✓   | `src/documents/txt/TxtEditor.tsx`, `useCodeMirrorSourceEditor.ts`, `sourceExtensions.ts`, `sourceFormatting.ts` |
 | HTML       |  ✓   |  ✓   | `src/documents/html/HtmlDocument*.tsx`, `HtmlViewer.tsx`, `htmlInteractive.ts`, `htmlBridgeScript.ts`, `useHtmlNavigation.ts` |
-| DOCX       |  ✓   |  ✓   | `src/documents/docx/DocxPane.tsx`, `docxFallback.ts`, `eigenpalReact.ts` + vendored `vendor/docx-editor/` |
+| DOCX       |  ✓   |  ✓   | DOCX pane in `@rightkit/document-workspace`; editor from `@rightkit/docx-editor` (awaiting publication) |
 | Images     |  ✓   |  ✓   | `src/documents/ImageDocument.tsx` (ViewRight adapter) + `@rightkit/media-ui/image` (editor, `node_modules/@rightkit/media-ui/dist/image/`) |
-| PDF        |  ✓   |  ✓ (scoped) | `src/documents/pdf/{PdfViewer,PdfToolbar,PdfOutline,PdfThumbnails,PdfPasswordPrompt,PdfInlineTextEditor,PdfOcrLayer}.tsx`, `usePdfDocumentLoader.ts`, `usePdfSearch.ts`, `usePdfViewControls.ts`, `usePdfEditSession.ts`, `pdfEditor.ts`, `pdfSave.ts`, `usePdfOcr.ts`; native `rightkit-pdf` 0.2.0 crate via `src-tauri/src/commands/pdf_adapter.rs` (lopdf source graph, fonts, sparse compose, two-phase save); OCR via `src-tauri/src/ocr_backend.rs` over `rightkit-ocr` 0.2.0; `vite.config.ts:17-23, 85-109` serves pdf.js WASM at `/pdfjs/` |
+| PDF        |  ✓   |  ✓ (scoped) | PDF views in `@rightkit/pdf-ui` and `@rightkit/document-workspace`; `src/documents/pdf/pdfWorker.ts`; native `rightkit-pdf` crate via `src-tauri/src/commands/pdf_adapter.rs` (lopdf source graph, fonts, sparse compose, two-phase save); OCR via `src-tauri/src/commands/ocr.rs` over `rightkit-ocr`; `vite.config.ts` serves pdf.js WASM through `@rightkit/pdf-ui/vite` |
 | Web URL    |  ✓   |  no  | `src/documents/web/LivePreviewPane.tsx`, `webUrl.ts` (any http or https address, including localhost; sandboxed iframe) |
 
 ### Per-surface receipts
@@ -131,8 +131,7 @@ without uploading files to the cloud, and without an account.
 - F12: in the shell, `useGlobalShortcuts.ts:146-149` consumes bare F12 with no action. Inside an HTML preview frame it opens native devtools via `openDevtools()` (`HtmlViewer.tsx:473-478`, `htmlBridgeScript.ts:426-432`). It does not toggle the source drawer, which is a separate explicit control (`HtmlDocument.tsx:1344`).
 
 **DOCX** [code + policy]:
-- Editor surface via vendored Eigenpal packages (`vendor/docx-editor/`) wired through
-  `eigenpalReact.ts` into `DocxPane.tsx`.
+- Editor surface via `@rightkit/docx-editor` (EigenPal upstream), wired into the DOCX pane in `@rightkit/document-workspace`.
 - Find/Replace via ProseMirror (`docxFind.ts`).
 - **Read-only extracted-text fallback** (`docxFallback.ts:1-12`): `detectBlankDocxRender`
   checks for `.layout-page` elements with empty rendered text but non-empty source — if
@@ -199,8 +198,7 @@ without uploading files to the cloud, and without an account.
 - OCR (`pdfOcr.ts`, `usePdfOcr.ts`, `PdfOcrLayer.tsx`): per-page and whole-document
   recognition of scanned pages into a searchable, selectable text layer. The native
   backends are Apple Vision on macOS and Windows.Media.Ocr on Windows, both in
-  `rightkit-ocr` 0.2.1 (`src-tauri/Cargo.toml`), called from `src-tauri/src/ocr_backend.rs`. Click-to-correct on
-  near-uniform scan backgrounds is in `pdfOcrEdit.ts`.
+  `rightkit-ocr` (`src-tauri/Cargo.toml`), called from `src-tauri/src/commands/ocr.rs`.
 - Not built: paragraph reflow and neighbor-aware layout, base-page image/vector
   editing, form filling, page insert/delete/reorder, RTL/vertical/complex-script
   shaping (`docs/FEATURES.md` → PDF → Not built).
@@ -488,7 +486,7 @@ publishing.
 3. **HTML three ways.** Interactive (scripts on, opaque-origin sandboxed),
    safe (DOMPurify, scripts off), source drawer with live edit. F12 opens devtools
    for HTML previews; the source drawer is a separate control.
-4. **DOCX that opens.** Editable surface via vendored Eigenpal. Read-only extracted-
+4. **DOCX that opens.** Editable surface via `@rightkit/docx-editor`. Read-only extracted-
    text fallback for the blank-render edge cases (incl. CJK).
 5. **PDF that reads — and takes quick fixes.** pdf.js with stable WASM decoders
    (`/pdfjs/`): jbig2 for B&W scans, openjpeg for JPEG2000, qcms for color

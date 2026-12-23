@@ -208,7 +208,10 @@ fn tiny_docx() -> Vec<u8> {
             format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"{W}\"><w:body><w:p><w:r><w:t>{DOCX_TEXT}</w:t></w:r></w:p><w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/></w:sectPr></w:body></w:document>"),
         ),
     ];
-    let entries: Vec<(&str, &[u8])> = parts.iter().map(|(name, body)| (*name, body.as_bytes())).collect();
+    let entries: Vec<(&str, &[u8])> = parts
+        .iter()
+        .map(|(name, body)| (*name, body.as_bytes()))
+        .collect();
     stored_zip(&entries).expect("stored zip")
 }
 

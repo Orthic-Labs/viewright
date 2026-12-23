@@ -28,11 +28,11 @@ expects them, but the backend authority is RightApps:
 - `viewright.cc/v1/licenses/activate` exchanges purchase keys for activation tokens.
 - The Tauri updater endpoint is `api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform={{target}}` (`src-tauri/tauri.conf.json:41`); `viewright.cc/releases/latest.json` is the legacy proxy kept for old installs.
 - `store.viewright.cc/checkout` owns cart, payment and delivery.
-- `scripts/mint-license.mjs` uses the RightApps admin API for manual support keys.
+- Manual support keys are minted with RightKit `packages/license/scripts/mint-license.mjs` (`@rightkit/license`, awaiting publication), which uses the RightApps admin API.
 - `right-release publish-update --config right-release.config.mjs --platform mac|win --tier patch|update`
   publishes through configured `r2-rightapps` provider. Use exact sealed build, verify configured
   publisher input hashes before publishing, then verify live R2 bytes & RightApps version/tier.
-  Legacy direct-upload script was removed; package scripts `release:upload:*` call this shared route.
+  The legacy direct-upload script is removed, and `package.json` has no `release:upload:*` scripts.
 
 The `functions/` directory contains remaining legacy compatibility Workers (not Pages site hosting).
 `functions/api/licenses/` (per-app license Workers) has been removed — all license authority is now on

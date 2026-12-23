@@ -18,10 +18,9 @@ use std::sync::OnceLock;
 
 use rightkit_app_settings::Document;
 use rightkit_tauri_shell::host::{
-    import_legacy_settings, DefaultOnSetting, ServiceTrust, SettingsBridge, SettingsHostService,
-    SettingsSubscription, StaticSchema,
+    DefaultOnSetting, ServiceTrust, SettingsBridge, SettingsHostService, SettingsSubscription,
+    StaticSchema,
 };
-use serde_json::{Map, Value};
 
 /// The version the new document is stored under; the shell refuses a document stored under a higher
 /// one. The renderer's own `migrate()` works on fields inside the object, so this stays 1.

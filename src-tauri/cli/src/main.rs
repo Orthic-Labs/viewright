@@ -40,7 +40,13 @@ fn exit_code(runner: i32, printed: &[u8]) -> i32 {
     rightkit_job_queue::exit_code_for(
         runner,
         printed,
-        &["bad_input", "not_found", "not_a_file", "unsupported", "locked"],
+        &[
+            "bad_input",
+            "not_found",
+            "not_a_file",
+            "unsupported",
+            "locked",
+        ],
         &["unreachable", "unknown"],
     )
 }

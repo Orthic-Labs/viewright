@@ -18,7 +18,7 @@
 //! This exercises a qa-native build, not the installed package. It shares its launch, evidence and
 //! legal-gate handling with the other native journeys (`common/mod.rs`).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use rightkit_qa::control::Control;
@@ -242,7 +242,15 @@ fn interactive_subresources(h: &Harness) {
             open_find(&ctl, &ws, sc);
             // The page script's verdict is searched for; "No matches" here means the check failed.
             find_status(&ctl, &ws, sc, "CHECK-OK-220", None);
-            assert_file_unchanged(&FAIL, &ctl, &ws, sc, &page, CHECK_HTML, "page.html unchanged on disk");
+            assert_file_unchanged(
+                &FAIL,
+                &ctl,
+                &ws,
+                sc,
+                &page,
+                CHECK_HTML,
+                "page.html unchanged on disk",
+            );
             close_find(&ctl, &ws, sc);
             let _ = ctl.stop();
         },
@@ -275,7 +283,9 @@ fn find_spans_document_switch(h: &Harness) {
             for _ in 0..3 {
                 let point = ctl
                     .wait_eval(&safe_point_js("a"), Duration::from_secs(20))
-                    .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "locate the link in the frame", &e.0));
+                    .unwrap_or_else(|e| {
+                        FAIL.fail(&ctl, &ws, sc, "locate the link in the frame", &e.0)
+                    });
                 ctl.click(
                     point[0].as_f64().unwrap_or(0.0),
                     point[1].as_f64().unwrap_or(0.0),
@@ -302,7 +312,15 @@ fn find_spans_document_switch(h: &Harness) {
             open_find(&ctl, &ws, sc);
             find_status(&ctl, &ws, sc, "Second page body", None);
             find_status(&ctl, &ws, sc, "Static paragraph alpha", Some("No matches"));
-            assert_file_unchanged(&FAIL, &ctl, &ws, sc, &page, BROWSE_ONE, "page.html unchanged on disk");
+            assert_file_unchanged(
+                &FAIL,
+                &ctl,
+                &ws,
+                sc,
+                &page,
+                BROWSE_ONE,
+                "page.html unchanged on disk",
+            );
             close_find(&ctl, &ws, sc);
             let _ = ctl.stop();
         },

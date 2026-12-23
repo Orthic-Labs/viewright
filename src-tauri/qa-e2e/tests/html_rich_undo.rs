@@ -190,7 +190,8 @@ fn commit_and_save(
 ) -> String {
     if ctl.eval(&draft_open_js()).unwrap_or_default() == json!(true) {
         click_any_until(
-            &FAIL, ctl,
+            &FAIL,
+            ctl,
             ws,
             sc,
             "Done",
@@ -204,12 +205,15 @@ fn commit_and_save(
     ctl.key(&format!("{MOD}+s"))
         .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "save shortcut", &e.0));
     wait_file(
-        &FAIL, ctl,
+        &FAIL,
+        ctl,
         ws,
         sc,
         path,
-        what,
-        "the saved file to pass the check named above",
+        FileGoal {
+            what,
+            expected: "the saved file to pass the check named above",
+        },
         ready,
     )
 }
@@ -225,7 +229,9 @@ fn save_until_equals(
 ) {
     ctl.key(&format!("{MOD}+s"))
         .unwrap_or_else(|e| FAIL.fail(ctl, ws, sc, "save shortcut", &e.0));
-    wait_file(&FAIL, ctl, ws, sc, path, what, expected, |t| t == expected);
+    wait_file(&FAIL, ctl, ws, sc, path, FileGoal { what, expected }, |t| {
+        t == expected
+    });
 }
 
 /// The point of the status bar, where a click gives the app window keyboard focus.
@@ -300,6 +306,7 @@ fn insert_block_undo_redo(h: &Harness) {
             set_safe(&ctl, &ws, sc);
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -363,6 +370,7 @@ fn move_block_undo_redo(h: &Harness) {
             set_safe(&ctl, &ws, sc);
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -393,6 +401,7 @@ fn delete_block_undo_redo(h: &Harness) {
             set_safe(&ctl, &ws, sc);
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -440,6 +449,7 @@ fn restyle_block_undo_redo(h: &Harness) {
             set_safe(&ctl, &ws, sc);
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             click_any_until(
+                &FAIL,
                 &ctl,
                 &ws,
                 sc,
@@ -484,7 +494,9 @@ fn copy_still_copies(h: &Harness) {
             write_clipboard(CLIPBOARD_SENTINEL).expect("set the clipboard sentinel");
             open_draft(&ctl, &ws, sc, "the paragraph", &frame_point_js("#target"));
             ctl.wait_eval(&draft_has_js(ORIGINAL_TARGET_TEXT), Duration::from_secs(15))
-                .unwrap_or_else(|e| FAIL.fail(&ctl, &ws, sc, "the draft shows the paragraph", &e.0));
+                .unwrap_or_else(|e| {
+                    FAIL.fail(&ctl, &ws, sc, "the draft shows the paragraph", &e.0)
+                });
 
             // Triple-click selects the whole paragraph inside the draft.
             let point = ctl

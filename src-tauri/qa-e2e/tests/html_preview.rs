@@ -319,7 +319,15 @@ fn find(h: &Harness) {
             );
             find_status(&ctl, &ws, sc, "no-such-text-zzz", Some("No matches"));
 
-            assert_file_unchanged(&FAIL, &ctl, &ws, sc, &page, PAGE_HTML, "page.html unchanged on disk");
+            assert_file_unchanged(
+                &FAIL,
+                &ctl,
+                &ws,
+                sc,
+                &page,
+                PAGE_HTML,
+                "page.html unchanged on disk",
+            );
             let _ = ctl.stop();
         },
     )

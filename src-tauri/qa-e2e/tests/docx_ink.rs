@@ -16,9 +16,7 @@
 
 use std::time::Duration;
 
-use rightkit_qa::control::Control;
-use rightkit_qa::harness::{Harness, Scenario};
-use rightkit_qa::workspace::QaWorkspace;
+use rightkit_qa::harness::Harness;
 use serde_json::json;
 
 use viewright_qa::*;
@@ -164,7 +162,10 @@ fn wechat_like_docx() -> Vec<u8> {
             format!("{decl}<w:document xmlns:w=\"{W}\"><w:body>{body}{sect}</w:body></w:document>"),
         ),
     ];
-    let entries: Vec<(&str, &[u8])> = parts.iter().map(|(name, body)| (*name, body.as_bytes())).collect();
+    let entries: Vec<(&str, &[u8])> = parts
+        .iter()
+        .map(|(name, body)| (*name, body.as_bytes()))
+        .collect();
     stored_zip(&entries).expect("stored zip")
 }
 

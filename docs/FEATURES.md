@@ -202,7 +202,7 @@ Not built:
 
 Built:
 
-- editable DOCX surface using vendored Eigenpal packages
+- editable DOCX surface using `@rightkit/docx-editor` (EigenPal upstream)
 - save and Save As through Rust document IO
 - active-pane save registration
 - shared Find/Replace provider through ProseMirror

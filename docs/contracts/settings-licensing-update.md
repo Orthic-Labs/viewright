@@ -74,7 +74,7 @@ Rules that apply to every app (2026-10-29) and touch this subsystem (pause rulin
 - Pro is enforced natively on every private check, download and install (`:209-215`); activation and refresh accept any signed token and the UI reads `view.tier` (`UpdateLicenseBlock.tsx:143-144`). Only the `main` window may call (`:57`). Failure to configure is logged and leaves the commands answering `unsupported` (`:242-255`).
 - Renderer holds no key, token or device id; it sends the pasted key once (trimmed, `UpdateLicenseBlock.tsx:43`) and gets a `LicenseView` (`updateLicense.ts:67-75`). Legacy `vr.updateLicense.v1` and `vr.deviceId.v1` are purged at load (`:57-65`).
 - Verify-first activation, per `origin/main` of RightKit: `LicenseClient::activate` (`crates/rightkit-license/src/client/ops.rs:539`) calls the server, then authenticates the signed token (`adopt`, signature, app, device, time, clock) before it writes the record. The symbol `activate_token` appears nowhere in the ViewRight tree and, in `origin/main`, only in an audit note (`docs/audits/2026-10-18-round3/app-audits/viewright.txt:12`). Whether the 0.2.5 tag carries the same `activate` was not checked.
-- `scripts/mint-license.mjs`: posts `POST /v1/admin/licenses` with `appKey: "viewright"`, seats 3 or 5, using `RIGHTAPPS_ADMIN_TOKEN` from the environment; `--dry-run` prints without writing (`:1-118`).
+- `packages/license/scripts/mint-license.mjs` (RightKit): posts `POST /v1/admin/licenses` with `appKey: "viewright"`, seats 3 or 5, using `RIGHTAPPS_ADMIN_TOKEN` from the environment; `--dry-run` prints without writing (`:1-118`).
 
 ### 3.3 Update
 - States: idle, checking, current, available, available-external, installing, install-failed, failed, license-required (`updateLicense.ts:22-31`). Tiers: `patch` (public, free) and `update` (Pro) (`docs/RIGHT-SUITE-UPDATE-TIER-ROUTING.md:7-9`).
@@ -86,7 +86,7 @@ Rules that apply to every app (2026-10-29) and touch this subsystem (pause rulin
 - Release routes: public installers on R2 `rightapps-downloads` under `viewright/installers/<os>/current/`, private updater bundles on `rightapps-updates` (`docs/LICENSE-SERVER.md:67-79` (keys at `:76-79`)); `right-release publish-update` with `distribution.provider: "r2-rightapps"` is the only route (`docs/UPDATE-TIER-ROUTING.md:16`).
 
 ### 3.4 Legal
-- Manifest `legal/legal-manifest.json` (acceptance version `viewright-2026-07-17-v3`, six documents, public URLs on `viewright.cc`); `src/generated/legal-contract.json` carries version and `materialSha256`, synced by `scripts/sync-legal-acceptance-contract.mjs` and checked by `scripts/check-legal-contracts.mjs`.
+- Manifest `legal/legal-manifest.json` (acceptance version `viewright-2026-07-17-v3`, six documents, public URLs on `viewright.cc`); `src/generated/legal-contract.json` carries version and `materialSha256`. The contract is produced and checked by RightKit `@rightkit/legal` (`rightkit-legal contract --check`, awaiting publication).
 - Acceptance is the four flat settings fields; it is current only if the timestamp is a canonical UTC instant, a basis (`individual`/`enterprise`) is recorded and the hash equals the contract's (`src/state/legal.ts:85-108`). The gate lists every manifest document except third-party notices; About lists all six (`:65-78`). The gate runs before the workspace window (`src/app/AppRoot.tsx:141-150`).
 
 ## 4. The contract

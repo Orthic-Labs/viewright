@@ -12,8 +12,7 @@ free with all features; a paid key unlocks lifetime access to the signed update 
 | Checkout | `https://store.viewright.cc/checkout?sku=...` |
 | License activation | `https://viewright.cc/v1/licenses/activate` |
 | App updater manifest | `https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform={{target}}` (the feed is built by the shell from the Right Suite API contract; `tauri.conf.json` carries only the updater public key); `https://viewright.cc/releases/latest.json` is the legacy proxy |
-| License refresh | `https://viewright.cc/v1/licenses/refresh` (`src-tauri/src/commands/license.rs:40`) |
-| Release status | `https://api.orthiclabs.com/v1/apps/viewright/releases/status.json?platform=...` read by the shell update host (`rightkit_update_release_status`, `src-tauri/src/license_host.rs` `update_policy`; the host and path come from the Right Suite API contract) |
+| Release status | `https://api.orthiclabs.com/v1/apps/viewright/releases/status.json?platform=...` read by the shell update host (`rightkit_update_release_status`; the host and path come from the Right Suite API contract) |
 | Commerce/admin API | `https://api.orthiclabs.com` |
 | Public installers | R2 bucket `rightapps-downloads` |
 | Private updater artifacts | R2 bucket `rightapps-updates` |
@@ -29,7 +28,7 @@ authority is now fully unified on the RightApps API on Hetzner.
 Remaining Workers (legacy; decommission candidates after old installs age out):
 - `functions/releases/latest.json.ts` — thin proxy called by the Tauri updater at `viewright.cc/releases/latest.json`
 - `functions/api/checkout/intent.ts` — RETIRED; 303 redirect to `https://store.viewright.cc/checkout` (no payment intents); remove once legacy traffic is zero
-- `functions/_lib/` — shared CORS/rate-limit helpers for the above
+- `functions/_lib/` — shared CORS helper for the above
 
 Do not add new license authority to `functions/`.
 
@@ -49,18 +48,12 @@ Current locked pricing:
 
 ## Manual License Minting
 
-Use the RightApps admin API through the local helper:
-
-```powershell
-$env:RIGHTAPPS_ADMIN_TOKEN = [Environment]::GetEnvironmentVariable("RIGHTAPPS_ADMIN_TOKEN", "User")
-node scripts/mint-license.mjs --tier personal --email buyer@example.com
-node scripts/mint-license.mjs --tier household --email buyer@example.com
-node scripts/mint-license.mjs --tier personal --key VR-ABCD-EF12-3456
-node scripts/mint-license.mjs --tier personal --dry-run
-```
-
-The helper posts to `POST /v1/admin/licenses` with `appKey: "viewright"`, the correct device count and
-optional email/custom key. Omit update duration fields for lifetime update access.
+The helper is `packages/license/scripts/mint-license.mjs` in RightKit (`@rightkit/license`, awaiting
+publication). It calls the RightApps admin API. Its required flags are `--product` (use `viewright`),
+`--server` (the API origin) and `--tiers` (the tier JSON). `--store` sets the store slug and defaults to
+`rightapps`. The admin token is read from `RIGHTAPPS_ADMIN_TOKEN` and is never printed. `--dry-run` prints the
+payload without writing. The script posts to `POST /v1/admin/licenses`. Omit update duration flags for
+lifetime update access. The script header lists the remaining flags.
 
 ## R2 Artifact Lanes
 
