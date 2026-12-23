@@ -98,6 +98,7 @@ mod tests {
             first.is_some(),
             "{name}: a receipt is written only for an acceptance that counts"
         );
+        std::fs::remove_dir_all(&dir).expect("remove the temp folder");
         first
     }
 

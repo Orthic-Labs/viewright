@@ -45,7 +45,11 @@ static LOG: NativeLog = NativeLog::new(
 /// starts from the persisted diagnostics choice.
 pub fn install(app: &AppHandle<Wry>) -> Result<(), String> {
     let mut config = LogsConfig::new("ViewRight", env!("CARGO_PKG_VERSION"), log_path());
-    config.build = "release".to_string();
+    if cfg!(debug_assertions) {
+        config.build = "debug".to_string();
+    } else {
+        config.build = "release".to_string();
+    }
     config.max_file_bytes = MAX_LOG_BYTES;
     config.queue_capacity = WRITER_QUEUE;
     // The shell's suite fragments are path, root, url, query, text, output; keep ViewRight's

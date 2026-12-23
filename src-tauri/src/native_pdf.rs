@@ -53,7 +53,7 @@ fn claims_key(key: &HostKey) -> bool {
 /// Add the PDF service to the app's `HostServices` builder. Call from `setup`, after the shell
 /// plugin and `PathBroker::shared`. A host that cannot start (no PDFKit) is registered as the
 /// unsupported host, so every command answers the typed `unsupported` error instead of failing
-/// the app.
+/// the app. Only a missing shell broker leaves the service out, and that is logged.
 pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostServicesBuilder {
     let service =
         PdfHostService::create_or_unsupported(app, HostConfig::default(), claims_key, |error| {
@@ -65,6 +65,13 @@ pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostSer
         });
     match service {
         Ok(service) => builder.pdf(ServiceTrust::for_labels(PDF_WINDOWS), service),
-        Err(_) => builder,
+        Err(error) => {
+            crate::logs::record_detail(
+                "pdf:host-not-registered",
+                rightkit_logs::Level::Error,
+                error.message,
+            );
+            builder
+        }
     }
 }

@@ -111,5 +111,6 @@ mod tests {
         // The nearest marker wins, also in the document's own folder.
         std::fs::write(pages.join(SITE_ROOT_MARKER), b"").unwrap();
         assert_eq!(infer_site_root(&doc), Some((pages, true)));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

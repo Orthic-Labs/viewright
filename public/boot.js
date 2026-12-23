@@ -15,7 +15,9 @@ try {
   if (internals && typeof internals.invoke === "function") {
     requestAnimationFrame(() => {
       try {
-        internals.invoke("plugin:window|show", { label: "main" });
+        internals.invoke("plugin:window|show", { label: "main" }).catch(() => {
+          /* useReadyShow() is the fallback */
+        });
       } catch {
         /* useReadyShow() is the fallback */
       }

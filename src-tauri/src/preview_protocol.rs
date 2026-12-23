@@ -36,8 +36,9 @@ pub const MDX_CSP: &str = "default-src 'none'; script-src 'unsafe-inline' 'unsaf
 
 /// Interactive HTML behaves like a browser tab for CDN-driven pages: http(s) scripts/styles/fonts
 /// load. `viewright-site:` is granted for SUBRESOURCES only and `connect-src` omits it, so a page
-/// may display files from its granted root but cannot read their bytes back. Keep in sync with the
-/// `<meta>` copy in `src/documents/html/htmlInteractive.ts`.
+/// may display files from its granted root but cannot read their bytes back. RightKit's
+/// `packages/html-editor/src/documents/html/htmlInteractive.ts` carries the same text as a `<meta>`
+/// for a page shown outside this protocol: change both together.
 pub const INTERACTIVE_CSP: &str = "default-src 'none'; script-src 'unsafe-inline' viewright-site: blob: http: https:; style-src 'unsafe-inline' viewright-site: http: https:; img-src viewright-site: data: blob: http: https:; font-src viewright-site: data: http: https:; media-src viewright-site: data: blob: http: https:; connect-src http: https:; base-uri viewright-site:; form-action 'none'";
 
 /// The preview store: the two kinds above under the shell's default size, total and count limits.

@@ -117,7 +117,11 @@ pub fn route_new_windows_to_tabs(window: &tauri::WebviewWindow, app: tauri::AppH
 /// One entry point for `lib.rs`: the preview context menu and the new-window routing, for one window. No-op off Windows.
 pub fn install(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
     if let Err(error) = install_context_menu(window, preview_menu(app.clone())) {
-        eprintln!("ViewRight: preview context menu not installed ({error})");
+        crate::logs::record_detail(
+            "preview_context_menu_not_installed",
+            rightkit_logs::Level::Error,
+            error.to_string(),
+        );
     }
     route_new_windows_to_tabs(window, app);
 }

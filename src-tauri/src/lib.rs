@@ -425,8 +425,11 @@ fn run_with(extension: &dyn startup::StartupExtension) {
         })
         .unwrap_or_else(|err| {
             let msg = format!("failed to initialize application ({err}); exiting safely");
-            eprintln!("ViewRight: {msg}");
             logs::record_detail("startup_build_fatal", rightkit_logs::Level::Error, &msg);
+            report_fatal_startup(&format!(
+                "ViewRight could not start ({err}). Your documents were not changed."
+            ));
+            std::process::exit(1);
         });
 }
 

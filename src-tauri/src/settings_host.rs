@@ -4,7 +4,7 @@
 //!
 //! * the document, `settings-v2.json` in the app root, a NEW file beside the older `settings.json`;
 //! * the schema: the top-level keys the renderer may write (the `Settings` fields of
-//!   `src/settings/settings.tsx`; the renderer owns their values and normalises them on read);
+//!   `settings/settings.tsx` in `@rightkit/document-core`; the renderer owns their values and normalises them on read);
 //! * the one-time import of the older document: its fields become top-level keys of the new one,
 //!   only when the new document does not exist yet, inside the store's write lock. The older
 //!   document is only read, never rewritten or removed, so a rollback build and the legal receipt
@@ -27,7 +27,7 @@ use rightkit_tauri_shell::host::{
 const SCHEMA_VERSION: u32 = 1;
 
 /// The top-level keys the renderer may set or reset: the `Settings` fields of
-/// `src/settings/settings.tsx` (a unit test compares this list with its `DEFAULTS`).
+/// `settings/settings.tsx` in `@rightkit/document-core` (a unit test compares this list with its `DEFAULTS`).
 const SETTINGS_KEYS: &[&str] = &[
     "themeId",
     "primaryAccentId",
@@ -138,10 +138,15 @@ mod tests {
             .expect("the DEFAULTS block of settings.js");
         let mut declared: Vec<&str> = block
             .lines()
-            .filter_map(|line| {
-                let (name, _) = line.trim_start().split_once(':')?;
-                (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric()))
-                    .then_some(name)
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with("//"))
+            .map(|line| {
+                line.split_once(':')
+                    .map(|(name, _)| name)
+                    .filter(|name| {
+                        !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric())
+                    })
+                    .unwrap_or_else(|| panic!("a line of DEFAULTS this test cannot read: {line}"))
             })
             .collect();
         declared.sort_unstable();
