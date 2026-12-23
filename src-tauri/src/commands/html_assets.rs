@@ -55,6 +55,18 @@ fn authorize_relative_doc(
     .map_err(|e| broker_error(e.message().to_string()))
 }
 
+/// The open document `doc_path` names. The broker refuses a network path that is not open by its
+/// text, before anything looks at it and so contacts its server.
+fn granted_document(
+    broker: &PathBroker,
+    doc_path: &str,
+) -> Result<std::path::PathBuf, ViewRightError> {
+    broker
+        .require_existing_file(doc_path)
+        .map(std::path::PathBuf::from)
+        .map_err(broker_error)
+}
+
 /// Infer and grant this tab's site root, returning an opaque token plus the granted directory for
 /// display. Called once when an HTML tab opens; the token backs both `viewright-site://` URLs and
 /// the widened containment used by the relative-read commands below.
@@ -63,10 +75,7 @@ pub fn grant_site_root(
     doc_path: String,
     broker: State<PathBroker>,
 ) -> Result<SiteRootGrant, ViewRightError> {
-    let html = path_broker::normalize_existing_file(&doc_path).map_err(broker_error)?;
-    broker
-        .require_granted_normalized(&html, "document")
-        .map_err(broker_error)?;
+    let html = granted_document(&broker, &doc_path)?;
     let (root, marker_found) = crate::site_root::infer_site_root(&html)
         .ok_or_else(|| ViewRightError::FileNotFound("document has no parent directory".into()))?;
     let token = broker.grant_site_root(&root).map_err(broker_error)?;
@@ -85,10 +94,7 @@ pub(crate) fn grant_chosen_site_root(
     doc_path: &str,
     chosen: &std::path::Path,
 ) -> Result<SiteRootGrant, ViewRightError> {
-    let html = path_broker::normalize_existing_file(doc_path).map_err(broker_error)?;
-    broker
-        .require_granted_normalized(&html, "document")
-        .map_err(broker_error)?;
+    let html = granted_document(broker, doc_path)?;
     // The document rule keeps the picker from widening access to unrelated folders.
     let root = site::validate_site_root_for_document(chosen, &html)
         .map_err(|e| ViewRightError::BrokerDenied(e.message().to_string()))?;
@@ -180,4 +186,21 @@ pub async fn read_relative_script(
     })
     .await
     .map_err(|e| ViewRightError::Other(e.to_string()))?
+}
+
+#[cfg(test)]
+mod network_tests {
+    use super::*;
+
+    #[test]
+    fn an_unopened_network_document_is_refused_before_the_disk_is_asked() {
+        let broker = PathBroker::shared(Default::default());
+        for path in [r"\\server\share\a.html", "//server/share/a.html"] {
+            let refused = granted_document(&broker, path);
+            assert!(
+                matches!(refused, Err(ViewRightError::BrokerDenied(_))),
+                "{path}"
+            );
+        }
+    }
 }
