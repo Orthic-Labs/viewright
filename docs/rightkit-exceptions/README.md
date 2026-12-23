@@ -34,7 +34,3 @@ Checked 2026-12-23 against the pins in `src-tauri/Cargo.toml` (`rightkit-tauri-s
 ## Update and licence block
 
 `src/settings/sections/UpdateLicenseBlock.tsx` renders `licenseSection()` from `@rightkit/settings-ui` (`rightkit/packages/settings-ui/src/sections.tsx:560`) over the native client. The package now covers the trimmed key, the loading gate and change re-read (`sections.tsx:486`), and a plan function that receives the licence state (`LicenseOptions.plan`, `sections.tsx:382`). What remains is ViewRight's label map, its disabled-build and failure notices, and its non-Pro wording. That is product presentation, so the file is not an exception.
-
-## QA helpers
-
-`src-tauri/qa-e2e/tests/common/mod.rs` is the journey helper module. The owner is `rightkit-qa`. `click_until` and `point_of_js` are re-exported from `rightkit_qa::journey` (`rightkit/crates/rightkit-qa/src/journey.rs:69, 84`), and `point_of_js` scrolls into view and matches a normalised suffix. `accept_legal_gate` has an owner helper, `Control::pass_legal_gate` (`rightkit/crates/rightkit-qa/src/control.rs:2254`). Neither is an exception. `active_tab_ends_with` is a predicate over ViewRight's own DOM (`data-vr-tab-path`) and stays as app test code.

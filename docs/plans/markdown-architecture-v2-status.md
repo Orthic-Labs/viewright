@@ -2,7 +2,7 @@
 
 Updated: 2026-12-23. Replaces the August 2026 packet ledger. The packet history is in git: `git show 6d6e9262:docs/plans/markdown-architecture-v2-status.md`. The rules in force are in `docs/contracts/markdown-and-mdx.md` (its ADR fold, C17 and the gap list G5 and D-rows). The matrix of user-visible behaviour is `docs/plans/viewright-markdown-architecture-v2-packetized/` (acceptance matrix, all rows `PENDING` unless named below).
 
-Unit tests and the `scripts/qa-*.mjs` Markdown journeys named in the August ledger are gone (`docs/contracts/README.md:2`). Any row that cited them has no assertion now. The tests that exist are installed-build journeys in `src-tauri/qa-e2e/tests`.
+Unit tests and the `scripts/qa-*.mjs` Markdown journeys named in the August ledger are gone (`docs/contracts/README.md:2`). Any row that cited them has no assertion now. The tests that exist are the Go journeys in `qa/go/journeys`.
 
 ## Decisions in force
 

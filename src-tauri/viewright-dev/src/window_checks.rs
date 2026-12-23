@@ -22,14 +22,14 @@ const SEND_COMMANDS: &str = r#"(() => {
   })();
 })()"#;
 
-fn failed(message: impl ToString) -> CommandError {
+pub(crate) fn failed(message: impl ToString) -> CommandError {
     CommandError {
         code: "command_failed",
         message: message.to_string(),
     }
 }
 
-fn main_window(app: &AppHandle) -> Result<WebviewWindow, CommandError> {
+pub(crate) fn main_window(app: &AppHandle) -> Result<WebviewWindow, CommandError> {
     app.get_webview_window("main")
         .ok_or_else(|| failed("the main window is not created yet"))
 }

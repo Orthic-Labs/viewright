@@ -1,5 +1,6 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod door_checks;
 mod window_checks;
 
 use rightkit_control::OwnerSession;
@@ -81,11 +82,24 @@ impl StartupExtension for DevEntry {
         match self.session {
             Some(_) => builder.plugin(
                 rightkit_control::builder("viewright")
+                    .readable_storage_keys(&["vr.settings.v1"])
                     .product_command("viewright.window_buttons", |app, _args| {
                         window_checks::buttons(app)
                     })
                     .product_command("viewright.window_commands", |app, _args| {
                         window_checks::commands(app)
+                    })
+                    .product_command("viewright.drafts", |app, args| {
+                        door_checks::drafts(app, &args)
+                    })
+                    .product_command("viewright.paste_from_board", |app, args| {
+                        door_checks::paste_from_board(app, &args)
+                    })
+                    .product_command("viewright.stage_board", |_app, args| {
+                        door_checks::stage_board(&args)
+                    })
+                    .product_command("viewright.forget_settings", |_app, _args| {
+                        door_checks::forget_settings()
                     })
                     .build(),
             ),
