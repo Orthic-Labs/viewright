@@ -12,7 +12,7 @@ Updated 23 December 2026. This page says what is true today. Open work lives in 
 ## Next, in this order
 
 1. RightKit publishes the named versions. This belongs to the RightKit chat.
-2. Refresh `pnpm-lock.yaml` and both Cargo locks once `rightkit-daemon` 0.9.11 and `@rightkit/app-update` 0.4.12 are published; the manifests already pin them.
+2. Refresh `pnpm-lock.yaml` and both Cargo locks once RightKit has published the versions the manifests pin; the last to move, on 23 December, were `rightkit-daemon` 0.9.11, `rightkit-child-process` 0.5.20, `rightkit-control` 0.6.13, `rightkit-qa-host` 0.1.1, `@rightkit/app-update` 0.4.12, `@rightkit/react-shell` 0.9.4 and `@rightkit/platform-ui` 0.4.7.
 3. Run `gate build . --workspace src-tauri`, then the journeys on the built app.
 4. Run the checks marked "not run" in [docs/qa/ACCEPTANCE.md](docs/qa/ACCEPTANCE.md): all of Windows, the upgrade from the published versions, printing and native menus.
 5. Package and publish when Adrian asks for the release.

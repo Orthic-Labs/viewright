@@ -57,7 +57,7 @@ rightkit-crash = { version = "=0.4.5", default-features = false, features = ["wi
 rightkit-tauri-shell = { version = "=0.8.23", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "license", "update", "update-license"] }
 rightkit-logs = "=0.4.7"
 rightkit-license = { version = "=0.3.6", features = ["client", "update-auth"] }
-rightkit-child-process = "=0.5.18"
+rightkit-child-process = "=0.5.20"
 rightkit-device = { version = "=0.5.3", features = ["license-client"] }
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
 # clock. Namespaces keep the existing item service names and Windows target format.
