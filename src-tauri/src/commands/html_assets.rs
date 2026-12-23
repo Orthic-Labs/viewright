@@ -190,9 +190,11 @@ mod tests {
 
     #[test]
     fn a_chosen_site_root_must_hold_the_open_document() {
-        let dir =
-            std::env::temp_dir().join(format!("viewright-chosen-root-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let started = std::time::SystemTime::UNIX_EPOCH
+            .elapsed()
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("viewright-chosen-root-{started}"));
         std::fs::create_dir_all(dir.join("site")).unwrap();
         std::fs::create_dir_all(dir.join("other")).unwrap();
         let root = std::fs::canonicalize(&dir).unwrap();
@@ -226,6 +228,5 @@ mod tests {
                 refused.display()
             );
         }
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

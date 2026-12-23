@@ -76,9 +76,11 @@ mod tests {
 
     /// What the service reads for a user who comes from an older ViewRight with these settings.
     fn read_after_update(name: &str, older: Map<String, Value>) -> Option<LegalRecord> {
-        let dir =
-            std::env::temp_dir().join(format!("viewright-legal-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let started = std::time::SystemTime::UNIX_EPOCH
+            .elapsed()
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("viewright-legal-{started}-{name}"));
         std::fs::create_dir_all(&dir).expect("temp folder");
         let document = Document::open_path(dir.join("legal-receipt.json"), "ViewRight")
             .expect("receipt document");
@@ -86,7 +88,11 @@ mod tests {
             .with_legacy_import(move || LEGACY_KEYS.record_in(&older));
         let first = service.read().expect("read");
         assert_eq!(service.read().expect("read again"), first);
-        let _ = std::fs::remove_dir_all(dir);
+        assert_eq!(
+            dir.join("legal-receipt.json").exists(),
+            first.is_some(),
+            "{name}: a receipt is written only for an acceptance that counts"
+        );
         first
     }
 
@@ -109,10 +115,13 @@ mod tests {
         let (version, hash) = (manifest.version(), manifest.documents_hash());
         let mut no_basis = older_settings(version, hash);
         no_basis.insert("legalEligibilityBasis".into(), Value::Null);
+        let mut date_only = older_settings(version, hash);
+        date_only.insert("legalAcceptedAt".into(), "2026-07-20".into());
         for (name, older) in [
             ("version", older_settings("viewright-2026-01-01-v1", hash)),
             ("hash", older_settings(version, "0000")),
             ("basis", no_basis),
+            ("date", date_only),
         ] {
             assert_eq!(read_after_update(name, older), None, "{name}");
         }
