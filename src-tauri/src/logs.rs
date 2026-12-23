@@ -31,13 +31,6 @@ fn load_persisted_enabled() -> bool {
     crate::settings_host::persisted_diagnostics_enabled()
 }
 
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
-        .unwrap_or(0)
-}
-
 /// The shell's native records: appended to the file before `setup`, through the runtime after it,
 /// under the persisted diagnostics choice.
 static LOG: NativeLog = NativeLog::new(
