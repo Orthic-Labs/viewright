@@ -1,18 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   SettingRow,
   SettingsGroup,
   licenseSection,
+  useLicenseBootstrap,
   type LicenseLabels,
 } from "@rightkit/settings-ui";
-import {
-  LicenseClientError,
-  isLicensed,
-  isPro,
-  licenseMessage,
-  type LicenseClient,
-  type LicenseView,
-} from "@rightkit/license";
+import { isLicensed, isPro, licenseMessage } from "@rightkit/license";
 import { openExternal } from "@rightkit/document-core/state/tauriBridge";
 import { UPDATE_LICENSE_URL, getLicenseClient } from "../../state/updateLicense";
 import { PublishedLicense } from "../publishedSections";
@@ -71,39 +65,8 @@ function licenseLabels(pro: boolean): LicenseLabels {
  * the view is the only state. Record: docs/rightkit-exceptions/M12.md#m12-update-license-block.
  */
 export function UpdateLicenseBlock() {
-  const [client, setClient] = useState<LicenseClient | null>(null);
-  const [view, setView] = useState<LicenseView | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    let stop: (() => void) | undefined;
-    void (async () => {
-      try {
-        const native = await getLicenseClient();
-        const first = await native.status();
-        if (cancelled) return;
-        setView(first);
-        setClient(native);
-        // The view only feeds this block's own notices and wording; the section follows the same
-        // events itself.
-        const release = await native.onChange(
-          (changed) => {
-            if (!cancelled) setView(changed);
-          },
-          () => undefined,
-        );
-        if (cancelled) release();
-        else stop = release;
-      } catch (error) {
-        if (!cancelled) setFailure(error instanceof LicenseClientError && error.message ? error.message : licenseMessage("unknown"));
-      }
-    })();
-    return () => {
-      cancelled = true;
-      stop?.();
-    };
-  }, []);
+  // The bootstrap resolves the native client, reads the first view and follows its changes until unmount.
+  const { client, view, setView, failure } = useLicenseBootstrap(getLicenseClient);
 
   const licensed = isLicensed(view);
   const pro = isPro(view);
