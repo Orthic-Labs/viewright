@@ -49,7 +49,7 @@ Until these are settled, results are from a signed test build, not from the inst
 
 `viewright-dev` is the app's own test entry: the real app plus the control service, never packaged or shipped. Checks on the Mac for this release used it. It replaced the WebDriver start-up check and the `dev-native` build, which were removed on 23 December 2026.
 
-The Rust journeys still launch a `qa-native` build, so that feature and `src-tauri/qa-e2e` stay until the journeys run through `viewright-dev` and it has run on Windows ([#393](https://github.com/bogusyogi/viewright/issues/393)). The test window-button and private-clipboard commands in `src-tauri/src` go with them.
+The Rust journeys still launch a `qa-native` build, so that feature and `src-tauri/qa-e2e` stay until every page has been run on `viewright-dev`, on the Mac and on Windows. The door runs no script in the page, so the pages themselves replace the Rust tests: [`qa/README.md`](qa/README.md) says how to run one ([#393](https://github.com/bogusyogi/viewright/issues/393)). The test window-button and private-clipboard commands in `src-tauri/src` go with them.
 
 ## What no journey covers
 

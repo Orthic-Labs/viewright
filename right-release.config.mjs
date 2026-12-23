@@ -160,6 +160,7 @@ export default {
       signingContract: "macos-developer-id-notarized-portable-v1",
       // rightkit#345: tauri build (macTriple) -> sign -> notarize+staple the .app -> branded DMG -> sign -> notarize.
       macPackage: {
+        universal: false,
         triple: macTriple,
         updater: true,
         cargoTargetRoot: true,
