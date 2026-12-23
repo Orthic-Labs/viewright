@@ -34,19 +34,9 @@ pub fn on_second_instance(app: &AppHandle, argv: &[String], _cwd: &str) {
 /// `open_url::handle_run_event` (lib.rs run loop). Register it before `app.run` so no cold-start
 /// event is buffered unseen.
 #[cfg(target_os = "macos")]
-pub fn register_open_url_handler(_app: &AppHandle) {
+pub fn register_open_url_handler(app: &AppHandle) {
+    let app = app.clone();
     rightkit_tauri_shell::open_url::on_open_url(move |_urls| {
-        activate_macos_foreground();
+        rightkit_tauri_shell::windows::activate_app(&app);
     });
-}
-
-/// Make the process frontmost: AppKit's regular activation policy plus an activation that ignores
-/// other applications. Runs on the main thread only (a no-op elsewhere).
-#[cfg(target_os = "macos")]
-fn activate_macos_foreground() {
-    if let Some(mtm) = objc2::MainThreadMarker::new() {
-        let application = objc2_app_kit::NSApplication::sharedApplication(mtm);
-        application.setActivationPolicy(objc2_app_kit::NSApplicationActivationPolicy::Regular);
-        application.activate();
-    }
 }

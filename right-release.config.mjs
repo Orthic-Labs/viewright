@@ -22,8 +22,8 @@ export default {
   // ViewRight test-control names that must never appear in a release binary. The release-switch
   // scan matches them as Latin-1 and UTF-16LE on top of its own registry.
   releaseSwitches: {
-    // Hand-off notes with probe programs; nothing under tasks/ is compiled or bundled. scripts/ cannot be
-    // listed: vite.config.ts imports scripts/lib, so its reads are inventoried in switches.json instead.
+    // Hand-off notes with probe programs; nothing under tasks/ is compiled or bundled. The reads
+    // in scripts/ are inventoried in switches.json.
     nonShipped: [
       { dir: "tasks", reason: "hand-off notes and probe programs; not compiled, bundled or referenced by any build step" },
     ],
@@ -85,7 +85,6 @@ export default {
       "src-tauri/tauri.macos.conf.json",
       "src-tauri/tauri.windows.conf.json",
       "legal/**",
-      "scripts/lib/target-root.mjs",
       "scripts/check-release-truth.mjs",
     ],
     exclude: [

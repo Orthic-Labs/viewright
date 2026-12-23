@@ -183,29 +183,14 @@ pub async fn open_linked_document(
 /// Re-grant a path that was just written by `write_document`/`write_document_base64` (save-as,
 /// duplicate, or DOCX save-as). Refuses any path that isn't in the recent-write ring, so this
 /// cannot be used as a general-purpose file-grant command.
-fn regrant_saved_target_impl(
-    broker: &PathBroker,
-    path: String,
-) -> Result<Option<String>, ViewRightError> {
-    let normalized = crate::path_broker::normalize_existing_file(&path).map_err(broker_error)?;
-    if !broker
-        .was_recently_written(&normalized)
-        .map_err(broker_error)?
-    {
-        return Err(ViewRightError::BrokerDenied(
-            "path was not just written by ViewRight; save it through ViewRight first".into(),
-        ));
-    }
-    broker
-        .grant_normalized(normalized)
-        .map(Some)
-        .map_err(broker_error)
-}
-
 #[tauri::command]
 pub fn regrant_saved_target(
     path: String,
     broker: State<PathBroker>,
 ) -> Result<Option<String>, ViewRightError> {
-    regrant_saved_target_impl(&broker, path)
+    crate::path_broker::normalize_existing_file(&path).map_err(broker_error)?;
+    broker
+        .regrant_saved_target(&path)
+        .map(Some)
+        .map_err(broker_error)
 }

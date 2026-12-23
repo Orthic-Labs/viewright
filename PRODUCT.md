@@ -273,7 +273,7 @@ without uploading files to the cloud, and without an account.
   icon vocabulary — matches HeardRight, so the Right suite shares one icon language; `regular` weight
   for chrome, `fill` for active states. Custom SVG is permitted only for product-specific concepts
   with no standard glyph (notably the per-format `FileTypeIcon` badges, which are a product feature
-  guarded by `scripts/check-filetype-icons.mjs`).
+  drawn once in RightKit).
 
 ### Search [code]
 

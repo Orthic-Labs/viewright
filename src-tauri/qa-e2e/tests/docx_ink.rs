@@ -4,7 +4,7 @@
 //! only counts when its element has a box, is visible and has a colour that is neither transparent
 //! nor page white. `textContent` alone passes text that paints nothing, which is the defect.
 //!
-//! Mirrors the `25-synthetic-wechat-like` fixture of scripts/lib/docx-corpus-fixtures.mjs. The package
+//! Mirrors the `25-synthetic-wechat-like` fixture of the former DOCX corpus. The package
 //! is generated at test time (stored-method ZIP, no zip crate), like tests/formats.rs. It is opened
 //! only; the scenario never edits or saves it.
 //!

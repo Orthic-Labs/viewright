@@ -51,18 +51,6 @@ impl PathBroker {
         self.0.grant_file(path).map_err(text)
     }
 
-    /// Grant every path that still resolves to an existing file; failures are dropped.
-    pub fn grant_existing_files<I, P>(&self, paths: I) -> Vec<String>
-    where
-        I: IntoIterator<Item = P>,
-        P: AsRef<Path>,
-    {
-        paths
-            .into_iter()
-            .filter_map(|p| self.grant_existing_file_path(p).ok())
-            .collect()
-    }
-
     pub fn grant_save_target_path(&self, path: impl AsRef<Path>) -> Result<String, String> {
         self.0.grant_save_target(path).map_err(text)
     }
@@ -102,8 +90,9 @@ impl PathBroker {
         self.0.record_write_target(path).map_err(text)
     }
 
-    pub fn was_recently_written(&self, path: &Path) -> Result<bool, String> {
-        self.0.was_recently_written(path).map_err(text)
+    /// Re-grant a path the app just wrote; any other path is refused.
+    pub fn regrant_saved_target(&self, path: &str) -> Result<String, String> {
+        self.0.regrant_saved_target(path).map_err(text)
     }
 
     /// Register a DB-stored path. It is canonicalized again, so older rows or platform spelling

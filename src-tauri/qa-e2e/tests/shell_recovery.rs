@@ -1,6 +1,6 @@
 //! Real-app QA of the main page's Content Security Policy on a qa-native build (issue 65). The policy
 //! in `tauri.conf.json` drops `unsafe-eval` and remote script sources, so the page itself must refuse
-//! both at run time, not only the build-time check in `scripts/check-csp.mjs`.
+//! both at run time.
 //!
 //! * `page_refuses_eval_and_remote_scripts`: `eval` and `new Function` throw in the page, and a script
 //!   element that points at a remote origin is blocked by a `securitypolicyviolation` and never loads.

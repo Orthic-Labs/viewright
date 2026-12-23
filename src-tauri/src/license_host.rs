@@ -16,14 +16,14 @@
 //! Tokens, keys and the updater endpoint never cross IPC: the renderer asks and is told.
 
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::Duration;
 
 use rightkit_credentials::{Config, GuardMode, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
 use rightkit_license::{
-    DeviceIdError, DeviceIdSource, LicenseClient, LicenseClientConfig, LicenseRequirement,
-    LicenseSetup, UpdateAuthConfig, UpdateAuthProvider,
+    LicenseClient, LicenseClientConfig, LicenseRequirement, LicenseSetup, UpdateAuthConfig,
+    UpdateAuthProvider,
 };
 use rightkit_tauri_shell::host::{HostServicesBuilder, ServiceTrust};
 use rightkit_tauri_shell::update::{
@@ -72,40 +72,11 @@ fn license_store(service: &str) -> Result<Store, String> {
     Ok(Store::open(config).interactive())
 }
 
-/// Gets or atomically creates the device id in the published credential-backed device store.
-fn get_or_create_device(store: Store, account: &str) -> Result<String, String> {
-    let credential = CredentialStore::new(store, account).map_err(|error| error.to_string())?;
-    DeviceService::new(credential)
-        .get_or_create()
-        .map_err(|error| error.message)
-}
-
 /// The device identity of this install: the bare id in ViewRight's keychain slot, created once.
-struct ViewRightDevice {
-    id: OnceLock<String>,
-}
-
-impl ViewRightDevice {
-    fn new() -> Self {
-        Self {
-            id: OnceLock::new(),
-        }
-    }
-}
-
-impl DeviceIdSource for ViewRightDevice {
-    fn device_id(&self) -> Result<String, DeviceIdError> {
-        if let Some(id) = self.id.get() {
-            return Ok(id.clone());
-        }
-        let store = license_store(DEVICE_SERVICE).map_err(|_| DeviceIdError)?;
-        let id = get_or_create_device(store, DEVICE_ACCOUNT).map_err(|_| DeviceIdError)?;
-        Ok(self.id.get_or_init(|| id).clone())
-    }
-
-    fn device_id_hash(&self) -> Result<String, DeviceIdError> {
-        Ok(rightkit_device::device_id_hash(&self.device_id()?))
-    }
+fn device() -> Result<DeviceService<CredentialStore>, String> {
+    CredentialStore::new(license_store(DEVICE_SERVICE)?, DEVICE_ACCOUNT)
+        .map(DeviceService::new)
+        .map_err(|error| error.to_string())
 }
 
 /// The licence directory beside the database: the client's operation lock, clock lock files and
@@ -167,7 +138,7 @@ fn update_auth_config() -> Result<UpdateAuthConfig, String> {
 fn build(app: &tauri::AppHandle) -> Result<(LicenseClient, UpdateHost), String> {
     let client = LicenseClient::new(
         LicenseSetup::configured(client_config(app)?),
-        Arc::new(ViewRightDevice::new()),
+        Arc::new(device()?),
     )
     .map_err(|error| format!("licence client could not start: {error:?}"))?;
     let policy = update_policy()?;

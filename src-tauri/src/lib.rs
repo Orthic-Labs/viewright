@@ -636,10 +636,13 @@ fn brokered_native_drop_payload(
         1.0
     };
     NativeDropPayload {
-        paths: broker.grant_existing_files(
+        paths: rightkit_tauri_shell::open_paths::grant_paths(
+            broker.upstream(),
             paths
                 .iter()
-                .filter(|path| rightkit_docs::files::is_openable_format(&path.to_string_lossy())),
+                .filter(|path| rightkit_docs::files::is_openable_format(&path.to_string_lossy()))
+                .cloned()
+                .collect(),
         ),
         position: NativeDropPosition {
             x: position.x / scale_factor,

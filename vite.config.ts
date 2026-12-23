@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { formatModuleGraph } from "./scripts/lib/formatModuleGraphPlugin.mjs";
 
 const packageJson = JSON.parse(
   readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
@@ -148,7 +147,6 @@ export default defineConfig({
     normalizeVendoredJsZipImports(),
     katexWoff2Only(),
     pdfjsWasmAssets(),
-    formatModuleGraph(),
   ],
   define: { __APP_VERSION__: JSON.stringify(packageJson.version) },
   clearScreen: false,

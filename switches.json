@@ -55,7 +55,7 @@
       "class": "S6",
       "channel": "env",
       "valueType": "int",
-      "anchor": "vite.config.ts:112",
+      "anchor": "vite.config.ts:113",
       "note": "Dev-server port. vite.config.ts is a build input, not part of the bundle."
     },
     {
@@ -63,7 +63,7 @@
       "class": "S6",
       "channel": "env",
       "valueType": "int",
-      "anchor": "vite.config.ts:112",
+      "anchor": "vite.config.ts:113",
       "note": "Dev-server port chosen by scripts/dev-tauri.mjs. Dev only."
     },
     {
@@ -75,44 +75,12 @@
       "note": "Windows dev-install expected path in the release config, and the Windows benchmark scripts' profile lookup. OS-provided; tooling only."
     },
     {
-      "name": "VIEWRIGHT_LIVE_BASE",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "enum",
-      "anchor": "scripts/check-live-commerce-routes.mjs:3",
-      "note": "Maintainer or QA script; not part of the bundle. Base URL the live-commerce route check probes."
-    },
-    {
       "name": "CARGO_TARGET_DIR",
       "class": "S6",
       "channel": "env",
       "valueType": "enum",
-      "anchor": "scripts/check-mac-file-associations.mjs:249",
-      "note": "Build output folder, set by the build tool. Read by the macOS file-association check and right-qa.config.mjs to find a built app; neither is part of the bundle."
-    },
-    {
-      "name": "VIEWRIGHT_BUILT_APP",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "enum",
-      "anchor": "scripts/check-mac-file-associations.mjs:245",
-      "note": "Maintainer or QA script; not part of the bundle. Built .app the macOS file-association check inspects."
-    },
-    {
-      "name": "NODE_OPTIONS",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "enum",
-      "anchor": "scripts/check-regression-guards.mjs:175",
-      "note": "Maintainer or QA script; not part of the bundle. Passed through to a child node process."
-    },
-    {
-      "name": "ComSpec",
-      "class": "S6",
-      "channel": "env",
-      "valueType": "enum",
-      "anchor": "scripts/dev-tauri-bench.mjs:143",
-      "note": "Maintainer or QA script; not part of the bundle. Windows shell used to spawn the dev benchmark."
+      "anchor": "right-qa.config.mjs:6",
+      "note": "Build output folder, set by the build tool. Read by right-qa.config.mjs to find a built app; not part of the bundle."
     },
     {
       "name": "RIGHTAPPS_API_URL",

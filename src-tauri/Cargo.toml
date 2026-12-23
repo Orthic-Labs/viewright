@@ -74,7 +74,7 @@ image = { version = "=0.25.10", default-features = false, features = ["png", "jp
 rightkit-logs = "=0.4.7"
 rightkit-license = { version = "=0.3.6", features = ["client", "update-auth"] }
 rightkit-child-process = "=0.5.18"
-rightkit-device = { version = "=0.5.3", features = ["credentials"] }
+rightkit-device = { version = "=0.5.3", features = ["license-client"] }
 # OS credential store (Keychain / Credential Manager) for the update license, device id and license
 # clock. Namespaces keep the existing item service names and Windows target format.
 rightkit-credentials = "=0.5.16"
