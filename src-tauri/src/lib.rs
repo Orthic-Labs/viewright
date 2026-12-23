@@ -31,7 +31,6 @@ mod workspace_host;
 use path_broker::PathBroker;
 use rightkit_document_workspace::markdown_resources::MarkdownAssetTransactions;
 use rightkit_document_workspace::Db;
-use rightkit_roots::mode;
 use rightkit_tauri_shell::clipboard::{ClipboardOptions, ImagePreference};
 use rightkit_tauri_shell::devtools::{ContentWebview, DevToolsPolicy};
 use rightkit_tauri_shell::harden::{Hardening, HardeningScript};
@@ -81,16 +80,6 @@ fn rightkit_native_qa_enabled() -> bool {
 #[cfg(feature = "qa-native")]
 fn rightkit_qa_hidden() -> bool {
     viewright_env::var("RIGHTKIT_QA_HIDDEN").as_deref() == Some("1")
-}
-
-/// The one startup line: `test mode: on, root <path>` or `test mode: off`. Printed only by builds
-/// that carry the QA surface.
-#[cfg(feature = "qa-native")]
-fn test_mode_status_line(mode: &mode::Mode) -> String {
-    match mode.test_root() {
-        Some(root) => format!("test mode: on, root {}", root.path().display()),
-        None => "test mode: off".to_string(),
-    }
 }
 
 /// The shell navigation policy for every ViewRight webview (see the call site in `run`).
@@ -191,21 +180,13 @@ pub fn run() {
 }
 
 fn run_with(extension: &dyn startup::StartupExtension) {
-    // Settle the app root first: decide test mode (a refused launch exits inside), then move an
+    // Settle the app root first (a refused launch exits inside), then move an
     // older install's data in. Nothing may write before this returns Ok: not the panic hook, the
     // log file, the database, a window, a plugin or a credential. On any error no store is opened.
     if let Err(error) = app_paths::prepare() {
         report_fatal_startup(&error.to_string());
         std::process::exit(1);
     }
-    let run_mode = mode::init_or_exit(&app_paths::APP);
-    if run_mode.is_test() {
-        if let Some(home) = app_paths::home_dir() {
-            logs::note_failure("test_home_not_created", std::fs::create_dir_all(home));
-        }
-    }
-    #[cfg(feature = "qa-native")]
-    eprintln!("ViewRight: {}", test_mode_status_line(run_mode));
 
     // Write panics into the structured log so they survive into the next launch's
     // diagnostics export. Every profile uses `panic = "unwind"`; this hook still records the
@@ -455,8 +436,6 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             .install(app.handle())?;
             logs::set_enabled(settings_host::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
-            #[cfg(feature = "qa-native")]
-            logs::record(test_mode_status_line(run_mode), rightkit_logs::Level::Info);
             // QA launches must be inspectable without the renderer-owned reveal path. Every other
             // build keeps its first-paint hidden-window behavior.
             #[cfg(feature = "qa-native")]

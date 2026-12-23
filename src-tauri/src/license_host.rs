@@ -6,8 +6,7 @@
 //! machine. This module supplies only what the packages cannot know (docs/rightkit-exceptions/M11.md):
 //!
 //! * the device id source over ViewRight's keychain slot,
-//! * the keychain namespaces and the updater public key,
-//! * when the published in-memory credential guard applies (debug and test builds).
+//! * the keychain namespaces and the updater public key.
 //!
 //! The update hosts, the artifact path, the updater feed and the release-status URL are not
 //! written here: `rightkit_license::suite_api` owns them (the Right Suite API contract) and the
@@ -19,7 +18,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use rightkit_credentials::{Config, GuardMode, Namespace, Store};
+use rightkit_credentials::{Config, Namespace, Store};
 use rightkit_device::{credentials::CredentialStore, DeviceService};
 use rightkit_license::{
     LicenseClient, LicenseClientConfig, LicenseRequirement, LicenseSetup, UpdateAuthConfig,
@@ -51,15 +50,6 @@ const UPDATE_TIMEOUT: Duration = Duration::from_secs(30);
 /// The only window that manages the licence or the update flow.
 const WINDOWS: [&str; 1] = ["main"];
 
-/// Whether this process keeps its credentials in the published in-memory store instead of the OS
-/// credential store (`rightkit_credentials::GuardMode::Deny`).
-///
-/// A `qa-native` build chooses at run time: memory only when `app_paths::is_test_run` says the process runs in test mode, the real
-/// keychain otherwise. Every other build uses the keychain.
-fn ephemeral_store() -> bool {
-    cfg!(feature = "qa-native") && crate::app_paths::is_test_run()
-}
-
 /// Each service uses the published namespace default: `service/account` on Windows
 /// & the same service and account separately on macOS.
 ///
@@ -68,8 +58,7 @@ fn ephemeral_store() -> bool {
 fn license_store(service: &str) -> Result<Store, String> {
     let namespace = Namespace::new(service)
         .map_err(|error| format!("could not open secure storage for {service}: {error}"))?;
-    let config = Config::new(namespace).guard_when(ephemeral_store(), GuardMode::Deny);
-    Ok(Store::open(config).interactive())
+    Ok(Store::open(Config::new(namespace)).interactive())
 }
 
 /// The device identity of this install: the bare id in ViewRight's keychain slot, created once.

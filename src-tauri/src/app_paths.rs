@@ -64,10 +64,6 @@ struct Storage {
     /// Keeps the run's suite alive for the process.
     _suite: Suite,
     root: AppRoot,
-    /// The home folder of an isolated run (resolved once in `prepare`), `None` when the user's real
-    /// home applies.
-    home: Option<PathBuf>,
-    mode: &'static mode::Mode,
 }
 
 static STORAGE: OnceLock<Result<Storage, StorageError>> = OnceLock::new();
@@ -126,59 +122,14 @@ pub(crate) fn prepare() -> Result<(), StorageError> {
 }
 
 fn resolve_storage() -> Result<Storage, StorageError> {
-    // Decides release or test once (exits on a refused test launch) before any store, log or
-    // credential exists. A build without the daemon `test-mode` feature (every ViewRight build) always answers release.
+    // Exits on a refused launch before any store, log or credential exists.
     let mode = mode::init_or_exit(&APP);
     let suite = mode::roots(&APP, mode)?.suite;
     let root = AppRoot::new(&suite, APP.dir_name())?;
-    let home = resolve_isolated_home(mode)?;
     Ok(Storage {
         _suite: suite,
         root,
-        home,
-        mode,
     })
-}
-
-/// The home folder of an isolated run, resolved once while the app root is settled, or `None` when
-/// the user's real home applies (a release run). Daemon `mode` stays the authority on whether this is
-/// a test run; the published `AppDirs` canonical QA branch (`RIGHTKIT_QA_DATA_DIR` with the runner
-/// binding, validated against the real per-user folders, `RIGHTKIT_QA_HOME` or ViewRight's historical
-/// `RIGHTKIT_VIEWRIGHT_QA_HOME` for a separate bound home) supplies the home. A refused override is an
-/// error, never a fallback to the real home.
-fn resolve_isolated_home(mode: &mode::Mode) -> Result<Option<PathBuf>, StorageError> {
-    if !mode.is_test() {
-        return Ok(None);
-    }
-    #[cfg(feature = "qa-native")]
-    {
-        use rightkit_fs::app_dirs::{AppDirs, AppId as FsAppId, Options, Os};
-        let app = FsAppId::new("ViewRight")
-            .with_qa_app_id("viewright")
-            .with_legacy_env(None, Some("RIGHTKIT_VIEWRIGHT_QA_HOME"));
-        let opts = Options::new(Os::current())
-            .dev(app_data_namespace() == "ViewRightDev")
-            .qa_overrides(mode.is_test());
-        let dirs = AppDirs::resolve_with_options(app, &opts).map_err(|error| {
-            StorageError::new(format!("ViewRight's test home is refused: {error}"))
-        })?;
-        if dirs.isolated {
-            return Ok(Some(dirs.home));
-        }
-    }
-    // No isolated home: a test run never falls back to a raw path or the real home.
-    Err(StorageError::new(
-        "ViewRight's test run has no isolated home (no validated QA root)",
-    ))
-}
-
-/// True for a test run (the daemon decided test mode); fails closed to true when the root could
-/// not be settled, so a real resource is never picked.
-pub(crate) fn is_test_run() -> bool {
-    match storage() {
-        Ok(storage) => storage.mode.is_test(),
-        Err(_) => true,
-    }
 }
 
 /// The app root folder itself (the per-user data folder joined with `ViewRight` or `ViewRightDev`),
@@ -187,20 +138,7 @@ pub(crate) fn root_path() -> Option<PathBuf> {
     root().ok().map(|root| root.root().to_path_buf())
 }
 
-/// The user's home folder, for the sidebar's Locations. Never the real home under test.
+/// The user's home folder, for the sidebar's Locations. `None` when the root could not be settled.
 pub(crate) fn home_dir() -> Option<PathBuf> {
-    let storage = storage().as_ref().ok()?;
-    match &storage.home {
-        Some(home) => Some(home.clone()),
-        None => dirs::home_dir(),
-    }
-}
-
-/// True when `home_dir` is not the user's real home (a test run, or a run that named its own). Fails
-/// closed: when the root could not be settled it answers true, so the real home is never listed.
-pub(crate) fn home_is_isolated() -> bool {
-    match storage().as_ref() {
-        Ok(storage) => storage.home.is_some(),
-        Err(_) => true,
-    }
+    root().ok().and_then(|_| dirs::home_dir())
 }

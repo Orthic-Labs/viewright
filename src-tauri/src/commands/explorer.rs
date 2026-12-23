@@ -17,7 +17,7 @@ pub async fn explorer_locations() -> Result<Vec<ExplorerLocation>, ViewRightErro
     blocking(|| {
         Ok(explorer::explorer_locations(&HomeLocation {
             home: crate::app_paths::home_dir(),
-            isolated: crate::app_paths::home_is_isolated(),
+            isolated: crate::app_paths::root().is_err(),
         }))
     })
     .await
