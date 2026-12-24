@@ -6,13 +6,15 @@ One app for Markdown, DOCX, HTML, images, and PDF — local-first, Windows and M
 
 *Screenshot from an earlier build.*
 
+Current state: the source on `main` is 0.1.167 and is not packaged or published. It cannot build until the RightKit versions it pins are published ([state.md](state.md)).
+
 ---
 
 ## What it is
 
 ViewRight is a native desktop document editor and viewer for Windows and Mac. It opens the formats you actually work with, without requiring a different app for each one.
 
-Platforms: a Windows x64 installer (NSIS) and a macOS DMG for Apple silicon. The next macOS build is for Apple silicon only; Intel Macs come back when ViewRight goes live. The published macOS 0.1.123 runs on both. This repository has no iOS, iPadOS, or Android build, and no release target for Linux.
+Platforms: a Windows x64 installer (NSIS) and a macOS DMG for Apple silicon. The everyday macOS build is for Apple silicon only, but the live update feed still serves Intel Macs (macOS 0.1.123), so the next macOS release also needs a separate Intel build ([state.md](state.md)). This repository has no iOS, iPadOS, or Android build, and no release target for Linux.
 
 | Format | Edit | View |
 |---|---|---|
@@ -58,7 +60,7 @@ ViewRight uses [Tauri](https://tauri.app), which means the installer ships only 
 - Crop, rotate, add text overlay, and export.
 
 **PDF**
-- Scanned pages (JBIG2, JPEG2000, color-managed) render natively.
+- Scanned and image-only pages render natively (JBIG2, JPEG2000, color-managed).
 - Thumbnails, outline / bookmarks, text layer, page rotation, zoom, print, and password support.
 - Restores your last scroll position when you reopen a file.
 - Edit PDF mode: click existing text to change it, or click to add new text, with font embedding. Edits are saved only after the result is verified; a failed save writes nothing.
@@ -84,7 +86,7 @@ No cloud service, no account, no analytics, and no remote telemetry. What the ap
 Local documents stay on the device. The app makes network requests only on these named paths:
 - Update checks: when you press Check for updates in Settings, and at launch only if you turn on Auto-check (off by default). They contact `api.orthiclabs.com` for the release manifest and release status. If the in-app update fails, the manual fallback points to the public installer on Cloudflare R2.
 - License activation and refresh: only after you enter a purchased license key. They send the key, the app version and a pseudonymous device identifier to `viewright.cc`.
-- Web content you point the app at: Open URL previews (any http or https address, including localhost), external links followed from a document (opened in a ViewRight web tab; right-click opens them in your browser), and remote images, scripts, styles or fonts referenced by Markdown, HTML or Interactive HTML content you open. Safe HTML preview injects a no-network content security policy.
+- Web content you point the app at: Open URL previews (any http or https address, including localhost), external links followed from a document (opened in a ViewRight web tab; right-click opens them in your browser), and remote images, scripts, styles or fonts referenced by Markdown, HTML or Interactive HTML content you open (remote Markdown images stay blocked until you allow their origin). Safe HTML preview injects a no-network content security policy.
 - Windows install: the installer downloads Microsoft's WebView2 bootstrapper if WebView2 is missing.
 
 Opening, editing, and saving your own local files does not require a network connection.
@@ -141,18 +143,18 @@ The following are under active consideration. Nothing here is a commitment.
 
 ## Repository layout
 
-- `src/` — the app: `main.tsx`, `workspace.ts`, screens (`src/app/`), settings pages (`src/settings/`), styles (`src/styles/`), theme and fonts (`src/theme/appearance.ts`), wording (`src/copy/`), license state (`src/state/updateLicense.ts`), Markdown glue (`src/documents/markdown/`), the PDF worker (`src/documents/pdf/pdfWorker.ts`).
+- `src/` — the app: `main.tsx`, `workspace.ts`, screens (`src/app/`), settings pages (`src/settings/`), styles (`src/styles/`), theme and fonts (`src/theme/appearance.ts`), wording (`src/copy/`), license state (`src/state/updateLicense.ts`), the PDF worker (`src/documents/pdf/pdfWorker.ts`).
 - `src-tauri/` — the Rust backend and Tauri config. `src/` holds `lib.rs`, `document_host.rs` (what the app tells the RightKit document host), `commands.rs` and `commands/` (file associations, print preview) and host modules; `cli/`, `env/` and `viewright-dev/` (QA entry point, never shipped); `tauri*.conf.json` per platform.
 - `rightkit/packages/` — in the RightKit repository, next to this checkout. The document workspace lives there: `document-workspace`, `document-core`, `markdown-editor`, `html-editor`, `docx-editor`, `pdf-ui`, `media-ui`, `settings-ui`, `license`, `app-update`, and the Rust crates `rightkit-document-workspace` (its `tauri_host` is the native document host), `rightkit-pdf`, `rightkit-ocr` and `rightkit-tauri-shell`. The app pins these packages in `package.json`. Their versions are merged on RightKit main but not yet published, so the app cannot build against them until they are ([state.md](state.md)).
 - `functions/` — thin Cloudflare functions: the updater manifest proxy and the retired checkout redirect. `workers/waitlist/` — the waitlist worker.
-- `legal/` — license, EULA, privacy notice and third-party notices. `shared/document_formats.tsv` — the format list. `scripts/` — release-truth check and QA consolidation check.
+- `legal/` — license, EULA, privacy notice and third-party notices. `shared/document_formats.tsv` — the format list. `scripts/` — release-truth check.
 - `docs/` — product and engineering docs. Start at [docs/README.md](docs/README.md).
 
 ---
 
 ## Checks
 
-Run these before you hand over a change:
+Run these before you hand over a change. Until the RightKit versions the manifests pin are published, `gate preflight .` fails on the lockfiles ([state.md](state.md)):
 
 ```bash
 pnpm exec tsc --noEmit                 # types, for frontend changes
@@ -171,8 +173,8 @@ Behaviour is tested by journeys on the real app: Go tests in `qa/go/journeys`, r
 (`viewright-site`, port 4212). Cloudflare provides DNS/proxy/CDN in front of Hetzner, not Cloudflare
 Pages hosting (removed). Do not use `wrangler pages deploy` for the site.
 
-**Licensing / checkout:** the unified RightApps API on Hetzner (PM2 process `rightsites-api`, port 3301, source in `rightsites/packages/api`), plus the shared
-license-gate Worker in the `rightapps` repo (not verified from this checkout).
+**Licensing / checkout:** the unified RightApps API on Hetzner (PM2 process `rightsites-composed`, port 3301, source in `rightsites/packages/rightsuite-api-server`), plus the shared
+license-gate Worker in `rightsites/workers/license-gate`.
 
 **Remaining standalone Cloudflare Workers (NOT site hosting):** `functions/releases/latest.json.ts`
 is a thin-proxy Worker still in the live request path forwarding the Tauri updater manifest to
@@ -200,4 +202,6 @@ constitute site hosting. The per-app license Workers (`functions/api/licenses/`)
 
 Proprietary. See [LICENSE.md](LICENSE.md).
 
-Copyright © 2026 Adrian D'Souza. All rights reserved. Not open source.
+Copyright (c) 2026 Adrian D'Souza. All rights reserved. This repository and the ViewRight application are proprietary software. The source code, binaries, design assets, documentation, product name, and branding are not open source.
+
+You may install and use ViewRight free of charge on devices you own or control, for personal or internal business use. Every feature of the app is included in free use. A paid license key additionally grants access to the paid update stream for the number of devices stated in the purchased plan. You may not copy, redistribute, publish, sublicense, sell, rent, host, reverse engineer, decompile, disassemble, modify, or create derivative works from ViewRight, except where applicable law does not allow those restrictions. Third-party components remain governed by their own licenses. ViewRight is provided "AS IS", without warranty of any kind.
