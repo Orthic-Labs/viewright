@@ -74,3 +74,5 @@ These rules date from 11 October 2026, when a test opened a person's own recent 
 
 All unit tests, browser journeys and the PDF benchmark were removed on 3 November 2026. What was deleted, and what replaced it, is recorded in git: `git show 6d6e9262:docs/TESTING.md` and the four `docs/TEST_*` files at the same commit.
 They were removed under a rule that no longer holds. One that covered real behavior or a past bug may come back where its code still exists.
+
+- 24 December 2026, `the_contract_lists_exactly_the_tools_the_program_serves` (`src-tauri/cli/src/main.rs`): the contract and the served commands now both come from `rightkit-agent-tools`, where the same check runs (`src/file_commands.rs`). The app pins its printed contract in `the_printed_contract_is_the_published_one`.

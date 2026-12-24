@@ -110,9 +110,9 @@ export function SidebarRail({
         <SidebarAppIcon />
       </div>
 
-      {menu === "new" && (
+      {menu === "new" && anchorRef.current && (
         <NewOpenMenu
-          anchor={anchorRef.current ?? undefined}
+          anchor={anchorRef.current}
           onClose={closeMenu}
           onNew={onNew}
           onOpenDialog={onOpenDialog}
@@ -120,9 +120,9 @@ export function SidebarRail({
           onOpenClipboard={onOpenClipboard}
         />
       )}
-      {menu === "recents" && (
+      {menu === "recents" && anchorRef.current && (
         <RecentsMenu
-          anchor={anchorRef.current ?? undefined}
+          anchor={anchorRef.current}
           onClose={closeMenu}
           recents={recents}
           onOpenRecent={(entry) => void onOpenRecent(entry)}

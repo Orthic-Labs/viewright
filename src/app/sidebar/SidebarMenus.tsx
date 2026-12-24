@@ -4,31 +4,14 @@
 // glass panel classes and the row look.
 import { useLatest } from "@rightkit/platform-ui/headless";
 import { useMemo } from "react";
-import { ContextMenu, type AnchorRect, type MenuItem } from "@rightkit/react-shell/react";
+import { ContextMenu, type MenuItem } from "@rightkit/react-shell/react";
 import { FileTypeIcon, recentMenuRows, type FileEntry } from "@rightkit/document-workspace";
 import { menuItemClass, menuPanelClass } from "./SidebarPrimitives";
-
-type Anchor = Element | AnchorRect;
 
 const MENU_SLOTS = {
   item: `${menuItemClass} [&.is-active]:bg-ink/50 [&.is-active]:text-paper [&.is-disabled]:cursor-default [&.is-disabled]:hover:bg-transparent`,
   separator: "my-1 h-px bg-line",
 };
-
-/**
- * The button a menu hangs off. Call sites pass `anchor` (the clicked button); without it the menu
- * finds its trigger by the label the rail / expanded header give it, which is already in the DOM
- * when the menu mounts.
- */
-const TRIGGERS = {
-  new: '[data-vr-sidebar] button[aria-label="New document"], [data-vr-sidebar="expanded"] .vr-x-new',
-  recents: '[data-vr-sidebar] button[aria-label="Recent files"]',
-};
-function triggerAnchor(kind: keyof typeof TRIGGERS): Anchor {
-  return (
-    document.querySelector(TRIGGERS[kind]) ?? { left: 0, top: 52, right: 0, bottom: 52 }
-  );
-}
 
 export function NewOpenMenu({
   anchor,
@@ -38,7 +21,7 @@ export function NewOpenMenu({
   onOpenUrl,
   onOpenClipboard,
 }: {
-  anchor?: Anchor;
+  anchor: Element;
   onClose: () => void;
   onNew: (format?: "txt" | "md" | "docx") => void;
   onOpenDialog: () => void;
@@ -61,7 +44,7 @@ export function NewOpenMenu({
   );
   return (
     <ContextMenu
-      anchor={anchor ?? triggerAnchor("new")}
+      anchor={anchor}
       placement="bottom-start"
       label="New document"
       width={176}
@@ -86,7 +69,7 @@ export function RecentsMenu({
   onOpenRecent,
   onClearRecents,
 }: {
-  anchor?: Anchor;
+  anchor: Element;
   onClose: () => void;
   recents: FileEntry[];
   onOpenRecent: (entry: FileEntry) => void;
@@ -108,7 +91,7 @@ export function RecentsMenu({
   const byId = useMemo(() => new Map(shown.map((r) => [`recent:${r.token}`, r])), [shown]);
   return (
     <ContextMenu
-      anchor={anchor ?? triggerAnchor("recents")}
+      anchor={anchor}
       placement="bottom-start"
       label="Recent files"
       width={256}

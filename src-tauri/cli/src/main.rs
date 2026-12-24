@@ -7,13 +7,12 @@
 //!
 //! Exit codes: 0 done, 1 state not reached, 2 refused or bad usage, 3 no result known.
 
-mod contract;
 mod files;
 
 use std::io::Write;
 
 fn run(args: &[String], out: &mut dyn Write) -> std::io::Result<i32> {
-    files::FILES.run_cli(files::NAMES, args, || Ok(contract::contract()), out)
+    files::FILES.run_cli(files::NAMES, files::DECLARATION, args, out)
 }
 
 fn main() {
@@ -37,21 +36,16 @@ mod tests {
         (code, serde_json::from_slice(&out).unwrap())
     }
 
+    /// Other programs read this output, so it is pinned to the byte.
     #[test]
-    fn the_contract_lists_exactly_the_tools_the_program_serves() {
-        let (code, printed) = call(&["contract", "--json"]);
-        assert_eq!(code, 0);
-        let mut listed: Vec<String> = printed["tools"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|tool| tool["name"].as_str().unwrap().to_string())
-            .filter(|name| name != "contract")
-            .collect();
-        listed.sort();
-        let mut served = files::FILES.dispatcher(files::NAMES).methods();
-        served.sort();
-        assert_eq!(listed, served);
+    fn the_printed_contract_is_the_published_one() {
+        let published = include_str!("contract.golden.txt")
+            .trim_end()
+            .replace("{version}", env!("CARGO_PKG_VERSION"));
+        let args = ["contract".to_string(), "--json".to_string()];
+        let mut out = Vec::new();
+        assert_eq!(run(&args, &mut out).unwrap(), 0);
+        assert_eq!(String::from_utf8(out).unwrap(), published);
     }
 
     #[test]

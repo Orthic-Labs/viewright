@@ -1,16 +1,14 @@
 import { useMemo, useRef } from "react";
-import { ContextMenu, type AnchorRect, type MenuItem } from "@rightkit/react-shell/react";
+import { ContextMenu, type MenuItem } from "@rightkit/react-shell/react";
 import { useSettings } from "@rightkit/document-core/settings/settings";
 import { documentThemes } from "@rightkit/document-core/settings/appearance";
 import { menuPanelClass, menuItemClass } from "../app/sidebar/SidebarPrimitives";
 
 // Auto is a two-tone light/dark pie; every theme is a pie of its ink / primary / paper.
 const AUTO_SWATCH = ["#F7F4EE", "#121417"];
-const TRIGGER = '[data-vr-sidebar="expanded"] button[aria-label="Theme"]';
 
 /** Compact theme menu from the sidebar footer. The interface font lives in Settings → Typography
- *  (a quick menu shouldn't restyle every control); "More settings…" opens the full panel.
- *  Call sites may pass `anchor` (the Theme button); otherwise the menu finds that button. */
+ *  (a quick menu shouldn't restyle every control); "More settings…" opens the full panel. */
 export function AppearanceMenu({
   onClose,
   onMore,
@@ -18,7 +16,7 @@ export function AppearanceMenu({
 }: {
   onClose: () => void;
   onMore: () => void;
-  anchor?: Element | AnchorRect;
+  anchor: Element;
 }) {
   const { settings, update } = useSettings();
   // `update` / `onMore` may change identity per render; items must not (exitMs treats a new items
@@ -49,7 +47,7 @@ export function AppearanceMenu({
 
   return (
     <ContextMenu
-      anchor={anchor ?? document.querySelector(TRIGGER) ?? { left: 8, top: window.innerHeight - 48, right: 248, bottom: window.innerHeight - 48 }}
+      anchor={anchor}
       placement="top-end"
       label="Theme"
       width={240}

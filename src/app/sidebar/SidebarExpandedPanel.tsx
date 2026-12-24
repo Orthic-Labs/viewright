@@ -150,9 +150,9 @@ export function SidebarExpandedPanel({
           <FolderOpen size={14} weight="regular" />
         </IconButton>
       </div>
-      {plusOpen && (
+      {plusOpen && plusButtonRef.current && (
         <NewOpenMenu
-          anchor={plusButtonRef.current ?? undefined}
+          anchor={plusButtonRef.current}
           onClose={() => setPlusOpen(() => false)}
           onNew={onNew}
           onOpenDialog={onOpenDialog}
@@ -263,9 +263,9 @@ export function SidebarExpandedPanel({
             <Palette size={14} weight="regular" />
           </IconButton>
         </div>
-        {appearanceOpen && (
+        {appearanceOpen && themeButtonRef.current && (
           <AppearanceMenu
-            anchor={themeButtonRef.current ?? undefined}
+            anchor={themeButtonRef.current}
             onClose={() => setAppearanceOpen(() => false)}
             onMore={onOpenSettings}
           />

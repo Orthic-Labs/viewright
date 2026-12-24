@@ -1,8 +1,8 @@
 //! The two file commands: `info` answers here, `open` is the running app's work. The command set,
-//! the open client and the path checks are `rightkit-agent-tools`; this file holds ViewRight's names
-//! and wording.
+//! the open client, the path checks and the published contract are `rightkit-agent-tools`; this file
+//! holds ViewRight's identity, names and wording.
 
-use rightkit_agent_tools::file_commands::{CliNames, FileCommands};
+use rightkit_agent_tools::file_commands::{CliDeclaration, CliNames, FileCommands};
 use rightkit_agent_tools::file_open::{OpenClient, Wording};
 use std::time::Duration;
 
@@ -40,6 +40,15 @@ pub const NAMES: CliNames = CliNames {
     program: "viewright-cli",
     version: env!("CARGO_PKG_VERSION"),
     product: "ViewRight",
+};
+
+pub const DECLARATION: CliDeclaration = CliDeclaration {
+    app: "viewright",
+    bundle_id: "app.viewright",
+    platforms: &["macos", "windows"],
+    contract_summary: "Print this tool list",
+    info_summary: "Format, size and modified time of a file, without opening the app",
+    open_summary: "Open a file in ViewRight, starting the app in the background when it is closed",
 };
 
 pub const FILES: FileCommands = FileCommands {
