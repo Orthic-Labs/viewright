@@ -1678,14 +1678,6 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
   }
 }
 
-/* Read-mode Markdown — the editor is non-editable, so hide its inline edit affordances (block
-   action clusters, the code-fence language chip, the image "Edit" trigger). */
-[data-vr-md-readonly] .vr-protected-block-actions,
-[data-vr-md-readonly] .vr-pm-code-fence__header,
-[data-vr-md-readonly] .vr-image-edit-trigger {
-  display: none;
-}
-
 /* Global reduced-motion reset (splits, panes, outline, tabs and smooth scroll), driven by the in-app
    Motion setting first: "reduce" always applies it, "full" opts out of the OS rule. */
 :root[data-motion="reduce"] *,
