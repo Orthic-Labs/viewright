@@ -8,14 +8,14 @@ import { ClipboardText } from "@phosphor-icons/react/dist/icons/ClipboardText";
 import { FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
 import { GlobeSimple } from "@phosphor-icons/react/dist/icons/GlobeSimple";
 import { NotePencil } from "@phosphor-icons/react/dist/icons/NotePencil";
-import { shortcutLabel } from "@rightkit/document-core/platform";
 import {
   FileTypeIcon,
   type FileEntry,
   keyShortcutsAttr,
   recentRowsFor,
   recentTimeBasis,
-  shortcutChord,
+  shortcutHint,
+  type DocumentShortcut,
 } from "@rightkit/document-workspace";
 
 export function StartPage({
@@ -47,7 +47,7 @@ export function StartPage({
           <StartAction
             primary
             label="Open…"
-            hint="Ctrl+O"
+            shortcut="open"
             onClick={onOpenDialog}
             icon={<FolderOpen size={15} weight="regular" aria-hidden />}
           />
@@ -56,14 +56,14 @@ export function StartPage({
         <div className="vr-start-quick mt-4">
           <StartAction
             label="New document"
-            hint="Ctrl+N"
+            shortcut="new"
             // Bare call — passing the click event through would land it in the format arg.
             onClick={() => onNew()}
             icon={<NotePencil size={15} weight="regular" aria-hidden />}
           />
           <StartAction
             label="Paste"
-            hint="Ctrl+Shift+V"
+            shortcut="openClipboard"
             onClick={onOpenClipboard}
             icon={<ClipboardText size={15} weight="regular" aria-hidden />}
           />
@@ -98,13 +98,13 @@ export function StartPage({
 function StartAction({
   icon,
   label,
-  hint,
+  shortcut,
   onClick,
   primary = false,
 }: {
   icon: ReactNode;
   label: string;
-  hint?: string;
+  shortcut?: DocumentShortcut;
   onClick: () => void;
   primary?: boolean;
 }) {
@@ -112,15 +112,15 @@ function StartAction({
     <button
       type="button"
       onClick={onClick}
-      title={hint ? `${label} (${shortcutLabel(shortcutChord(hint))})` : label}
-      aria-keyshortcuts={hint ? keyShortcutsAttr(hint) : undefined}
+      title={shortcut ? `${label} (${shortcutHint(shortcut)})` : label}
+      aria-keyshortcuts={shortcut ? keyShortcutsAttr(shortcut) : undefined}
       className={`vr-press vr-focus ${primary ? "vr-start-primary" : "vr-start-quiet"}`}
     >
       {icon}
       {label}
-      {hint ? (
+      {shortcut ? (
         <kbd aria-hidden className="vr-start-kbd">
-          {shortcutLabel(shortcutChord(hint))}
+          {shortcutHint(shortcut)}
         </kbd>
       ) : null}
     </button>
@@ -140,7 +140,11 @@ function RecentRow({ entry, onOpen }: { entry: FileEntry; onOpen: () => void }) 
     >
       {/* The icon carries its own role="img"+label; the button's aria-label already names the file. */}
       <span aria-hidden className="vr-recent-tile">
-        <FileTypeIcon format={entry.format} path={entry.displayPath ?? entry.displayName} size={16} />
+        <FileTypeIcon
+          format={entry.format}
+          path={entry.displayPath ?? entry.displayName}
+          size={16}
+        />
       </span>
       <span className="vr-recent-name">{entry.displayName}</span>
       <span className="vr-recent-path">{entry.displayPath}</span>

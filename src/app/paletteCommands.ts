@@ -18,13 +18,13 @@ import { FilePdf } from "@phosphor-icons/react/dist/icons/FilePdf";
 import { Printer } from "@phosphor-icons/react/dist/icons/Printer";
 import { Eye } from "@phosphor-icons/react/dist/icons/Eye";
 import { Code } from "@phosphor-icons/react/dist/icons/Code";
-import { shortcutLabel } from "@rightkit/document-core/platform";
 import { themeById } from "@rightkit/document-core/settings/themes";
 import {
   FileTypeIcon,
   type PaletteCommandId,
   type PaletteEntry,
   type PaletteItem,
+  shortcutHint,
 } from "@rightkit/document-workspace";
 
 /** The palette's section headings, in the order they are listed. */
@@ -52,28 +52,38 @@ const LOOKS: { [K in PaletteCommandId]: (entry: PaletteEntry<K>) => Look } = {
     icon: createElement(FileTypeIcon, { format: e.format, path: e.path, size: 24 }),
     group: DOCUMENTS,
   }),
-  recent: (e) => ({ label: e.title, hint: "recent", icon: ic(ClockCounterClockwise), group: DOCUMENTS }),
-  new: () => command("New text document", FilePlus, shortcutLabel("mod+n")),
-  open: () => command("Open file…", FolderOpen, shortcutLabel("mod+o")),
+  recent: (e) => ({
+    label: e.title,
+    hint: "recent",
+    icon: ic(ClockCounterClockwise),
+    group: DOCUMENTS,
+  }),
+  new: () => command("New text document", FilePlus, shortcutHint("new")),
+  open: () => command("Open file…", FolderOpen, shortcutHint("open")),
   "open-url": () => command("Open URL…", GlobeSimple, "web"),
-  reopen: () => command("Reopen closed tab", ArrowClockwise, shortcutLabel("mod+shift+t")),
+  reopen: () => command("Reopen closed tab", ArrowClockwise, shortcutHint("reopenClosed")),
   settings: () => command("Settings", Gear),
-  shortcuts: () => command("Keyboard shortcuts", Keyboard, "?"),
+  shortcuts: () => command("Keyboard shortcuts", Keyboard, shortcutHint("help")),
   contrast: (e) => command(`Contrast: ${e.high ? "Normal" : "High"}`, CircleHalf, "typography"),
   wrap: (e) => command(`Word wrap: ${e.on ? "Off" : "On"}`, TextAlignLeft, "editor"),
   theme: (e) => command(`Theme: ${themeById(e.themeId).name}`, Palette, "theme"),
   "copy-contents": () => command("Copy document contents", Copy, "clipboard"),
-  "copy-rendered": () => command("Copy rendered Markdown (for sharing)", ClipboardText, "clipboard"),
+  "copy-rendered": () =>
+    command("Copy rendered Markdown (for sharing)", ClipboardText, "clipboard"),
   "copy-as-markdown": () => command("Copy as Markdown", ClipboardText, "clipboard"),
   duplicate: () => command("Duplicate as draft", Copy, "new copy"),
   "export-html": () => command("Export as HTML…", Export, "markdown"),
   "export-txt": () => command("Export as plain text…", Export, "markdown"),
   "toggle-edit": (e) =>
-    command(e.editing ? "Done editing" : "Edit this document", PencilSimple, shortcutLabel("mod+e")),
-  save: () => command("Save", FloppyDisk, shortcutLabel("mod+s")),
-  saveas: () => command("Save As…", FloppyDisk, shortcutLabel("mod+shift+s")),
+    command(
+      e.editing ? "Done editing" : "Edit this document",
+      PencilSimple,
+      shortcutHint("toggleEdit"),
+    ),
+  save: () => command("Save", FloppyDisk, shortcutHint("save")),
+  saveas: () => command("Save As…", FloppyDisk, shortcutHint("saveAs")),
   "save-as-pdf": () => command("Save as PDF…", FilePdf),
-  print: () => command("Print", Printer, shortcutLabel("mod+p")),
+  print: () => command("Print", Printer, shortcutHint("print")),
   "view-interactive": () => command("View: Interactive", Eye),
   "view-safe": () => command("View: Safe", Eye),
   "view-preview": () => command("View: Preview", Eye),

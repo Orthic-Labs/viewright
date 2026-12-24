@@ -1,11 +1,10 @@
 import type { ComponentProps, ReactNode } from "react";
 import { PencilSimple } from "@phosphor-icons/react/dist/icons/PencilSimple";
-import { shortcutLabel } from "@rightkit/document-core/platform";
 import { DocBarSlotContext } from "@rightkit/document-core/app/shell/docBar";
 import { BlockDraftProvider } from "@rightkit/document-core/app/BlockDraftContext";
 import { baseName } from "@rightkit/document-core/documents/types";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";
-import { contentPlaneState, tabDomId } from "@rightkit/document-workspace";
+import { contentPlaneState, tabDomId, shortcutHint } from "@rightkit/document-workspace";
 import { DocumentTools } from "./shell/DocumentTools";
 import { InfoInspector } from "./shell/InfoInspector";
 import { StartPage } from "./shell/StartPage";
@@ -145,8 +144,8 @@ export function DocumentPane(p: DocumentPaneProps) {
                   data-vr-edit-toggle={p.editing ? "done" : "edit"}
                   title={
                     p.editing
-                      ? `Finish editing (${shortcutLabel("mod+e")})`
-                      : `Edit this document (${shortcutLabel("mod+e")})`
+                      ? `Finish editing (${shortcutHint("toggleEdit")})`
+                      : `Edit this document (${shortcutHint("toggleEdit")})`
                   }
                   onClick={p.onToggleEdit}
                   className="vr-press vr-focus"

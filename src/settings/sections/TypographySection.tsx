@@ -1,6 +1,7 @@
 import { SegmentedControl } from "@rightkit/react-shell/react";
 import { SettingRow, SettingsGroup } from "@rightkit/settings-ui";
 import { fontSizes } from "@rightkit/document-core/settings/appearance";
+import { READING_LINE_HEIGHT } from "@rightkit/document-core/settings/readingLimits";
 import { useSettings } from "@rightkit/document-core/settings/settings";
 import {
   effectiveMarkdownReading,
@@ -88,9 +89,7 @@ export function TypographySection() {
           <input
             type="range"
             aria-label="Reading line height"
-            min={1.3}
-            max={2.1}
-            step={0.05}
+            {...READING_LINE_HEIGHT}
             value={settings.lineHeight}
             // A drag fires onChange on every pixel of movement; the settings store applies each change
             // optimistically, serialises the native commits, and applyTokens skips unchanged variables.

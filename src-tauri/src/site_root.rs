@@ -52,24 +52,11 @@ pub(crate) fn policy() -> &'static SitePolicy {
     POLICY.get_or_init(|| SitePolicy::default().marker(SITE_ROOT_MARKER))
 }
 
-/// Containment policy of relative links, assets and scripts: the upstream credential deny list
-/// plus the dotfiles `is_safe_relative_document_link` already refused.
-pub(crate) fn asset_policy() -> &'static SitePolicy {
-    static POLICY: OnceLock<SitePolicy> = OnceLock::new();
-    POLICY.get_or_init(|| {
-        SitePolicy::default()
-            .deny(".gitignore")
-            .deny(".gitattributes")
-            .deny(".editorconfig")
-    })
-}
-
 /// Serve a `viewright-site://localhost/<token>/<relative path>` request.
 ///
 /// Validation (token resolution, containment, MIME, stat, range parsing) is cheap and stays on the
-/// calling thread; only the body read moves to a worker thread, matching
-/// [`crate::binary_stream::serve_token_request`]. `respond` is generic so this is unit-testable
-/// without a live Tauri app.
+/// calling thread; only the body read moves to a worker thread. `respond` is generic so this is
+/// unit-testable without a live Tauri app.
 pub fn serve_site_request<F>(broker: &PathBroker, request: &Request<Vec<u8>>, respond: F)
 where
     F: FnOnce(Response<Vec<u8>>) + Send + 'static,

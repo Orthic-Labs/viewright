@@ -10,7 +10,12 @@ import { Palette } from "@phosphor-icons/react/dist/icons/Palette";
 import { FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
 import { ArrowLeft } from "@phosphor-icons/react/dist/icons/ArrowLeft";
 import { IconButton } from "@rightkit/react-shell/react";
-import { pathBase, pathFolder, resizeSidebarFromKey, useSidebarExpandedPanelModel } from "@rightkit/document-workspace";
+import {
+  folderSearch,
+  pathBase,
+  resizeSidebarFromKey,
+  useSidebarExpandedPanelModel,
+} from "@rightkit/document-workspace";
 import { AppearanceMenu } from "../../settings/AppearanceMenu";
 import type { SidebarProps } from "../Sidebar";
 import { PanelIcon, PlusIcon } from "./SidebarIcons";
@@ -56,7 +61,10 @@ export function SidebarExpandedPanel({
   SIDEBAR_MIN_WIDTH: number;
   SIDEBAR_MAX_WIDTH: number;
 }): ReactNode {
-  const activeFolder = activePath ? pathFolder(activePath) : null;
+  const { canSearchFolder, searchFolder: searchActiveFolder } = folderSearch(
+    activePath,
+    onSearchFolder,
+  );
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const leaveSearch = () => {
     onSearchFolder(null);
@@ -92,13 +100,15 @@ export function SidebarExpandedPanel({
       >
         {titlebarSlot && <div className="mr-auto flex min-w-0 items-center">{titlebarSlot}</div>}
         <IconButton
-          label={activeFolder ? "Search text in this folder" : "Open a document to search its folder"}
-          data-vr-tooltip={activeFolder ? "Search text in this folder" : "Open a document to search its folder"}
+          label={
+            canSearchFolder ? "Search text in this folder" : "Open a document to search its folder"
+          }
+          data-vr-tooltip={
+            canSearchFolder ? "Search text in this folder" : "Open a document to search its folder"
+          }
           data-vr-tooltip-side="bottom"
-          disabled={!activeFolder}
-          onClick={() => {
-            if (activeFolder) onSearchFolder(activeFolder);
-          }}
+          disabled={!canSearchFolder}
+          onClick={() => searchActiveFolder()}
           className={HEADER_BTN}
         >
           <MagnifyingGlass size={14} weight="regular" aria-hidden />
@@ -202,21 +212,21 @@ export function SidebarExpandedPanel({
           </div>
         </div>
       ) : (
-      <ExplorerSections
-        searchQuery={searchQuery}
-        activePath={activePath}
-        openPaths={openPaths}
-        recents={recents}
-        pinnedPaths={pinnedPaths}
-        pinnedEntries={pinnedEntries}
-        onActivate={onActivate}
-        onOpenRecent={onOpenRecent}
-        onOpenPath={onOpenPath}
-        onTogglePin={onTogglePin}
-        onTogglePinDir={onTogglePinDir}
-        onClearRecents={onClearRecents}
-        onSearchDir={(path) => onSearchFolder(path)}
-      />
+        <ExplorerSections
+          searchQuery={searchQuery}
+          activePath={activePath}
+          openPaths={openPaths}
+          recents={recents}
+          pinnedPaths={pinnedPaths}
+          pinnedEntries={pinnedEntries}
+          onActivate={onActivate}
+          onOpenRecent={onOpenRecent}
+          onOpenPath={onOpenPath}
+          onTogglePin={onTogglePin}
+          onTogglePinDir={onTogglePinDir}
+          onClearRecents={onClearRecents}
+          onSearchDir={(path) => onSearchFolder(path)}
+        />
       )}
 
       {/* Footer — wordmark on the left, settings + appearance as icon buttons on the right. */}

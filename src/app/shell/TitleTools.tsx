@@ -5,8 +5,7 @@ import { CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
 import { Info } from "@phosphor-icons/react/dist/icons/Info";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";
-import { shortcutLabel } from "@rightkit/document-core/platform";
-import { useTabDirty } from "@rightkit/document-workspace";
+import { useTabDirty, shortcutHint } from "@rightkit/document-workspace";
 
 export interface TitleToolsProps {
   doc: LoadedDocument;
@@ -32,7 +31,7 @@ function TitleToolsImpl(p: TitleToolsProps) {
         type="button"
         aria-label="Find in document"
         aria-pressed={p.findOpen}
-        title={`Find (${shortcutLabel("mod+f")})`}
+        title={`Find (${shortcutHint("find")})`}
         disabled={!p.canFind}
         onClick={p.onToggleFind}
         className="vr-title-tool vr-press vr-focus"
@@ -63,7 +62,7 @@ function SaveState({ doc, dirtyHint, isDirty, subscribeDirty, onSave }: TitleToo
         <button
           type="button"
           onClick={onSave}
-          title={`Save (${shortcutLabel("mod+s")})`}
+          title={`Save (${shortcutHint("save")})`}
           aria-label="Unsaved changes. Save"
           className="vr-save vr-press vr-focus"
         >

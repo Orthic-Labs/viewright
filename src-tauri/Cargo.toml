@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [build-dependencies]
 viewright-env = { path = "env" }
+rightkit-build-script = "=0.1.0"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
@@ -34,9 +35,8 @@ tauri-plugin-process = "2.4.0"
 # The OCR it brings is OS-native only (Apple Vision / Windows.Media.Ocr): no ONNX fallback, no models.
 rightkit-document-workspace = { version = "=0.4.1", features = ["docs-backend", "remote-images", "tauri-host"] }
 rightkit-roots = "=0.3.6"
-# The local service behind `viewright-cli open` (src/command_service.rs).
+# The local service behind `viewright-cli open` (src/document_host.rs).
 rightkit-agent-tools = { version = "=0.4.12", default-features = false }
-rightkit-daemon = "=0.9.12"
 # The native legal receipt document (`legal_host.rs`); the shell takes `Document` from it but does not re-export it.
 rightkit-app-settings = { version = "=0.4.7", default-features = false }
 # Document format table and encoding-faithful text IO.

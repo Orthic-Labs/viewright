@@ -6,7 +6,7 @@
     "entrypoints": [
       "src-tauri/cli/src/main.rs#main",
       "src-tauri/cli/src/contract.rs#contract",
-      "src-tauri/src/command_service.rs#start"
+      "src-tauri/src/document_host.rs#OPEN_SERVICE"
     ]
   }
 }

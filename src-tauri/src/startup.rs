@@ -11,8 +11,6 @@ pub use rightkit_tauri_shell::startup_extension::{
     Builder, NoExtension, Presentation, StartupExtension,
 };
 
-pub(crate) use rightkit_tauri_shell::startup_extension::hidden;
-
 /// Start the app and return when it ends. The first call wins.
 pub fn start(extension: &dyn StartupExtension) {
     if !startup_extension::begin_session(extension) {

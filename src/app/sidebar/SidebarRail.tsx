@@ -1,14 +1,13 @@
 // The collapsed sidebar: a thin always-visible rail fused with the titlebar, so the everyday
 // actions never move into the tab strip. Top: expand, New (format/open menu), Recent. Middle:
 // pinned files (one tap opens). Bottom: Settings. Open documents stay in the titlebar tabs.
-import { useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { IconButton } from "@rightkit/react-shell/react";
 import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
 import { FolderSimple } from "@phosphor-icons/react/dist/icons/FolderSimple";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import type { DocFormat } from "@rightkit/document-core/documents/types";
-import { shortcutLabel } from "@rightkit/document-core/platform";
-import { FileTypeIcon, pathFolder } from "@rightkit/document-workspace";
+import { FileTypeIcon, shortcutHint, useSidebarRailModel } from "@rightkit/document-workspace";
 import type { SidebarProps } from "../Sidebar";
 import { ClockIcon, PanelIcon, PlusIcon } from "./SidebarIcons";
 import { SidebarAppIcon } from "./SidebarAppIcon";
@@ -34,12 +33,8 @@ export function SidebarRail({
   setOpen: (open: boolean) => void;
   onSearchFolder: (folder: string | null) => void;
 }): ReactNode {
-  const [menu, setMenu] = useState<"new" | "recents" | null>(null);
-  const anchorRef = useRef<HTMLElement | null>(null);
-  const toggle = (which: "new" | "recents", button: HTMLElement) => {
-    anchorRef.current = button;
-    setMenu((m) => (m === which ? null : which));
-  };
+  const rail = useSidebarRailModel({ activePath, setOpen, onSearchFolder, onOpenPath });
+  const { menu, anchorRef, closeMenu } = rail;
 
   return (
     <aside
@@ -52,30 +47,29 @@ export function SidebarRail({
       <div data-tauri-drag-region className="h-[52px] w-full shrink-0" />
       <div className="flex flex-col items-center gap-1">
         <RailButton
-          label={`Show sidebar (${shortcutLabel("mod+\\")})`}
+          label={`Show sidebar (${shortcutHint("toggleSidebar")})`}
           onClick={() => setOpen(true)}
         >
           <PanelIcon />
         </RailButton>
         <RailButton
           label="Search text in this folder"
-          disabled={!activePath}
-          onClick={() => {
-            const folder = activePath ? pathFolder(activePath) : null;
-            if (!folder) return;
-            onSearchFolder(folder);
-            setOpen(true);
-          }}
+          disabled={!rail.canSearchFolder}
+          onClick={rail.searchFolder}
         >
           <MagnifyingGlass size={16} weight="regular" aria-hidden />
         </RailButton>
-        <RailButton label="New document" expanded={menu === "new"} onClick={(button) => toggle("new", button)}>
+        <RailButton
+          label="New document"
+          expanded={menu === "new"}
+          onClick={(button) => rail.toggleMenu("new", button)}
+        >
           <PlusIcon />
         </RailButton>
         <RailButton
           label="Recent files"
           expanded={menu === "recents"}
-          onClick={(button) => toggle("recents", button)}
+          onClick={(button) => rail.toggleMenu("recents", button)}
         >
           <ClockIcon />
         </RailButton>
@@ -95,11 +89,7 @@ export function SidebarRail({
                   key={pin.path}
                   label={pin.displayName}
                   current={pin.path === activePath}
-                  onClick={() => {
-                    // A pinned folder needs the explorer to browse it; a file opens directly.
-                    if (isDir) setOpen(true);
-                    else onOpenPath(pin.path);
-                  }}
+                  onClick={() => rail.openPinned(pin)}
                 >
                   {isDir ? (
                     <FolderSimple size={16} weight="regular" aria-hidden />
@@ -123,7 +113,7 @@ export function SidebarRail({
       {menu === "new" && (
         <NewOpenMenu
           anchor={anchorRef.current ?? undefined}
-          onClose={() => setMenu(null)}
+          onClose={closeMenu}
           onNew={onNew}
           onOpenDialog={onOpenDialog}
           onOpenUrl={onOpenUrl}
@@ -133,7 +123,7 @@ export function SidebarRail({
       {menu === "recents" && (
         <RecentsMenu
           anchor={anchorRef.current ?? undefined}
-          onClose={() => setMenu(null)}
+          onClose={closeMenu}
           recents={recents}
           onOpenRecent={(entry) => void onOpenRecent(entry)}
           onClearRecents={onClearRecents}

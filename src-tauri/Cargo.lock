@@ -6521,7 +6521,6 @@ dependencies = [
  "rightkit-child-process",
  "rightkit-crash",
  "rightkit-credentials",
- "rightkit-daemon",
  "rightkit-db",
  "rightkit-device",
  "rightkit-docs",
@@ -6558,7 +6557,6 @@ dependencies = [
  "rightkit-child-process",
  "rightkit-daemon",
  "rightkit-docs",
- "rightkit-job-queue",
  "rightkit-sidecar",
  "serde_json",
 ]

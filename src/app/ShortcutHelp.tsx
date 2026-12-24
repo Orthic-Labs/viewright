@@ -1,57 +1,57 @@
 import { ShortcutHelp as ShellShortcutHelp } from "@rightkit/react-shell/react";
 import { useShortcutHelpModel, type ShortcutHelpGroup } from "@rightkit/document-workspace";
 
-// Single source of truth for the discoverable shortcuts. Mirrors useGlobalShortcuts + the source
-// editor keymap so the overlay can't silently drift from the real bindings.
+// What the overlay lists, in ViewRight's words. The keys come from RightKit's shortcut table.
 const GROUPS: ShortcutHelpGroup[] = [
   {
     title: "Files & tabs",
     items: [
-      ["Ctrl N", "New text document"],
-      ["Ctrl T", "New tab"],
-      ["Ctrl O", "Open file…"],
-      ["Ctrl W", "Close tab"],
-      ["Ctrl Shift T", "Reopen closed tab"],
-      ["Ctrl Tab", "Next tab"],
-      ["Ctrl Shift Tab", "Previous tab"],
-      ["Ctrl 1–9", "Jump to tab (9 = last)"],
-      ["Ctrl Shift A", "Show all tabs"],
-      ["Ctrl E", "Edit, or finish editing"],
-      ["Ctrl \\", "Toggle sidebar"],
+      ["new", "New text document"],
+      ["newTab", "New tab"],
+      ["open", "Open file…"],
+      ["openClipboard", "Open the clipboard"],
+      ["close", "Close tab"],
+      ["reopenClosed", "Reopen closed tab"],
+      ["nextTab", "Next tab"],
+      ["previousTab", "Previous tab"],
+      ["jumpToTab", "Jump to tab (9 = last)"],
+      ["tabOverview", "Show all tabs"],
+      ["toggleEdit", "Edit, or finish editing"],
+      ["toggleSidebar", "Toggle sidebar"],
+      ["reload", "Reload from disk"],
     ],
   },
   {
     title: "Edit & save",
     items: [
-      ["Ctrl S", "Save"],
-      ["Ctrl Shift S", "Save as…"],
-      ["Ctrl P", "Print"],
-      ["Ctrl F", "Find"],
-      ["F3", "Find next"],
-      ["Shift F3", "Find previous"],
-      ["Ctrl H", "Replace"],
-      ["Alt Z", "Toggle word wrap"],
+      ["save", "Save"],
+      ["saveAs", "Save as…"],
+      ["print", "Print"],
+      ["printActualSize", "Print image at actual size"],
+      ["find", "Find"],
+      ["findAgain", "Find (again)"],
+      ["findNext", "Find next"],
+      ["findPrevious", "Find previous"],
+      ["replace", "Replace"],
+      ["wordWrap", "Toggle word wrap"],
     ],
   },
   {
     title: "View",
     items: [
-      ["Ctrl 0", "Reset font size"],
-      ["Ctrl Scroll", "Zoom document"],
-      ["Ctrl Shift F", "Distraction-free reading"],
-      ["Ctrl Shift P", "Command palette"],
-      ["?", "This help"],
-      ["Esc", "Close find / dialog / help"],
+      ["resetZoom", "Reset font size"],
+      ["zoomScroll", "Zoom document"],
+      ["distractionFree", "Distraction-free reading"],
+      ["commandPalette", "Command palette"],
+      ["help", "This help"],
+      ["dismiss", "Close find / dialog / help"],
     ],
   },
   {
     title: "Inspect",
     items: [
-      // Authored as Ctrl+Alt+I so it renders as ⌘ ⌥ I on macOS — the chord every Mac browser uses.
-      // The handler also accepts Ctrl+Shift+I (the Windows/Linux convention). Preview frames own
-      // both inspect paths; the host app surrounding shell always consumes them without opening.
-      ["Ctrl Alt I", "Open HTML devtools"],
-      ["F12", "Open HTML devtools"],
+      ["devtools", "Open HTML devtools"],
+      ["devtoolsKey", "Open HTML devtools"],
     ],
   },
 ];
@@ -70,7 +70,12 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   const { registry, host } = useShortcutHelpModel(GROUPS, "Keyboard shortcuts");
   return (
     <div ref={host} className="contents">
-      <ShellShortcutHelp registry={registry} onClose={onClose} title="Keyboard shortcuts" slots={SLOTS} />
+      <ShellShortcutHelp
+        registry={registry}
+        onClose={onClose}
+        title="Keyboard shortcuts"
+        slots={SLOTS}
+      />
     </div>
   );
 }

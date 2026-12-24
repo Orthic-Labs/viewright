@@ -51,12 +51,6 @@ pub fn install(app: &AppHandle<Wry>) -> Result<(), String> {
     }
     config.max_file_bytes = MAX_LOG_BYTES;
     config.queue_capacity = WRITER_QUEUE;
-    // The shell's suite fragments are path, root, url, query, text, output; keep ViewRight's
-    // earlier `html` fragment so a bundle never carries a document body field.
-    config
-        .redaction
-        .additional_key_fragments
-        .insert("html".to_string());
     LOG.install(app, config)
 }
 

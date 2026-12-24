@@ -115,123 +115,98 @@ function DocumentRouterTableImpl({
           sideIndex,
           visible,
           sideGeometry,
+          paneStyle,
           hasRendered,
           isLive,
           isPaintWarm,
         }) => {
           const gated = paneGatedProps({ isActive, markdownOwnsScroll }, gateProps);
           return (
-          <Fragment key={key}>
-          <div
-            // Hide inactive panes with VISIBILITY, never `display:none`: WebView2/Chromium reloads a
-            // srcdoc iframe when its subtree goes display:none→visible (the React component stays
-            // mounted, but the iframe content is discarded and re-run — the "reload on switch" bug).
-            // visibility:hidden keeps the iframe alive; the active pane sits on top (z-index) and is
-            // the only one that takes pointer/scroll/focus.
-            aria-hidden={isActive ? undefined : true}
-            inert={isActive ? undefined : true}
-            data-vr-document-path={doc.path}
-            data-vr-pane-state={isActive ? "active" : isPaintWarm ? "warm" : "cold"}
-            data-vr-router-state={isLive ? "live" : hasRendered ? "shell" : "deferred"}
-            id={isActive ? "vr-main-content" : undefined}
-            tabIndex={isActive ? -1 : undefined}
-            {...gated.scroll}
-            style={
-              visible
-                ? {
-                    ...sideGeometry,
-                    contentVisibility: "visible",
-                    visibility: "visible",
-                    opacity: 1,
-                    willChange: "opacity",
-                    zIndex: 1,
-                  }
-                : isPaintWarm
-                  ? {
-                      contentVisibility: "visible",
-                      visibility: "visible",
-                      opacity: 0,
-                      willChange: "opacity",
-                      zIndex: 0,
-                      pointerEvents: "none",
-                    }
-                  : {
-                      contentVisibility: "hidden",
-                      visibility: "hidden",
-                      zIndex: 0,
-                      pointerEvents: "none",
-                    }
-            }
-            className={`absolute inset-0 outline-none ${markdownOwnsScroll ? "overflow-hidden" : "overflow-auto"}`}
-          >
-            {isLive ? (
-              <PaneActiveContext.Provider value={isActive}>
-              <PaneVisibleContext.Provider value={visible}>
-                {encodingNotice === "lossy" ? (
-                  <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-sans text-xs text-muted">
-                    This file couldn’t be decoded cleanly even after detecting its encoding (
-                    {doc.encoding}); some bytes were shown as replacement characters. Keep a backup
-                    if the exact bytes matter.
-                  </div>
-                ) : (
-                  encodingNotice === "detected" && (
-                    <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-sans text-xs text-muted">
-                      Detected <span className="text-copper-hi">{doc.encoding}</span> encoding.
-                      {hostAppName()} preserves it when you save (it switches to UTF-8 only if you add
-                      characters that encoding can’t represent).
-                    </div>
-                  )
-                )}
-                <LiveDocumentRouter
-                  doc={doc}
-                  active={isActive}
-                  view={view}
-                  readEdit={effectiveReadEdit(doc, editing)}
-                  subscribeEdits={subscribeEdits}
-                  getEditSnapshot={getEditSnapshot}
-                  getExternalSeq={getExternalSeq}
-                  sourceViewStateRef={sourceViewStateRef}
-                  onChange={(text) => onTxtChange(doc.path, doc.content, text)}
-                  onSave={() => onSave(doc)}
-                  onDocxSave={(buf) => saveDocxBuffer(doc, buf, onDocxSaveAs, onDocxSave)}
-                  onDocxChange={() => onDocxChange(doc.path)}
-                  registerDocxSave={(fn) =>
-                    registerDocxSaver(docxSaversRef, docxSaver, doc.path, activePath, fn)
-                  }
-                  registerImageSave={(fn) =>
-                    registerImageSaver(imageSaversRef, imageSaver, doc.path, activePath, fn)
-                  }
-                  {...gated.router}
-                  registerPdfSave={(fn) => registerPaneSaver(pdfSaversRef, doc.path, fn)}
-                  registerPdfSavePlan={(fn) => registerPaneSaver(pdfSavePlansRef, doc.path, fn)}
-                  onPdfDirtyChange={(dirty) => onPdfDirtyChange(doc.path, dirty)}
-                  onImageChange={() => onImageChange(doc.path)}
-                  onOpenImageSibling={openImageSibling}
-                  registerSearchProvider={registerSearchProviderFor(doc.path)}
-                  pdfInitialView={doc.viewMeta}
-                  onChangeView={onChangeView}
-                  onCloseFind={closeFind}
-                  onRequestFind={() => toggleFind(false)}
-                  onOpenPath={(p, opts) => void onOpenPath(p, opts)}
-                  onMdxImportGranted={trackMdxGrant}
-                  html={doc.format === "html" ? htmlPropsFor(doc.path) : undefined}
+            <Fragment key={key}>
+              <div
+                // The hidden panes stay mounted; only the active one takes pointer, scroll and focus.
+                aria-hidden={isActive ? undefined : true}
+                inert={isActive ? undefined : true}
+                data-vr-document-path={doc.path}
+                data-vr-pane-state={isActive ? "active" : isPaintWarm ? "warm" : "cold"}
+                data-vr-router-state={isLive ? "live" : hasRendered ? "shell" : "deferred"}
+                id={isActive ? "vr-main-content" : undefined}
+                tabIndex={isActive ? -1 : undefined}
+                {...gated.scroll}
+                style={paneStyle}
+                className={`absolute inset-0 outline-none ${markdownOwnsScroll ? "overflow-hidden" : "overflow-auto"}`}
+              >
+                {isLive ? (
+                  <PaneActiveContext.Provider value={isActive}>
+                    <PaneVisibleContext.Provider value={visible}>
+                      {encodingNotice === "lossy" ? (
+                        <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-sans text-xs text-muted">
+                          This file couldn’t be decoded cleanly even after detecting its encoding (
+                          {doc.encoding}); some bytes were shown as replacement characters. Keep a
+                          backup if the exact bytes matter.
+                        </div>
+                      ) : (
+                        encodingNotice === "detected" && (
+                          <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-sans text-xs text-muted">
+                            Detected <span className="text-copper-hi">{doc.encoding}</span>{" "}
+                            encoding.
+                            {hostAppName()} preserves it when you save (it switches to UTF-8 only if
+                            you add characters that encoding can’t represent).
+                          </div>
+                        )
+                      )}
+                      <LiveDocumentRouter
+                        doc={doc}
+                        active={isActive}
+                        view={view}
+                        readEdit={effectiveReadEdit(doc, editing)}
+                        subscribeEdits={subscribeEdits}
+                        getEditSnapshot={getEditSnapshot}
+                        getExternalSeq={getExternalSeq}
+                        sourceViewStateRef={sourceViewStateRef}
+                        onChange={(text) => onTxtChange(doc.path, doc.content, text)}
+                        onSave={() => onSave(doc)}
+                        onDocxSave={(buf) => saveDocxBuffer(doc, buf, onDocxSaveAs, onDocxSave)}
+                        onDocxChange={() => onDocxChange(doc.path)}
+                        registerDocxSave={(fn) =>
+                          registerDocxSaver(docxSaversRef, docxSaver, doc.path, activePath, fn)
+                        }
+                        registerImageSave={(fn) =>
+                          registerImageSaver(imageSaversRef, imageSaver, doc.path, activePath, fn)
+                        }
+                        {...gated.router}
+                        registerPdfSave={(fn) => registerPaneSaver(pdfSaversRef, doc.path, fn)}
+                        registerPdfSavePlan={(fn) =>
+                          registerPaneSaver(pdfSavePlansRef, doc.path, fn)
+                        }
+                        onPdfDirtyChange={(dirty) => onPdfDirtyChange(doc.path, dirty)}
+                        onImageChange={() => onImageChange(doc.path)}
+                        onOpenImageSibling={openImageSibling}
+                        registerSearchProvider={registerSearchProviderFor(doc.path)}
+                        pdfInitialView={doc.viewMeta}
+                        onChangeView={onChangeView}
+                        onCloseFind={closeFind}
+                        onRequestFind={() => toggleFind(false)}
+                        onOpenPath={(p, opts) => void onOpenPath(p, opts)}
+                        onMdxImportGranted={trackMdxGrant}
+                        html={doc.format === "html" ? htmlPropsFor(doc.path) : undefined}
+                      />
+                    </PaneVisibleContext.Provider>
+                  </PaneActiveContext.Provider>
+                ) : null}
+              </div>
+              {sideIndex >= 0 && !isActive && (
+                // The veil is a sibling of the inert pane, so it still takes the first click: a press on the
+                // visible inactive side makes that side active before anything else happens.
+                <div
+                  aria-hidden="true"
+                  className="vr-split-veil"
+                  data-vr-split-veil=""
+                  style={sideGeometry}
+                  onPointerDown={() => onActivatePath(doc.path)}
                 />
-              </PaneVisibleContext.Provider>
-              </PaneActiveContext.Provider>
-            ) : null}
-          </div>
-          {sideIndex >= 0 && !isActive && (
-            // The veil is a sibling of the inert pane, so it still takes the first click: a press on the
-            // visible inactive side makes that side active before anything else happens.
-            <div
-              aria-hidden="true"
-              className="vr-split-veil"
-              data-vr-split-veil=""
-              style={sideGeometry}
-              onPointerDown={() => onActivatePath(doc.path)}
-            />
-          )}
-          </Fragment>
+              )}
+            </Fragment>
           );
         },
       )}

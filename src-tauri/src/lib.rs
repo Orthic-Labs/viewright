@@ -1,6 +1,4 @@
 mod app_paths;
-mod binary_stream;
-mod command_service;
 mod commands;
 mod context_menu;
 mod document_host;
@@ -197,22 +195,13 @@ fn run_with(extension: &dyn startup::StartupExtension) {
     let builder = builder.plugin(shell.build().host_windows_plugin());
     let builder = extension.attach(builder);
 
-    // Async registration: `binary_stream::serve_token_request` only blocks the calling thread for the
-    // cheap validation (token resolve, mime, stat, range parse); the actual file read runs on a
-    // dedicated thread and calls `responder.respond(...)` when it's done, so a large PDF/DOCX/image
-    // read never holds this callback's thread.
-    let builder = builder.register_asynchronous_uri_scheme_protocol(
+    // DOCX, image and PDF bytes for the renderer, under the shared size limits.
+    let builder = rightkit_document_workspace::tauri_host::document_stream::register(
+        builder,
         "viewright-stream",
-        |ctx, request, responder| {
-            let broker = ctx.app_handle().state::<PathBroker>();
-            binary_stream::serve_token_request(broker.inner(), &request, move |response| {
-                responder.respond(response);
-            });
-        },
     );
 
-    // Site subresources for HTML previews. Same async shape and reasoning as `viewright-stream`
-    // above: validation is cheap and synchronous, the body read moves to its own thread so a large
+    // Site subresources for HTML previews: validation is cheap and synchronous, the body read moves to its own thread so a large
     // video never blocks this callback. See `site_root` for the containment and MIME rules.
     let builder = builder.register_asynchronous_uri_scheme_protocol(
         preview_protocol::SITE_SCHEME,
@@ -309,6 +298,12 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             logs::set_enabled(settings_host::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
             rightkit_tauri_shell::startup_extension::apply_hidden_session(app);
+            // The page shows the window itself; this is for a page that never gets that far.
+            rightkit_tauri_shell::windows::reveal_unshown_after(
+                app.handle(),
+                "main",
+                std::time::Duration::from_secs(10),
+            );
             // Default-app status and set for the Settings file-association UI: the shell owns the
             // commands, the app declares its bundle id and formats.
             rightkit_tauri_shell::associations::install(
@@ -321,10 +316,11 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             for window in app.webview_windows().into_values() {
                 context_menu::install(&window);
             }
-            // A hidden start is a test session: it must not answer for the installed app.
-            if !startup::hidden() {
-                command_service::start(app.handle());
-            }
+            tauri_host::open_service::start(
+                app.handle(),
+                document_host::OPEN_SERVICE,
+                legal_host::accepted,
+            );
             // Pre-warm the macOS font cache on a background thread.
             rightkit_pdf::font::warm_shared_catalog();
             Ok(())
@@ -335,7 +331,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
         .invoke_handler(rightkit_tauri_shell::handler![
             html_devtools::open_html_devtools,
             html_devtools::close_html_devtools,
-            native_menu::set_native_menu_state,
+            tauri_host::menu::set_native_menu_state,
             persistence_status::persistence_status,
             dialogs::open_file_dialog,
             dialogs::save_file_dialog,

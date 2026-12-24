@@ -2,7 +2,6 @@ import { memo } from "react";
 import type { LoadedDocument, ViewMode } from "@rightkit/document-core/documents/types";
 import type { DocxMenuApi } from "@rightkit/docx-editor/documents/docx/menuApi";
 import { Dropdown, Item } from "@rightkit/document-core/documents/toolbarPrimitives";
-import { shortcutLabel, isMac } from "@rightkit/document-core/platform";
 import { nativeMenuActive } from "@rightkit/document-core/app/shell/nativeMenu";
 import {
   dispatchDocumentEditorCommand,
@@ -21,6 +20,9 @@ import {
   useDocActionBarModel,
   useNativeDocumentMenuModel,
   hostAppName,
+  shortcutHint,
+  docxMenuRules,
+  altMenuTitle,
 } from "@rightkit/document-workspace";
 
 interface Props {
@@ -41,11 +43,6 @@ interface Props {
 }
 
 export const DocumentMenus = memo(DocumentMenusImpl);
-
-/** Menu title that hides the Windows-style Alt-letter accelerator hint on macOS. */
-function menuTitle(label: string, accelerator: string): string {
-  return isMac() ? label : `${label} (Alt+${accelerator})`;
-}
 
 function DocumentMenusImpl({
   doc,
@@ -176,14 +173,14 @@ function DocxMenus({
       <Dropdown
         variant="menu"
         label="File"
-        title={menuTitle("File", "F")}
+        title={altMenuTitle("File", "F")}
         panelWidth={176}
         accelerator="f"
       >
         {(close) => (
           <>
             <Item
-              hint={shortcutLabel("mod+s")}
+              hint={shortcutHint("save")}
               onRun={() => {
                 api.save();
                 close();
@@ -192,7 +189,7 @@ function DocxMenus({
               Save
             </Item>
             <Item
-              hint={shortcutLabel("mod+shift+s")}
+              hint={shortcutHint("saveAs")}
               onRun={() => {
                 onSaveAs();
                 close();
@@ -209,7 +206,7 @@ function DocxMenus({
               Page setup…
             </Item>
             <Item
-              hint={shortcutLabel("mod+p")}
+              hint={shortcutHint("print")}
               onRun={() => {
                 api.print();
                 close();
@@ -226,7 +223,7 @@ function DocxMenus({
               Save as PDF…
             </Item>
             <Item
-              hint={shortcutLabel("mod+w")}
+              hint={shortcutHint("close")}
               onRun={() => {
                 onClose();
                 close();
@@ -238,19 +235,19 @@ function DocxMenus({
         )}
       </Dropdown>
       {/* Format + Insert are pure editing menus — hidden in Read; File (save/print/close) stays. */}
-      {!readOnly && (
+      {docxMenuRules(readOnly).editingMenus && (
         <>
           <Dropdown
             variant="menu"
             label="Format"
-            title={menuTitle("Format", "O")}
+            title={altMenuTitle("Format", "O")}
             panelWidth={158}
             accelerator="o"
           >
             {(close) => (
               <>
                 <Item
-                  hint={shortcutLabel("mod+b")}
+                  hint={shortcutHint("bold")}
                   onRun={() => {
                     fmt("bold")();
                     close();
@@ -259,7 +256,7 @@ function DocxMenus({
                   Bold
                 </Item>
                 <Item
-                  hint={shortcutLabel("mod+i")}
+                  hint={shortcutHint("italic")}
                   onRun={() => {
                     fmt("italic")();
                     close();
@@ -268,7 +265,7 @@ function DocxMenus({
                   Italic
                 </Item>
                 <Item
-                  hint={shortcutLabel("mod+u")}
+                  hint={shortcutHint("underline")}
                   onRun={() => {
                     fmt("underline")();
                     close();
@@ -314,7 +311,7 @@ function DocxMenus({
           <Dropdown
             variant="menu"
             label="Insert"
-            title={menuTitle("Insert", "N")}
+            title={altMenuTitle("Insert", "N")}
             panelWidth={170}
             accelerator="n"
           >
@@ -401,7 +398,7 @@ function TextMenus({
       <Dropdown
         variant="menu"
         label="File"
-        title={menuTitle("File", "F")}
+        title={altMenuTitle("File", "F")}
         panelWidth={176}
         accelerator="f"
       >
@@ -410,7 +407,7 @@ function TextMenus({
             {/* No "Open…" here — opening is always available from the sidebar / Ctrl+O. */}
             {rules.saveable && (
               <Item
-                hint={shortcutLabel("mod+s")}
+                hint={shortcutHint("save")}
                 onRun={() => {
                   onSave();
                   close();
@@ -421,7 +418,7 @@ function TextMenus({
             )}
             {rules.saveAs && (
               <Item
-                hint={shortcutLabel("mod+shift+s")}
+                hint={shortcutHint("saveAs")}
                 onRun={() => {
                   onSaveAs();
                   close();
@@ -441,7 +438,7 @@ function TextMenus({
               </Item>
             )}
             <Item
-              hint={shortcutLabel("mod+p")}
+              hint={shortcutHint("print")}
               onRun={() => {
                 onPrint();
                 close();
@@ -460,7 +457,7 @@ function TextMenus({
               </Item>
             )}
             <Item
-              hint={shortcutLabel("mod+w")}
+              hint={shortcutHint("close")}
               onRun={() => {
                 onClose();
                 close();
@@ -476,14 +473,14 @@ function TextMenus({
         <Dropdown
           variant="menu"
           label="Edit"
-          title={menuTitle("Edit", "E")}
+          title={altMenuTitle("Edit", "E")}
           panelWidth={140}
           accelerator="e"
         >
           {(close) => (
             <>
               <Item
-                hint={shortcutLabel("mod+z")}
+                hint={shortcutHint("undo")}
                 onRun={() => {
                   dispatchDocumentEditorCommand("undo");
                   close();
@@ -492,7 +489,7 @@ function TextMenus({
                 Undo
               </Item>
               <Item
-                hint={shortcutLabel("mod+y")}
+                hint={shortcutHint("redo")}
                 onRun={() => {
                   dispatchDocumentEditorCommand("redo");
                   close();
@@ -501,7 +498,7 @@ function TextMenus({
                 Redo
               </Item>
               <Item
-                hint={shortcutLabel("mod+x")}
+                hint={shortcutHint("cut")}
                 onRun={() => {
                   execEditCommand("cut");
                   close();
@@ -510,7 +507,7 @@ function TextMenus({
                 Cut
               </Item>
               <Item
-                hint={shortcutLabel("mod+c")}
+                hint={shortcutHint("copy")}
                 onRun={() => {
                   execEditCommand("copy");
                   close();
@@ -519,7 +516,7 @@ function TextMenus({
                 Copy
               </Item>
               <Item
-                hint={shortcutLabel("mod+v")}
+                hint={shortcutHint("paste")}
                 onRun={() => {
                   execEditCommand("paste");
                   close();
@@ -528,7 +525,7 @@ function TextMenus({
                 Paste
               </Item>
               <Item
-                hint={shortcutLabel("mod+a")}
+                hint={shortcutHint("selectAll")}
                 onRun={() => {
                   selectAllInDocument(doc.format);
                   close();
@@ -546,7 +543,7 @@ function TextMenus({
         <Dropdown
           variant="menu"
           label="View"
-          title={menuTitle("View", "V")}
+          title={altMenuTitle("View", "V")}
           panelWidth={150}
           accelerator="v"
         >

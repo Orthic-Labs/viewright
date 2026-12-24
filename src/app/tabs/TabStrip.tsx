@@ -18,7 +18,7 @@ import { Cards } from "@phosphor-icons/react/dist/icons/Cards";
 import { X } from "@phosphor-icons/react/dist/icons/X";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";
 import { isUntitled } from "@rightkit/document-core/documents/types";
-import { shortcutLabel, isMac } from "@rightkit/document-core/platform";
+import { isMac } from "@rightkit/document-core/platform";
 import {
   FileTypeIcon,
   previewExcerpt,
@@ -29,6 +29,7 @@ import {
   useTabDirty,
   useTabStripModel,
   type TabStripProps,
+  shortcutHint,
 } from "@rightkit/document-workspace";
 import { LiveTitle } from "../LiveTitle";
 import { TabContextMenu } from "./TabContextMenu";
@@ -115,7 +116,7 @@ function TabStripImpl(props: TabStripProps) {
           type="button"
           className="vr-ov-btn vr-press vr-focus"
           onClick={() => onOverviewOpenChange(!overviewOpen)}
-          title={`Show all tabs (${shortcutLabel("mod+shift+a")})`}
+          title={`Show all tabs (${shortcutHint("tabOverview")})`}
           aria-label="Show all tabs"
           aria-haspopup="dialog"
           aria-expanded={overviewOpen}

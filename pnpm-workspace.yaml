@@ -54,6 +54,3 @@ overrides:
   "mermaid>katex": "^0.19.1"
   # GHSA-238p-pmpm-9mq7: remark-math's micromark extension still resolves katex 0.16.x.
   "micromark-extension-math>katex": "^0.19.1"
-
-patchedDependencies:
-  pdfjs-dist@6.4.299: patches/pdfjs-dist@6.4.299.patch

@@ -2,11 +2,11 @@
 //! the open client and the path checks are `rightkit-agent-tools`; this file holds ViewRight's names
 //! and wording.
 
-use rightkit_agent_tools::file_commands::FileCommands;
+use rightkit_agent_tools::file_commands::{CliNames, FileCommands};
 use rightkit_agent_tools::file_open::{OpenClient, Wording};
 use std::time::Duration;
 
-/// The app's local service and the name this program calls it by (`src/command_service.rs`).
+/// The app's local service and the name this program calls it by (`src/document_host.rs`).
 const SERVICE: &str = "control-viewright";
 const CALLER: &str = "viewright-cli";
 /// The app executable beside this program off macOS.
@@ -34,6 +34,12 @@ const OPEN: OpenClient<'static> = OpenClient {
     start_wait: Duration::from_secs(30),
     retry_every: Duration::from_millis(250),
     wording: WORDING,
+};
+
+pub const NAMES: CliNames = CliNames {
+    program: "viewright-cli",
+    version: env!("CARGO_PKG_VERSION"),
+    product: "ViewRight",
 };
 
 pub const FILES: FileCommands = FileCommands {

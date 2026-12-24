@@ -10,53 +10,10 @@
 mod contract;
 mod files;
 
-use rightkit_agent_tools::contract_entry::handle_read_only_entry;
-use rightkit_job_queue::{run_cli_framed, Dispatcher, Framing};
-use serde_json::json;
 use std::io::Write;
-use std::sync::Arc;
-
-const MAX_ANSWER: usize = 1024 * 1024;
-
-fn dispatcher() -> Dispatcher {
-    Dispatcher::new("viewright-cli", env!("CARGO_PKG_VERSION"))
-        .without_builtin("ping")
-        .without_builtin("doctor")
-        .without_builtin("shutdown")
-        .with_cli_target("open", "path")
-        .with_cli_target("info", "path")
-        .with_method_meta("open", json!("<file>  open a file in ViewRight"))
-        .with_method_meta(
-            "info",
-            json!("<file>  format, size and modified time of a file"),
-        )
-        .with(Arc::new(files::FILES))
-}
 
 fn run(args: &[String], out: &mut dyn Write) -> std::io::Result<i32> {
-    if let Some(answer) = handle_read_only_entry(args, || Ok(contract::contract()), out) {
-        return answer;
-    }
-    // One bounded JSON line, the framing every suite helper speaks. The contract separates a
-    // refusal (2) from a result nobody knows (3).
-    run_cli_framed(
-        &dispatcher(),
-        args.iter().cloned(),
-        &mut std::io::stdin(),
-        out,
-        &mut std::io::stderr(),
-        &Framing {
-            limit: MAX_ANSWER,
-            refusal_codes: &[
-                "bad_input",
-                "not_found",
-                "not_a_file",
-                "unsupported",
-                "locked",
-            ],
-            unknown_codes: &["unreachable", "unknown"],
-        },
-    )
+    files::FILES.run_cli(files::NAMES, args, || Ok(contract::contract()), out)
 }
 
 fn main() {
@@ -71,7 +28,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::Value;
+    use serde_json::{json, Value};
 
     fn call(args: &[&str]) -> (i32, Value) {
         let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
@@ -92,7 +49,7 @@ mod tests {
             .filter(|name| name != "contract")
             .collect();
         listed.sort();
-        let mut served = dispatcher().methods();
+        let mut served = files::FILES.dispatcher(files::NAMES).methods();
         served.sort();
         assert_eq!(listed, served);
     }
