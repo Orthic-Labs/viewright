@@ -11,7 +11,7 @@ mod contract;
 mod files;
 
 use rightkit_agent_tools::contract_entry::handle_read_only_entry;
-use rightkit_job_queue::{run_cli_framed, Dispatcher};
+use rightkit_job_queue::{run_cli_framed, Dispatcher, Framing};
 use serde_json::json;
 use std::io::Write;
 use std::sync::Arc;
@@ -45,15 +45,17 @@ fn run(args: &[String], out: &mut dyn Write) -> std::io::Result<i32> {
         &mut std::io::stdin(),
         out,
         &mut std::io::stderr(),
-        MAX_ANSWER,
-        &[
-            "bad_input",
-            "not_found",
-            "not_a_file",
-            "unsupported",
-            "locked",
-        ],
-        &["unreachable", "unknown"],
+        &Framing {
+            limit: MAX_ANSWER,
+            refusal_codes: &[
+                "bad_input",
+                "not_found",
+                "not_a_file",
+                "unsupported",
+                "locked",
+            ],
+            unknown_codes: &["unreachable", "unknown"],
+        },
     )
 }
 
