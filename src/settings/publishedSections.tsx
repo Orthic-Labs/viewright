@@ -56,9 +56,7 @@ export function UpdatesPanel() {
         <SettingRow id="updates.status" label={`ViewRight ${APP_VERSION}`}>
           <UpdatesControls
             controller={updates}
-            // The app is still open, so the restart after the install did not happen. Installing again
-            // only asks for the restart once more.
-            onRestart={updates.install}
+            onRestart={updates.restart}
             labels={UPDATE_LABELS}
             upgradeHint="Activate an update license below."
             showStatus

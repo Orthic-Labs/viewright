@@ -1,37 +1,27 @@
-"""The one ICO writer of the icon scripts: PNG frames in the order given."""
+"""ICO files of the icon scripts: the frames are drawn here, ``right-release icons ico`` packs them."""
 
 from __future__ import annotations
 
-from io import BytesIO
+import shutil
+import subprocess
 from pathlib import Path
-from struct import pack
+from tempfile import TemporaryDirectory
 
 from PIL import Image
 
 
+REPO = Path(__file__).resolve().parents[2]
+
+
 def write_ico(path: Path, frames: list[Image.Image]) -> None:
-    images: list[bytes] = []
-    for frame in frames:
-        data = BytesIO()
-        frame.save(data, format="PNG")
-        images.append(data.getvalue())
-
-    offset = 6 + (16 * len(images))
-    entries = []
-    for frame, data in zip(frames, images):
-        entries.append(
-            pack(
-                "<BBBBHHII",
-                0 if frame.width == 256 else frame.width,
-                0 if frame.height == 256 else frame.height,
-                0,
-                0,
-                1,
-                32,
-                len(data),
-                offset,
-            )
+    pnpm = shutil.which("pnpm")
+    if pnpm is None:
+        raise RuntimeError("pnpm is not on PATH")
+    with TemporaryDirectory() as folder:
+        for frame in frames:
+            frame.save(Path(folder) / f"{frame.width}.png", format="PNG")
+        subprocess.run(
+            [pnpm, "exec", "right-release", "icons", "ico", "--out", str(path.resolve()), "--dir", folder],
+            cwd=REPO,
+            check=True,
         )
-        offset += len(data)
-
-    path.write_bytes(pack("<HHH", 0, 1, len(images)) + b"".join(entries) + b"".join(images))

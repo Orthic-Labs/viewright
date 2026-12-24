@@ -85,7 +85,10 @@
       },
       "correctness": {
         "noInnerDeclarations": "off",
-        "useExhaustiveDependencies": "error"
+        "useExhaustiveDependencies": {
+          "level": "error",
+          "options": { "hooks": [{ "name": "useLatest", "stableResult": true }] }
+        }
       },
       "style": {
         "noDescendingSpecificity": "off",
