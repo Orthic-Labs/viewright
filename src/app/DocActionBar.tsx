@@ -6,8 +6,11 @@ import { shortcutLabel, isMac } from "@rightkit/document-core/platform";
 import { nativeMenuActive } from "@rightkit/document-core/app/shell/nativeMenu";
 import {
   dispatchDocumentEditorCommand,
+  documentMenuKind,
   effectiveSwitchView,
   execEditCommand,
+  hasScriptsSwitch,
+  hasSideBySideView,
   htmlScriptsOn,
   pageSourceSwitchStates,
   scriptsToggleTarget,
@@ -87,9 +90,10 @@ function DocumentMenusImpl({
         readOnly={readOnly}
       />
     );
-  if (doc.format === "docx" && docxMenu)
-    return <DocxMenus api={docxMenu} onSaveAs={onSaveAs} onClose={onClose} readOnly={readOnly} />;
-  if (doc.format === "web") return null;
+  const menu = documentMenuKind(doc, docxMenu);
+  if (menu.kind === "docx")
+    return <DocxMenus api={menu.api} onSaveAs={onSaveAs} onClose={onClose} readOnly={readOnly} />;
+  if (menu.kind === "none") return null;
   return (
     <TextMenus
       doc={doc}
@@ -668,7 +672,7 @@ function ViewSwitch({
       >
         {first}
       </button>
-      {format === "md" && (
+      {hasSideBySideView(format) && (
         <button
           type="button"
           aria-pressed={bothOn}
@@ -707,7 +711,7 @@ function ScriptsSwitch({
   view: ViewMode;
   onChangeView: (v: ViewMode) => void;
 }) {
-  if (format !== "html") return null;
+  if (!hasScriptsSwitch(format)) return null;
   // Red dot = ON (scripts run), green = OFF (Safe); the colour + position carry state.
   const interactive = htmlScriptsOn(view);
   return (

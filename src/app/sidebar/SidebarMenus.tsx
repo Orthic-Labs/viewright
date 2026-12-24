@@ -5,7 +5,7 @@
 import { useLatest } from "@rightkit/platform-ui/headless";
 import { useMemo } from "react";
 import { ContextMenu, type AnchorRect, type MenuItem } from "@rightkit/react-shell/react";
-import { FileTypeIcon, type FileEntry } from "@rightkit/document-workspace";
+import { FileTypeIcon, recentMenuRows, type FileEntry } from "@rightkit/document-workspace";
 import { menuItemClass, menuPanelClass } from "./SidebarPrimitives";
 
 type Anchor = Element | AnchorRect;
@@ -93,7 +93,7 @@ export function RecentsMenu({
   onClearRecents: () => void;
 }) {
   const cb = useLatest({ onOpenRecent, onClearRecents });
-  const shown = useMemo(() => recents.slice(0, 12), [recents]);
+  const shown = useMemo(() => recentMenuRows(recents), [recents]);
   const items: MenuItem[] = useMemo(
     () => [
       { id: "head", label: "Recent", disabled: true },

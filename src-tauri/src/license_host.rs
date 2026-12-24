@@ -1,33 +1,24 @@
-//! ViewRight's native licence and update host: the app-side configuration of the published owners.
+//! ViewRight's native licence and update host: its product values for the shared suite assembly.
 //!
-//! `rightkit-license` 0.2.4 owns the licence lifecycle (activate, refresh, deactivate, record
-//! store, anti-rollback clock) and `rightkit-tauri-shell` 0.5.1 owns the ten
-//! `rightkit_license_*` / `rightkit_update_*` commands, their caller gate and the update state
-//! machine. This module supplies only what the packages cannot know (docs/rightkit-exceptions/README.md):
-//!
-//! * the device id source over ViewRight's keychain slot,
-//! * the keychain namespaces and the updater public key.
+//! `rightkit-license` owns the licence lifecycle (activate, refresh, deactivate, record store,
+//! anti-rollback clock) and `rightkit-tauri-shell` owns the `rightkit_license_*` /
+//! `rightkit_update_*` commands, their caller gate, the update state machine and the assembly of
+//! both services (`host::license_suite`). This module supplies only what the packages cannot know
+//! (docs/rightkit-exceptions/README.md): the app key, the keychain slots, the window and the data
+//! folder.
 //!
 //! The update hosts, the artifact path, the updater feed and the release-status URL are not
-//! written here: `rightkit_license::suite_api` owns them (the Right Suite API contract) and the
-//! `right_suite` constructors read them for `APP_KEY`.
+//! written here: `rightkit_license::suite_api` owns them (the Right Suite API contract) and reads
+//! them for `APP_KEY`.
 //!
 //! Tokens, keys and the updater endpoint never cross IPC: the renderer asks and is told.
 
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rightkit_credentials::{Config, Namespace, Store};
-use rightkit_device::{credentials::CredentialStore, DeviceService};
-use rightkit_license::{
-    LicenseClient, LicenseClientConfig, LicenseRequirement, LicenseSetup, UpdateAuthConfig,
-    UpdateAuthProvider,
-};
-use rightkit_tauri_shell::host::{HostServicesBuilder, ServiceTrust};
-use rightkit_tauri_shell::update::{
-    LicenseAuthority, TauriUpdateConfig, TauriUpdateTransport, UpdateHost, UpdatePolicy,
-};
+use rightkit_license::LicenseRequirement;
+use rightkit_tauri_shell::host::license_suite::SuiteLicense;
+use rightkit_tauri_shell::host::HostServicesBuilder;
 
 /// The licence record keeps the item ViewRight has always used: service `cc.viewright.updates`,
 /// account `activation`.
@@ -46,107 +37,46 @@ const APP_KEY: &str = "viewright";
 /// under the contract's `/viewright` prefix).
 /// PRE-RELEASE GATE: the private artifact host and path are unverified against a real paid
 /// update (docs/rightkit-exceptions/README.md#licence-pre-release-gates).
+/// PRE-RELEASE GATE: prompt behaviour of the licence's Keychain reads on unsigned macOS builds.
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(30);
 /// The only window that manages the licence or the update flow.
 const WINDOWS: [&str; 1] = ["main"];
 
-/// Each service uses the published namespace default: `service/account` on Windows
-/// & the same service and account separately on macOS.
-///
-/// The store is interactive: the licence client reads under its own lock, so a macOS Keychain
-/// prompt is answered there (PRE-RELEASE GATE: prompt behaviour on unsigned macOS builds).
-fn license_store(service: &str) -> Result<Store, String> {
-    let namespace = Namespace::new(service)
-        .map_err(|error| format!("could not open secure storage for {service}: {error}"))?;
-    Ok(Store::open(Config::new(namespace)).interactive())
+fn suite() -> SuiteLicense {
+    SuiteLicense {
+        app_key: APP_KEY,
+        record_service: RECORD_SERVICE,
+        record_account: RECORD_ACCOUNT,
+        device_service: DEVICE_SERVICE,
+        device_account: DEVICE_ACCOUNT,
+        clock_service: CLOCK_SERVICE,
+        clock_account: CLOCK_ACCOUNT,
+        update_timeout: UPDATE_TIMEOUT,
+        // Pro is enforced on every private check, download and install admission; activation and
+        // refresh accept any signed token and the UI reads `view.tier`.
+        requirement: LicenseRequirement::pro(),
+    }
 }
 
-/// The device identity of this install: the bare id in ViewRight's keychain slot, created once.
-fn device() -> Result<DeviceService<CredentialStore>, String> {
-    CredentialStore::new(license_store(DEVICE_SERVICE)?, DEVICE_ACCOUNT)
-        .map(DeviceService::new)
-        .map_err(|error| error.to_string())
-}
-
-/// The licence directory beside the database: the client's operation lock, clock lock files and
-/// rotation lock directories live there. Private to the user, like the rest of the app root.
-fn license_dir() -> Result<PathBuf, String> {
+/// The app root, beside the database; the licence directory lives in it.
+fn data_root() -> Result<PathBuf, String> {
     let db = crate::app_paths::db_path().map_err(|error| error.to_string())?;
-    let dir = db
-        .parent()
-        .ok_or_else(|| "the app root has no parent folder".to_string())?
-        .join("license");
-    std::fs::create_dir_all(&dir)
-        .map_err(|error| format!("could not create the licence folder: {error}"))?;
-    Ok(dir)
-}
-
-/// The update policy: the contract's hosts for `APP_KEY` and its release-status URL. The shell adds
-/// the platform filter to that URL.
-fn update_policy() -> Result<UpdatePolicy, String> {
-    UpdatePolicy::right_suite(APP_KEY).map_err(|error| format!("update policy refused: {error}"))
-}
-
-fn client_config(app: &tauri::AppHandle) -> Result<LicenseClientConfig, String> {
-    let record_store = license_store(RECORD_SERVICE)?;
-    let clock_store = license_store(CLOCK_SERVICE)?;
-    let version = app.package_info().version.to_string();
-    LicenseClientConfig::suite(APP_KEY, version, record_store, license_dir()?)
-        .map(|config| {
-            config
-                .with_account(RECORD_ACCOUNT)
-                // Keep the existing ledger item and codec across upgrades and rollbacks.
-                .with_credential_clock(clock_store, CLOCK_ACCOUNT)
-        })
-        .map_err(|error| format!("licence client configuration refused: {error:?}"))
-}
-
-fn update_auth_config() -> Result<UpdateAuthConfig, String> {
-    UpdateAuthConfig::right_suite(APP_KEY)
-        // Pro is enforced here, on every private check, download and install admission; activation
-        // and refresh accept any signed token and the UI reads `view.tier`.
-        .map(|config| config.with_requirement(LicenseRequirement::pro()))
-        .map_err(|error| format!("update authorizer configuration refused: {error}"))
-}
-
-/// Build the licence client and the update host. Nothing here touches the network or the store.
-fn build(app: &tauri::AppHandle) -> Result<(LicenseClient, UpdateHost), String> {
-    let client = LicenseClient::new(
-        LicenseSetup::configured(client_config(app)?),
-        Arc::new(device()?),
-    )
-    .map_err(|error| format!("licence client could not start: {error:?}"))?;
-    let policy = update_policy()?;
-    let authority = LicenseAuthority::new(UpdateAuthProvider::new(&client, update_auth_config()?));
-    // tauri_plugin_updater is registered before `setup` runs (lib.rs `run`), as the transport needs.
-    let transport = TauriUpdateTransport::new(
-        app.clone(),
-        TauriUpdateConfig::suite(APP_KEY, UPDATE_TIMEOUT)
-            .map_err(|error| format!("update transport configuration refused: {error}"))?,
-    )
-    .map_err(|error| format!("update transport could not start: {error:?}"))?;
-    let update = UpdateHost::new(policy, authority, transport)
-        .map_err(|error| format!("update host refused: {error:?}"))?;
-    Ok((client, update))
+    db.parent()
+        .map(Path::to_path_buf)
+        .ok_or_else(|| "the app root has no parent folder".to_string())
 }
 
 /// Register the licence and update services on the one `HostServices` builder: main window only.
-/// A failure to configure is logged and leaves both unregistered, so their commands answer the
-/// typed `unsupported` error and the app still runs as a free install.
+/// A failure to configure is logged and leaves both unregistered, so the app still runs as a free
+/// install. `tauri_plugin_updater` is registered before `setup` runs (lib.rs `run`).
 pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostServicesBuilder {
-    match build(app) {
-        Ok((client, update)) => builder
-            .license_client(ServiceTrust::for_labels(WINDOWS), client)
-            .update(ServiceTrust::for_labels(WINDOWS), update),
-        Err(error) => {
-            crate::logs::record_detail(
-                "license_host_unavailable",
-                rightkit_logs::Level::Error,
-                error,
-            );
-            builder
-        }
-    }
+    suite().register(builder, app, data_root(), &WINDOWS, |error| {
+        crate::logs::record_detail(
+            "license_host_unavailable",
+            rightkit_logs::Level::Error,
+            error,
+        );
+    })
 }
 
 #[cfg(test)]
@@ -155,9 +85,13 @@ mod tests {
 
     #[test]
     fn the_update_check_asks_for_viewright_on_this_platform_over_https() {
-        assert!(update_auth_config().is_ok());
-        assert!(TauriUpdateConfig::suite(APP_KEY, UPDATE_TIMEOUT).is_ok());
-        let status = update_policy()
+        let suite = suite();
+        let auth = suite.update_auth().expect("authorizer");
+        // Private updates stay a Pro entitlement.
+        assert!(format!("{auth:?}").contains(r#"tier: Some("pro")"#));
+        assert!(suite.transport_config().is_ok());
+        let status = suite
+            .update_policy()
             .expect("policy")
             .release_status_url
             .expect("release status url");

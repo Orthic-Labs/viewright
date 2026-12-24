@@ -7,10 +7,8 @@ publish = false
 # ViewRight's command line (docs/contracts/cli-contract.md): a console program beside the app.
 # `contract` and `info` run with the app closed; `open` hands files to the running app.
 [dependencies]
-rightkit-agent-tools = { version = "=0.4.11", default-features = false }
-rightkit-docs = { version = "=0.1.9", features = ["files"] }
-rightkit-job-queue = { version = "=0.6.5", default-features = false, features = ["serve"] }
-rightkit-sidecar = "=0.3.4"
+rightkit-agent-tools = { version = "=0.4.12", default-features = false, features = ["file-commands"] }
+rightkit-job-queue = { version = "=0.6.6", default-features = false, features = ["serve"] }
 serde_json = "1.0.157"
 
 [lints]

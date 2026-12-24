@@ -15,11 +15,8 @@ pub(crate) use rightkit_tauri_shell::startup_extension::hidden;
 
 /// Start the app and return when it ends. The first call wins.
 pub fn start(extension: &dyn StartupExtension) {
-    if !startup_extension::try_set_presentation(extension) {
+    if !startup_extension::begin_session(extension) {
         return;
-    }
-    if hidden() {
-        rightkit_tauri_shell::lifecycle::set_owner_reveal(|| (true, true));
     }
     crate::run_with(extension);
 }

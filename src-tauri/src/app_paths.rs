@@ -5,11 +5,9 @@
 //! `webview2` subdirectory when the launcher has not selected another profile.
 
 use std::path::PathBuf;
-use std::sync::OnceLock;
 
-use rightkit_roots::mode;
 use rightkit_roots::mode::AppId;
-use rightkit_roots::{AppRoot, AppRootError, Suite, SuiteError};
+use rightkit_roots::{AppRoot, AppRootError, SettledAppRoot};
 
 /// Folder name under `Orthic Labs` and the runner's binding key. Installed dev bundles and
 /// `viewright-dev` use the real `ViewRight` data, as the installed app does; the folder never
@@ -43,37 +41,21 @@ impl std::fmt::Display for StorageError {
 
 impl std::error::Error for StorageError {}
 
+fn unavailable(error: impl std::fmt::Display) -> StorageError {
+    StorageError::new(format!("ViewRight's data folder is unavailable: {error}"))
+}
+
 impl From<AppRootError> for StorageError {
     fn from(error: AppRootError) -> Self {
-        Self::new(format!("ViewRight's data folder is unavailable: {error}"))
+        unavailable(error)
     }
 }
 
-impl From<SuiteError> for StorageError {
-    fn from(error: SuiteError) -> Self {
-        Self::new(format!("ViewRight's data folder is unavailable: {error}"))
-    }
-}
-
-/// The settled root of this process.
-struct Storage {
-    /// Keeps the run's suite alive for the process.
-    _suite: Suite,
-    root: AppRoot,
-}
-
-static STORAGE: OnceLock<Result<Storage, StorageError>> = OnceLock::new();
-
-fn storage() -> &'static Result<Storage, StorageError> {
-    STORAGE.get_or_init(resolve_storage)
-}
+static ROOT: SettledAppRoot = SettledAppRoot::new(APP);
 
 /// Resolve the app root once per process. Later callers receive the same root or error.
 pub(crate) fn root() -> Result<&'static AppRoot, StorageError> {
-    storage()
-        .as_ref()
-        .map(|storage| &storage.root)
-        .map_err(Clone::clone)
+    ROOT.root().map_err(unavailable)
 }
 
 const DB_FILE_NAME: &str = "viewright.db";
@@ -113,17 +95,6 @@ pub(crate) fn prepare() -> Result<(), StorageError> {
         ))
     })?;
     Ok(())
-}
-
-fn resolve_storage() -> Result<Storage, StorageError> {
-    // Exits on a refused launch before any store, log or credential exists.
-    let mode = mode::init_or_exit(&APP);
-    let suite = mode::roots(&APP, mode)?.suite;
-    let root = AppRoot::new(&suite, APP.dir_name())?;
-    Ok(Storage {
-        _suite: suite,
-        root,
-    })
 }
 
 /// The app root folder itself (the per-user data folder joined with `ViewRight`),

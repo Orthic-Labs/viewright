@@ -2,10 +2,13 @@ import { SegmentedControl } from "@rightkit/react-shell/react";
 import { SettingRow, SettingsGroup } from "@rightkit/settings-ui";
 import { fontSizes } from "@rightkit/document-core/settings/appearance";
 import { useSettings } from "@rightkit/document-core/settings/settings";
-import { MARKDOWN_READING_LIMITS } from "@rightkit/document-core/settings/markdownReading";
+import {
+  effectiveMarkdownReading,
+  MARKDOWN_READING_LIMITS,
+} from "@rightkit/document-core/settings/markdownReading";
 
-/** One Markdown reading slider. A null value follows the global Typography setting (`fallback`
- *  is what that currently is, null for "full width"); "Follow" clears the override. */
+/** One Markdown reading slider. A null value follows the global Typography setting (`shown` is
+ *  what is in effect, null for "full width"); "Follow" clears the override. */
 function MarkdownSlider({
   label,
   text,
@@ -13,7 +16,7 @@ function MarkdownSlider({
   digits = 0,
   limits,
   value,
-  fallback,
+  shown,
   onChange,
 }: {
   label: string;
@@ -22,10 +25,9 @@ function MarkdownSlider({
   digits?: number;
   limits: { min: number; max: number; step: number };
   value: number | null;
-  fallback: number | null;
+  shown: number | null;
   onChange: (value: number | null) => void;
 }) {
-  const shown = value ?? fallback;
   return (
     <SettingRow
       label={text}
@@ -65,6 +67,7 @@ function MarkdownSlider({
 
 export function TypographySection() {
   const { settings, update, reset } = useSettings();
+  const markdown = effectiveMarkdownReading(settings);
 
   return (
     <>
@@ -118,7 +121,7 @@ export function TypographySection() {
           unit="px"
           limits={MARKDOWN_READING_LIMITS.widthPx}
           value={settings.markdownReadingWidthPx}
-          fallback={settings.readingWidthMode === "column" ? settings.readingWidthPx : null}
+          shown={markdown.markdownReadingWidthPx}
           onChange={(v) => update({ markdownReadingWidthPx: v })}
         />
         <MarkdownSlider
@@ -127,7 +130,7 @@ export function TypographySection() {
           unit="px"
           limits={MARKDOWN_READING_LIMITS.fontSizePx}
           value={settings.markdownFontSizePx}
-          fallback={settings.fontSizePx}
+          shown={markdown.markdownFontSizePx}
           onChange={(v) => update({ markdownFontSizePx: v })}
         />
         <MarkdownSlider
@@ -137,7 +140,7 @@ export function TypographySection() {
           digits={2}
           limits={MARKDOWN_READING_LIMITS.lineHeight}
           value={settings.markdownLineHeight}
-          fallback={settings.lineHeight}
+          shown={markdown.markdownLineHeight}
           onChange={(v) => update({ markdownLineHeight: v })}
         />
       </SettingsGroup>

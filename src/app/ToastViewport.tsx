@@ -16,7 +16,7 @@ const KIND_ICON: Record<ToastKind, typeof Info> = {
 
 // the host app row markup, unchanged. The shell supplies the timers, bus subscription, stack cap
 // and exit timing; `leaving` ignores a second dismiss during the exit animation, as before.
-function renderToastRow({ toast, leaving, dismiss, role }: ToastRowContext) {
+function renderToastRow({ toast, leaving, dismiss, act, role }: ToastRowContext) {
   const KindIcon = KIND_ICON[toast.kind];
   return (
     <div
@@ -28,11 +28,7 @@ function renderToastRow({ toast, leaving, dismiss, role }: ToastRowContext) {
       {toast.action && (
         <button
           type="button"
-          onClick={() => {
-            if (leaving) return;
-            toast.action?.run();
-            dismiss();
-          }}
+          onClick={act}
           className="vr-press vr-focus flex h-7 shrink-0 items-center rounded-full px-2.5 font-semibold text-copper ring-1 ring-inset ring-current hover:bg-ink/40 hover:text-paper"
         >
           {toast.action.label}

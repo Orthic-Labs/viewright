@@ -20,7 +20,6 @@ export function SidebarRail({
   activePath,
   recents,
   pinnedEntries,
-  onActivate,
   onOpenRecent,
   onOpenPath,
   onClearRecents,
@@ -29,7 +28,6 @@ export function SidebarRail({
   onOpenClipboard,
   onNew,
   onOpenSettings,
-  openPaths,
   setOpen,
   onSearchFolder,
 }: SidebarProps & {
@@ -92,7 +90,6 @@ export function SidebarRail({
           >
             {pinnedEntries.map((pin) => {
               const isDir = pin.kind === "dir";
-              const open = openPaths.has(pin.path);
               return (
                 <RailButton
                   key={pin.path}
@@ -101,7 +98,6 @@ export function SidebarRail({
                   onClick={() => {
                     // A pinned folder needs the explorer to browse it; a file opens directly.
                     if (isDir) setOpen(true);
-                    else if (open) onActivate(pin.path);
                     else onOpenPath(pin.path);
                   }}
                 >

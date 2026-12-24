@@ -78,7 +78,6 @@ export default {
       "src-tauri/icons/filetypes/**",
       "src-tauri/dmg/**",
       "src-tauri/windows/hooks.nsi",
-      "src-tauri/windows/installer.nsi",
       "src-tauri/tauri.conf.json",
       "src-tauri/tauri.macos.conf.json",
       "src-tauri/tauri.windows.conf.json",
@@ -192,7 +191,7 @@ export default {
         names: ["viewright-cli"],
         stage: { cmd: "right-release", args: ["stage-sidecar", "--config", "right-release.config.mjs"] },
       },
-      preflight: { files: ["src-tauri/windows/installer.nsi"] },
+      preflight: { files: ["src-tauri/windows/hooks.nsi"] },
       signed: true,
       signingContract: "windows-raw-exe-authenticode-before-nsis-v1",
       // rightkit#345: tauri build --no-bundle -> marker -> sign raw EXE -> NSIS bundle -> verify -> sign installer -> updater sig.

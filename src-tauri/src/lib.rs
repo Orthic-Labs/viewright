@@ -1,5 +1,3 @@
-// Single-instance launches and macOS native open-document events share this lifecycle router.
-mod app_lifecycle;
 mod app_paths;
 mod binary_stream;
 mod command_service;
@@ -188,7 +186,11 @@ fn run_with(extension: &dyn startup::StartupExtension) {
         );
     #[cfg(target_os = "macos")]
     let shell = shell.menu(native_menu::spec());
-    let shell = shell.on_second_instance(app_lifecycle::on_second_instance);
+    // A second launch reveals the window; the installer's `--prepare-setup` launch asks the page to
+    // save recovery instead and shows nothing.
+    let shell = shell.prepare_setup_on_second_instance(|sent| {
+        logs::note_failure("prepare_setup_not_sent", sent)
+    });
     // The app creates its own windows (config windows, print preview, the HTML DevTools content
     // window), so the shell restores no window state and shows no window on ready, but keeps JS
     // hardening and the navigation policy on every webview, the content window included.
@@ -213,7 +215,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
     // above: validation is cheap and synchronous, the body read moves to its own thread so a large
     // video never blocks this callback. See `site_root` for the containment and MIME rules.
     let builder = builder.register_asynchronous_uri_scheme_protocol(
-        "viewright-site",
+        preview_protocol::SITE_SCHEME,
         |ctx, request, responder| {
             let broker = ctx.app_handle().state::<PathBroker>();
             site_root::serve_site_request(broker.inner(), &request, move |response| {
@@ -306,10 +308,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             .install(app.handle())?;
             logs::set_enabled(settings_host::startup_diagnostics_enabled());
             logs::record("app_started", rightkit_logs::Level::Info);
-            #[cfg(target_os = "macos")]
-            if startup::hidden() {
-                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            }
+            rightkit_tauri_shell::startup_extension::apply_hidden_session(app);
             // Default-app status and set for the Settings file-association UI: the shell owns the
             // commands, the app declares its bundle id and formats.
             rightkit_tauri_shell::associations::install(
@@ -319,9 +318,8 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             .map_err(|error| error.to_string())?;
             // Graft a "View source" item onto WebView2's native context menu (Windows) for the
             // interactive preview iframe, so native Inspect + VR's source-jump share one menu.
-            let handle = app.handle().clone();
             for window in app.webview_windows().into_values() {
-                context_menu::install(&window, handle.clone());
+                context_menu::install(&window);
             }
             // A hidden start is a test session: it must not answer for the installed app.
             if !startup::hidden() {
@@ -414,15 +412,9 @@ fn run_with(extension: &dyn startup::StartupExtension) {
             save_page_as_pdf::save_page_as_pdf,
         ])
         .build(tauri::generate_context!())
-        .map(|app| {
-            #[cfg(target_os = "macos")]
-            app_lifecycle::register_open_url_handler(app.handle());
-            app.run(|_app, _event| {
-                // Apple open-document events reach `app_lifecycle::register_open_url_handler`.
-                #[cfg(target_os = "macos")]
-                rightkit_tauri_shell::open_url::handle_run_event(&_event);
-            });
-        })
+        // macOS open-document events are the shell's: it queues the files and brings the window and
+        // the app to the front.
+        .map(|app| app.run(|_app, _event| {}))
         .unwrap_or_else(|err| {
             let msg = format!("failed to initialize application ({err}); exiting safely");
             logs::record_detail("startup_build_fatal", rightkit_logs::Level::Error, &msg);

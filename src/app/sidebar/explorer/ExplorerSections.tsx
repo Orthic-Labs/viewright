@@ -8,6 +8,7 @@ import { CaretDown } from "@phosphor-icons/react/dist/icons/CaretDown";
 import type { DocFormat } from "@rightkit/document-core/documents/types";
 import {
   FileTypeIcon,
+  recentRowState,
   useExplorerSectionsModel,
   type ExplorerSectionsProps,
   type ExplorerSectionState,
@@ -170,8 +171,7 @@ export function ExplorerSections({
             ) : (
               <>
                 {visibleRecents.map((r) => {
-                  const selected = !!recentActivePath && r.displayPath === recentActivePath;
-                  const open = !selected && !!r.displayPath && openPaths.has(r.displayPath);
+                  const { selected, open } = recentRowState(r, recentActivePath, openPaths);
                   const description = r.displayPath ?? r.displayName;
                   return (
                     <div

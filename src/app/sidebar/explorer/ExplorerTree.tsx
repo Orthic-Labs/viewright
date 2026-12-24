@@ -22,6 +22,7 @@ import type { DocFormat } from "@rightkit/document-core/documents/types";
 import { hostAppName } from "@rightkit/document-core/host";
 import {
   explorerEntrySpec,
+  explorerRowState,
   FileTypeIcon,
   pressExplorerRow,
   useExplorerRowMountLimit,
@@ -162,7 +163,7 @@ const TreeRow = memo(function TreeRow({
 function ChildrenRows({ dir, depth, ctx }: { dir: string; depth: number; ctx: TreeCtx }) {
   const st = ctx.tree.dirs.get(dir);
   const pad = { paddingLeft: 24 + depth * 14 };
-  const { total, limit } = useExplorerRowMountLimit(st, ctx.revealPath ?? ctx.activePath);
+  const { rows, showTruncated } = useExplorerRowMountLimit(st, ctx.revealPath, ctx.activePath);
   if (!st || (st.status === "loading" && st.entries.length === 0)) {
     return (
       <div className="vr-x-empty" style={pad}>
@@ -184,10 +185,10 @@ function ChildrenRows({ dir, depth, ctx }: { dir: string; depth: number; ctx: Tr
           Empty folder
         </div>
       )}
-      {(limit < total ? st.entries.slice(0, limit) : st.entries).map((e) => (
+      {rows.map((e) => (
         <ExplorerNode key={e.path} node={explorerEntrySpec(e)} depth={depth} parentPath={dir} ctx={ctx} />
       ))}
-      {st.truncated && limit >= total && (
+      {showTruncated && (
         <div className="vr-x-empty" style={pad}>
           … (more)
         </div>
@@ -207,11 +208,13 @@ function ExplorerNode({
   parentPath: string | undefined;
   ctx: TreeCtx;
 }) {
-  const expanded = node.kind === "dir" && ctx.tree.expanded.has(node.path);
-  const selected = node.path === ctx.activePath;
-  const open = !selected && node.kind !== "dir" && ctx.openPaths.has(node.path);
-  const tabbed =
-    ctx.focusPath === node.path || (ctx.focusPath == null && ctx.firstPath === node.path);
+  const { expanded, selected, open, tabbed } = explorerRowState(node, {
+    expanded: ctx.tree.expanded,
+    activePath: ctx.activePath,
+    openPaths: ctx.openPaths,
+    focusPath: ctx.focusPath,
+    firstPath: ctx.firstPath,
+  });
   return (
     <>
       <TreeRow

@@ -1,9 +1,9 @@
-//! The two file commands: `info` answers here, `open` is the running app's work. The open client
-//! and the path checks are `rightkit-agent-tools` `file_open`; this file holds ViewRight's names and wording.
+//! The two file commands: `info` answers here, `open` is the running app's work. The command set,
+//! the open client and the path checks are `rightkit-agent-tools`; this file holds ViewRight's names
+//! and wording.
 
-use rightkit_agent_tools::file_open::{existing_file, OpenClient, OpenError, Wording};
-use rightkit_job_queue::{CommandSet, JobError, JobResult, Sink};
-use serde_json::{json, Value};
+use rightkit_agent_tools::file_commands::FileCommands;
+use rightkit_agent_tools::file_open::{OpenClient, Wording};
 use std::time::Duration;
 
 /// The app's local service and the name this program calls it by (`src/command_service.rs`).
@@ -36,36 +36,7 @@ const OPEN: OpenClient<'static> = OpenClient {
     wording: WORDING,
 };
 
-pub struct Files;
-
-impl CommandSet for Files {
-    fn methods(&self) -> Vec<String> {
-        vec!["info".into(), "open".into()]
-    }
-
-    fn call(&self, method: &str, params: &Value, _dry: bool, _emit: &Sink) -> JobResult<Value> {
-        let path = existing_file(params["path"].as_str(), &WORDING).map_err(job_error)?;
-        match method {
-            "info" => info(&path),
-            _ => OPEN
-                .open(&path, EXE, rightkit_docs::files::is_openable_format)
-                .map_err(job_error),
-        }
-    }
-}
-
-fn job_error(error: OpenError) -> JobError {
-    JobError::new(error.code, error.message)
-}
-
-fn info(path: &str) -> JobResult<Value> {
-    let print = rightkit_docs::files::fingerprint(path)
-        .map_err(|error| JobError::new("not_found", error))?;
-    Ok(json!({
-        "path": path,
-        "format": rightkit_docs::files::format_of(path),
-        "opens": rightkit_docs::files::is_openable_format(path),
-        "size": print.size,
-        "modified_ms": print.mtime_ms,
-    }))
-}
+pub const FILES: FileCommands = FileCommands {
+    open: OPEN,
+    exe_name: EXE,
+};

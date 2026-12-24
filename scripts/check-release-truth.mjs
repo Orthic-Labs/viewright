@@ -1,6 +1,6 @@
 // ViewRight product identity only. Gate & RightKit own the release operations.
 import { readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { releaseChannelProblems, releaseVersionProblems } from "@rightkit/release/release-truth.mjs";
 import config from "../right-release.config.mjs";
 
 const text = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf8");
@@ -12,32 +12,28 @@ function requireProduct(condition, message) {
 }
 
 const version = pkg.version;
-requireProduct(/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version), "Invalid ViewRight version");
-requireProduct(config.app === "viewright" && config.version === version, "Release identity disagrees with package.json");
+failures.push(...releaseVersionProblems({
+  product: "ViewRight",
+  app: "viewright",
+  version,
+  releaseConfig: config,
+  tauriVersion: tauri.version,
+  cargoManifests: Object.fromEntries(["src-tauri/Cargo.toml", "src-tauri/cli/Cargo.toml"].map((file) => [file, text(file)])),
+}));
 requireProduct(tauri.productName === "ViewRight" && tauri.identifier === "app.viewright", "ViewRight bundle identity changed");
-requireProduct(tauri.version === "../package.json" || tauri.version === version, "Tauri must use the package version");
-for (const manifest of ["src-tauri/Cargo.toml", "src-tauri/cli/Cargo.toml"]) {
-  const [, crateVersion] = text(manifest).match(/^\[package\][^[]*?^version = "([^"]+)"/m) ?? [];
-  requireProduct(crateVersion === version, `${manifest} must use the package version ${version}, not ${crateVersion}`);
-}
 requireProduct(config.distribution?.provider === "r2-rightapps", "ViewRight needs its private update provider");
 requireProduct(config.buildInputs?.include?.includes("scripts/check-release-truth.mjs"), "The product check is missing from build inputs");
 
-const installer = { mac: `ViewRight_${version}_aarch64.dmg`, win: `ViewRight_${version}_x64-setup.exe` };
-for (const [platform, channel] of [["mac", "mac"], ["win", "windows"]]) {
-  const target = config.targets[platform];
-  const downloads = target.installer?.artifacts ?? [];
-  const updates = target.updater?.artifacts ?? [];
-  requireProduct(downloads.length === 1 && basename(downloads[0].file) === installer[platform],
-    `Expected the ${platform} installer ${installer[platform]}`);
-  requireProduct(downloads.every((a) => a.key?.startsWith(`viewright/installers/${channel}/current/`)),
-    `Unexpected ViewRight ${platform} installer channel`);
-  requireProduct(updates.length > 0 && updates.every((a) => a.key?.startsWith(`viewright/updates/${channel}/current/`) && a.signature === a.file + ".sig"),
-    `Invalid ViewRight ${platform} update channel or signature`);
-}
-const { mac, win } = config.targets;
-requireProduct(mac.artifacts?.includes(installer.mac), "The Mac DMG must be a release artifact");
-requireProduct(win.sign?.files?.some((file) => basename(file) === installer.win), "Windows signing must include the ViewRight installer");
+const channel = (installer, name) => ({
+  installer,
+  installerPrefix: `viewright/installers/${name}/current/`,
+  updatePrefix: `viewright/updates/${name}/current/`,
+});
+failures.push(...releaseChannelProblems({
+  product: "ViewRight",
+  targets: config.targets,
+  channels: { mac: channel(`ViewRight_${version}_aarch64.dmg`, "mac"), win: channel(`ViewRight_${version}_x64-setup.exe`, "windows") },
+}));
 const blocked = new Set(config.releaseSwitches?.forbid?.map((entry) => entry.name ?? entry));
 // Written out here, so that a name dropped from the config fails this check.
 const FORBIDDEN = [

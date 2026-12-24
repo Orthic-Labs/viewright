@@ -4,10 +4,7 @@ import { hostAppName } from "@rightkit/document-core/host";
 import {
   DocumentRouter,
   effectiveReadEdit,
-  inactiveDocxToolbar,
-  inactiveMarkdownExport,
-  inactivePdfPrint,
-  inactivePdfViewState,
+  paneGatedProps,
   registerDocxSaver,
   registerImageSaver,
   registerPaneSaver,
@@ -91,6 +88,20 @@ function DocumentRouterTableImpl({
     split,
   });
 
+  const gateProps = {
+    contentScrollRef,
+    onContentScroll,
+    onDocumentWheel,
+    setDocxMenu,
+    setPdfPrint,
+    setMarkdownExport,
+    onPdfViewState,
+    findBarEl,
+    findMode,
+    canReplaceSearch,
+    toggleFind,
+  };
+
   return (
     <>
       {panes.map(
@@ -100,14 +111,16 @@ function DocumentRouterTableImpl({
           isActive,
           view,
           markdownOwnsScroll,
-          textLike,
+          encodingNotice,
           sideIndex,
           visible,
           sideGeometry,
           hasRendered,
           isLive,
           isPaintWarm,
-        }) => (
+        }) => {
+          const gated = paneGatedProps({ isActive, markdownOwnsScroll }, gateProps);
+          return (
           <Fragment key={key}>
           <div
             // Hide inactive panes with VISIBILITY, never `display:none`: WebView2/Chromium reloads a
@@ -122,10 +135,7 @@ function DocumentRouterTableImpl({
             data-vr-router-state={isLive ? "live" : hasRendered ? "shell" : "deferred"}
             id={isActive ? "vr-main-content" : undefined}
             tabIndex={isActive ? -1 : undefined}
-            ref={isActive && !markdownOwnsScroll ? contentScrollRef : undefined}
-            onScroll={isActive && !markdownOwnsScroll ? onContentScroll : undefined}
-            onWheelCapture={isActive ? onDocumentWheel : undefined}
-            {...(isActive && !markdownOwnsScroll ? { "data-document-scroll": "" } : {})}
+            {...gated.scroll}
             style={
               visible
                 ? {
@@ -157,16 +167,14 @@ function DocumentRouterTableImpl({
             {isLive ? (
               <PaneActiveContext.Provider value={isActive}>
               <PaneVisibleContext.Provider value={visible}>
-                {textLike && doc.lossy ? (
+                {encodingNotice === "lossy" ? (
                   <div className="mx-4 mt-4 rounded border border-copper/40 bg-copper/5 p-3 font-sans text-xs text-muted">
                     This file couldn’t be decoded cleanly even after detecting its encoding (
                     {doc.encoding}); some bytes were shown as replacement characters. Keep a backup
                     if the exact bytes matter.
                   </div>
                 ) : (
-                  textLike &&
-                  doc.encoding &&
-                  doc.encoding !== "UTF-8" && (
+                  encodingNotice === "detected" && (
                     <div className="mx-4 mt-4 rounded border border-line bg-panel/40 p-3 font-sans text-xs text-muted">
                       Detected <span className="text-copper-hi">{doc.encoding}</span> encoding.
                       {hostAppName()} preserves it when you save (it switches to UTF-8 only if you add
@@ -193,27 +201,17 @@ function DocumentRouterTableImpl({
                   registerImageSave={(fn) =>
                     registerImageSaver(imageSaversRef, imageSaver, doc.path, activePath, fn)
                   }
-                  onDocxToolbar={isActive ? setDocxMenu : inactiveDocxToolbar}
-                  registerPdfPrint={isActive ? setPdfPrint : inactivePdfPrint}
+                  {...gated.router}
                   registerPdfSave={(fn) => registerPaneSaver(pdfSaversRef, doc.path, fn)}
                   registerPdfSavePlan={(fn) => registerPaneSaver(pdfSavePlansRef, doc.path, fn)}
                   onPdfDirtyChange={(dirty) => onPdfDirtyChange(doc.path, dirty)}
-                  registerMarkdownExport={isActive ? setMarkdownExport : inactiveMarkdownExport}
-                  markdownScrollRef={isActive && markdownOwnsScroll ? contentScrollRef : undefined}
-                  onMarkdownScroll={isActive && markdownOwnsScroll ? onContentScroll : undefined}
                   onImageChange={() => onImageChange(doc.path)}
                   onOpenImageSibling={openImageSibling}
                   registerSearchProvider={registerSearchProviderFor(doc.path)}
                   pdfInitialView={doc.viewMeta}
-                  onPdfViewState={isActive ? onPdfViewState : inactivePdfViewState}
-                  findBar={isActive ? findBarEl : undefined}
-                  findMode={isActive ? findMode : undefined}
                   onChangeView={onChangeView}
                   onCloseFind={closeFind}
                   onRequestFind={() => toggleFind(false)}
-                  onRequestReplace={
-                    isActive && canReplaceSearch ? () => toggleFind(true) : undefined
-                  }
                   onOpenPath={(p, opts) => void onOpenPath(p, opts)}
                   onMdxImportGranted={trackMdxGrant}
                   html={doc.format === "html" ? htmlPropsFor(doc.path) : undefined}
@@ -234,7 +232,8 @@ function DocumentRouterTableImpl({
             />
           )}
           </Fragment>
-        ),
+          );
+        },
       )}
     </>
   );

@@ -40,6 +40,7 @@ export function FolderSearchPanel({ folderPath, onOpenMatch }: FolderSearchPanel
     activeIndex,
     setActiveIndex,
     activeRow,
+    groups,
     running,
     optionId,
     startSearch,
@@ -55,7 +56,6 @@ export function FolderSearchPanel({ folderPath, onOpenMatch }: FolderSearchPanel
 
   const skipNote = state.status === "idle" ? "" : folderSearchSkipNote(state.stats);
   const showSummary = state.status !== "idle" && state.status !== "error";
-  let runningRow = 0;
 
   return (
     <section aria-label="Search text in this folder" className="flex flex-col gap-2 px-2 pb-2">
@@ -147,7 +147,7 @@ export function FolderSearchPanel({ folderPath, onOpenMatch }: FolderSearchPanel
           onKeyDown={onResultsKeyDown}
           className="max-h-[60vh] overflow-y-auto rounded-lg border border-line focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-copper-hi"
         >
-          {state.hits.map((hit) => {
+          {groups.map((hit) => {
             const name = fileNameOf(hit.path);
             return (
               <div key={hit.path} role="group" aria-label={name}>
@@ -155,9 +155,7 @@ export function FolderSearchPanel({ folderPath, onOpenMatch }: FolderSearchPanel
                   {name}
                   <span className="ml-2 text-muted-2">{hit.matches.length}</span>
                 </div>
-                {hit.matches.map((match) => {
-                  const index = runningRow;
-                  runningRow += 1;
+                {hit.matches.map(({ match, index }) => {
                   const parts = splitHighlight(match);
                   const active = index === activeIndex;
                   return (

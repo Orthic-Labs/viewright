@@ -224,7 +224,7 @@
     "windows": {
       "nsis": {
         "installerIcon": "icons/icon.ico",
-        "template": "./windows/installer.nsi",
+        "template": "../node_modules/@rightkit/release/templates/nsis-in-place-upgrade.nsi",
         "installerHooks": "./windows/hooks.nsi"
       }
     },

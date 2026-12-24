@@ -14,6 +14,9 @@ export function ThemeSection() {
     darkPreset,
     primaryId,
     secondaryId,
+    resolvedId,
+    selectPrimary,
+    selectSecondary,
   } = useThemeSectionModel();
 
   return (
@@ -25,14 +28,14 @@ export function ThemeSection() {
               name="Light"
               colors={[lightPreset.tokens.chrome, lightPreset.tokens.ink, lightPreset.tokens.paper]}
               selected={settings.themeId === lightId}
-              resolved={settings.themeId === "auto" && theme.id === lightId}
+              resolved={resolvedId === lightId}
               onSelect={() => update({ themeId: lightId })}
             />
             <ThemeSwatch
               name="Dark"
               colors={[darkPreset.tokens.chrome, darkPreset.tokens.ink, darkPreset.tokens.paper]}
               selected={settings.themeId === darkId}
-              resolved={settings.themeId === "auto" && theme.id === darkId}
+              resolved={resolvedId === darkId}
               onSelect={() => update({ themeId: darkId })}
             />
             <ThemeSwatch
@@ -56,14 +59,14 @@ export function ThemeSection() {
         hint="Tools, links, focus, and selection"
         selectedId={primaryId}
         mode={theme.mode}
-        onSelect={(primaryAccentId) => update({ primaryAccentId, customPrimary: null })}
+        onSelect={selectPrimary}
       />
       <AccentChoices
         title="Code accent"
         hint="Syntax and secondary status"
         selectedId={secondaryId}
         mode={theme.mode}
-        onSelect={(secondaryAccentId) => update({ secondaryAccentId, customSecondary: null })}
+        onSelect={selectSecondary}
       />
     </div>
   );

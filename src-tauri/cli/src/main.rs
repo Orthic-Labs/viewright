@@ -11,9 +11,8 @@ mod contract;
 mod files;
 
 use rightkit_agent_tools::contract_entry::handle_read_only_entry;
-use rightkit_job_queue::{run_cli, Dispatcher};
-use rightkit_sidecar::write_json_line_flush;
-use serde_json::{json, Value};
+use rightkit_job_queue::{run_cli_framed, Dispatcher};
+use serde_json::json;
 use std::io::Write;
 use std::sync::Arc;
 
@@ -31,15 +30,22 @@ fn dispatcher() -> Dispatcher {
             "info",
             json!("<file>  format, size and modified time of a file"),
         )
-        .with(Arc::new(files::Files))
+        .with(Arc::new(files::FILES))
 }
 
-/// The exit code for a finished call: the shared runner answers 1 for every refusal, and the
-/// contract separates a refusal (2) from a result nobody knows (3).
-fn exit_code(runner: i32, printed: &[u8]) -> i32 {
-    rightkit_job_queue::exit_code_for(
-        runner,
-        printed,
+fn run(args: &[String], out: &mut dyn Write) -> std::io::Result<i32> {
+    if let Some(answer) = handle_read_only_entry(args, || Ok(contract::contract()), out) {
+        return answer;
+    }
+    // One bounded JSON line, the framing every suite helper speaks. The contract separates a
+    // refusal (2) from a result nobody knows (3).
+    run_cli_framed(
+        &dispatcher(),
+        args.iter().cloned(),
+        &mut std::io::stdin(),
+        out,
+        &mut std::io::stderr(),
+        MAX_ANSWER,
         &[
             "bad_input",
             "not_found",
@@ -49,28 +55,6 @@ fn exit_code(runner: i32, printed: &[u8]) -> i32 {
         ],
         &["unreachable", "unknown"],
     )
-}
-
-fn run(args: &[String], mut out: &mut dyn Write) -> std::io::Result<i32> {
-    if let Some(answer) = handle_read_only_entry(args, || Ok(contract::contract()), out) {
-        return answer;
-    }
-    let mut printed = Vec::new();
-    let code = run_cli(
-        &dispatcher(),
-        args.iter().cloned(),
-        &mut std::io::stdin(),
-        &mut printed,
-        &mut std::io::stderr(),
-    );
-    // One bounded JSON line, the framing every suite helper speaks.
-    match serde_json::from_slice::<Value>(&printed) {
-        Ok(value) => {
-            write_json_line_flush(&mut out, &value, MAX_ANSWER).map_err(std::io::Error::other)?
-        }
-        Err(_) => out.write_all(&printed)?,
-    }
-    Ok(exit_code(code, &printed))
 }
 
 fn main() {
@@ -85,6 +69,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
 
     fn call(args: &[&str]) -> (i32, Value) {
         let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();

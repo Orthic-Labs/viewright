@@ -10,7 +10,6 @@
 use rightkit_logs::Level;
 use rightkit_tauri_shell::host::{CrashHostService, HostServicesBuilder, ServiceTrust};
 use rightkit_tauri_shell::logs_commands::{LogsConfig, NativeLog};
-use serde_json::Value;
 use std::path::PathBuf;
 use tauri::{AppHandle, Wry};
 
@@ -96,32 +95,13 @@ pub fn record_detail(event: impl Into<String>, level: Level, detail: impl Into<S
 /// crash service records window errors through it, so both paths share the scrub and the log sink.
 /// Only the message and location reach the log: no backtrace, stack, thread or process id.
 pub fn crash_config() -> rightkit_crash::CrashConfig {
-    rightkit_crash::CrashConfig::new(
+    rightkit_crash::log_line_config(
         "ViewRight",
         env!("CARGO_PKG_VERSION"),
         log_path()
             .parent()
             .map(std::path::Path::to_path_buf)
             .unwrap_or_default(),
+        |event, detail| record_detail(event, Level::Error, detail),
     )
-    .write_report_file(false)
-    .capture_backtrace(false)
-    .with_sink(|report: Value| {
-        let text = |key: &str| report.get(key).and_then(Value::as_str).unwrap_or_default();
-        // The crate records `file:line:column`; the log has always held `file:line`.
-        let location = text("location");
-        let location = location.rsplit_once(':').map_or(location, |(line, _)| line);
-        // A panic message can quote user content and paths carry the account name; the log line is
-        // what a diagnostics export shares, so scrub both.
-        let detail = rightkit_logs::redact_quoted(&rightkit_logs::scrub_text(&format!(
-            "{} at {location}",
-            text("message")
-        )));
-        let event = if text("process_kind") == "window" {
-            "renderer_crash"
-        } else {
-            "rust_panic"
-        };
-        record_detail(event, Level::Error, detail);
-    })
 }

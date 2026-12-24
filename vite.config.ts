@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { katexWoff2Only, nodeStreamAlias } from "@rightkit/config/vite";
+import { katexWoff2Only, nodeStreamAlias, themeBootAsset } from "@rightkit/config/vite";
+import { bootScript } from "@rightkit/document-core/settings/bootScript";
 import { pdfjsWasmAssets } from "@rightkit/pdf-ui/vite";
 
 const packageJson = JSON.parse(
@@ -43,6 +44,8 @@ export default defineConfig({
     tailwindcss(),
     react(),
     katexWoff2Only(),
+    // index.html loads /boot.js before the bundle: the last theme's ink, then the early window show.
+    themeBootAsset({ source: bootScript({ backgroundVar: "--vr-boot-bg" }), urlPath: "/boot.js" }),
     pdfjsWasmAssets({
       wasmDir: fileURLToPath(new URL("./node_modules/pdfjs-dist/wasm/", import.meta.url)),
     }),

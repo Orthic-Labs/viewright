@@ -3,8 +3,8 @@
 //! module supplies what the shell cannot know.
 //!
 //! * the document, `settings-v2.json` in the app root, a NEW file beside the older `settings.json`;
-//! * the schema: the top-level keys the renderer may write (the `Settings` fields of
-//!   `settings/settings.tsx` in `@rightkit/document-core`; the renderer owns their values and normalises them on read);
+//! * the schema, as `rightkit-document-workspace` exports it (`settings::BRIDGE_KEYS`: the top-level
+//!   keys the renderer may write; the renderer owns their values and normalises them on read);
 //! * the one-time import of the older document: its fields become top-level keys of the new one,
 //!   only when the new document does not exist yet, inside the store's write lock. The older
 //!   document is only read, never rewritten or removed, so a rollback build and the legal receipt
@@ -17,47 +17,11 @@
 use std::sync::OnceLock;
 
 use rightkit_app_settings::Document;
+use rightkit_document_workspace::settings::{BRIDGE_KEYS, BRIDGE_SCHEMA_VERSION};
 use rightkit_tauri_shell::host::{
     DefaultOnSetting, ServiceTrust, SettingsBridge, SettingsHostService, SettingsSubscription,
     StaticSchema,
 };
-
-/// The version the new document is stored under; the shell refuses a document stored under a higher
-/// one. The renderer's own `migrate()` works on fields inside the object, so this stays 1.
-const SCHEMA_VERSION: u32 = 1;
-
-/// The top-level keys the renderer may set or reset: the `Settings` fields of
-/// `settings/settings.tsx` in `@rightkit/document-core` (a unit test compares this list with its `DEFAULTS`).
-const SETTINGS_KEYS: &[&str] = &[
-    "themeId",
-    "primaryAccentId",
-    "secondaryAccentId",
-    "customPrimary",
-    "customSecondary",
-    "fontFamily",
-    "fontSizePx",
-    "sourceFontSizePx",
-    "lineHeight",
-    "readingWidthPx",
-    "readingWidthMode",
-    "markdownReadingWidthPx",
-    "markdownFontSizePx",
-    "markdownLineHeight",
-    "contrast",
-    "motion",
-    "wordWrap",
-    "spellcheck",
-    "formatOnSave",
-    "markdownSafeHtml",
-    "autoSave",
-    "restoreSession",
-    "diagnostics",
-    "autoCheckUpdates",
-    "legalAcceptanceVersion",
-    "legalAcceptedAt",
-    "legalEligibilityBasis",
-    "legalMaterialSha256",
-];
 
 /// The diagnostics choice: on unless the stored settings hold `false`.
 const DIAGNOSTICS: DefaultOnSetting = DefaultOnSetting::new("diagnostics");
@@ -69,7 +33,7 @@ fn schema() -> StaticSchema {
     // No per-value validator: the renderer's `parseSettingsDocument` owns normalisation, and a
     // check over the whole candidate would refuse every save while one older stored value fails it.
     // Unknown keys of an imported document are kept as they are; only a renderer write is limited.
-    StaticSchema::new(SCHEMA_VERSION).keys(SETTINGS_KEYS.iter().copied())
+    StaticSchema::new(BRIDGE_SCHEMA_VERSION).keys(BRIDGE_KEYS.iter().copied())
 }
 
 /// Who may call the settings commands: the main window only (the print-preview window must not
@@ -123,8 +87,9 @@ pub fn service() -> Result<SettingsHostService, String> {
 mod tests {
     use super::*;
 
-    /// The native side refuses a key it does not list, so a setting missing here would never be
-    /// saved. The renderer's defaults come from the installed `@rightkit/document-core`.
+    /// The native side refuses a key it does not list, so a setting missing from the list would
+    /// never be saved. The crate and the npm package are pinned apart, so this compares the list of
+    /// the pinned crate with the defaults of the installed `@rightkit/document-core`.
     #[test]
     fn the_key_list_matches_the_renderer_defaults() {
         let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -150,7 +115,7 @@ mod tests {
             })
             .collect();
         declared.sort_unstable();
-        let mut listed = SETTINGS_KEYS.to_vec();
+        let mut listed = BRIDGE_KEYS.to_vec();
         listed.sort_unstable();
         assert_eq!(listed, declared);
     }

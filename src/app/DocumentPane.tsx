@@ -5,7 +5,7 @@ import { DocBarSlotContext } from "@rightkit/document-core/app/shell/docBar";
 import { BlockDraftProvider } from "@rightkit/document-core/app/BlockDraftContext";
 import { baseName } from "@rightkit/document-core/documents/types";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";
-import { tabDomId } from "@rightkit/document-workspace";
+import { contentPlaneState, tabDomId } from "@rightkit/document-workspace";
 import { DocumentTools } from "./shell/DocumentTools";
 import { InfoInspector } from "./shell/InfoInspector";
 import { StartPage } from "./shell/StartPage";
@@ -52,6 +52,7 @@ export type DocumentPaneProps = {
  * page, router table), the tool bar under it, and the Info inspector. */
 export function DocumentPane(p: DocumentPaneProps) {
   const { active, distractionFree, zoom } = p;
+  const plane = contentPlaneState(active, p.restoringSession, p.openDocs);
   return (
     <div data-vr-sheet={distractionFree ? undefined : ""} className="flex min-h-0 min-w-0 flex-1">
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -102,7 +103,7 @@ export function DocumentPane(p: DocumentPaneProps) {
           on entry and false in `finally`. Gating on openDocs.length > 0 keeps the existing
           "fresh launch with nothing to restore" path showing StartPage immediately, so
           its interactions (New document, Open URL, Paste) keep working. */}
-            {!active && p.restoringSession && p.openDocs.length > 0 && (
+            {plane === "restoring" && (
               <div
                 role="status"
                 aria-live="polite"
@@ -115,7 +116,7 @@ export function DocumentPane(p: DocumentPaneProps) {
                 </div>
               </div>
             )}
-            {!active && (!p.restoringSession || p.openDocs.length === 0) && (
+            {plane === "start" && (
               <div className="absolute inset-0 overflow-auto bg-[var(--reader-surface)] outline-none">
                 <StartPage {...p.startPage} />
               </div>

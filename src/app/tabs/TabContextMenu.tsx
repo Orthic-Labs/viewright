@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { ContextMenu, type MenuItem } from "@rightkit/react-shell/react";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";
 import { isMac } from "@rightkit/document-core/platform";
-import { useTabContextMenuModel } from "@rightkit/document-workspace";
+import { useTabContextMenuModel, type TabMenuEntryId } from "@rightkit/document-workspace";
 import { compactMenuItemClass, menuPanelClass } from "../sidebar/SidebarPrimitives";
 
 export interface TabContextMenuProps {
@@ -51,7 +51,7 @@ export function TabContextMenu({
   titleFor,
 }: TabContextMenuProps) {
   const { doc, x, y } = menu;
-  const { local, isWeb, docPath, pathText, actions } = useTabContextMenuModel({
+  const { isWeb, entries } = useTabContextMenuModel({
     doc,
     openLocalPaths,
     onActivate,
@@ -63,96 +63,29 @@ export function TabContextMenu({
     onToggleSidebarPin,
     onOpenBeside,
     onCloseSplit,
+    pinned,
+    pinLimitReached,
   });
-  const items: MenuItem[] = useMemo(
-    () => [
-      { id: "open", label: "Open", run: actions.open },
-      { id: "close", label: "Close", run: actions.close },
-      { id: "close-others", label: "Close other tabs", run: actions.closeOthers },
-      { id: "close-right", label: "Close tabs to the right", run: actions.closeRight },
-      { id: "close-all", label: "Close all", run: actions.closeAll },
-      {
-        id: "pin-tab",
-        label: pinned
-          ? "Unpin tab"
-          : pinLimitReached
-            ? "Pin tab (limit reached)"
-            : "Pin tab",
-        separatorBefore: true,
-        disabled: !pinned && pinLimitReached,
-        run: actions.togglePin,
-      },
-      ...(onOpenBeside
-        ? [
-            {
-              id: "open-beside",
-              label: "Open beside",
-              run: actions.openBeside,
-            },
-          ]
-        : []),
-      ...(onCloseSplit
-        ? [
-            {
-              id: "close-split",
-              label: "Show single page",
-              run: actions.closeSplit,
-            },
-          ]
-        : []),
-      ...(local
-        ? [
-            {
-              id: "pin-sidebar",
-              label: sidebarPinned ? "Unpin from sidebar" : "Pin to sidebar",
-              separatorBefore: true,
-              run: actions.toggleSidebarPin,
-            },
-          ]
-        : []),
-      {
-        id: "copy-path",
-        label: isWeb ? "Copy URL" : "Copy Path",
-        separatorBefore: true,
-        run: actions.copyPath,
-      },
-      ...(local
-        ? [
-            {
-              id: "copy-relative",
-              label: "Copy Relative Path",
-              run: actions.copyRelativePath,
-            },
-            { id: "copy-name", label: "Copy File Name", run: actions.copyFileName },
-            { id: "copy-folder", label: "Copy Folder Path", run: actions.copyFolderPath },
-            {
-              id: "copy-breadcrumbs",
-              label: "Copy Breadcrumbs Path",
-              run: actions.copyBreadcrumbsPath,
-            },
-            {
-              id: "reveal",
-              label: isMac() ? "Reveal in Finder" : "Reveal in File Explorer",
-              separatorBefore: true,
-              run: actions.reveal,
-            },
-          ]
-        : []),
-    ],
-    [
-      local,
-      isWeb,
-      pinned,
-      pinLimitReached,
-      sidebarPinned,
-      !!onOpenBeside,
-      !!onCloseSplit,
-      pathText,
-      docPath,
-      openLocalPaths,
-      actions,
-    ],
-  );
+  const items: MenuItem[] = useMemo(() => {
+    const labels: Record<TabMenuEntryId, string> = {
+      open: "Open",
+      close: "Close",
+      "close-others": "Close other tabs",
+      "close-right": "Close tabs to the right",
+      "close-all": "Close all",
+      "pin-tab": pinned ? "Unpin tab" : pinLimitReached ? "Pin tab (limit reached)" : "Pin tab",
+      "open-beside": "Open beside",
+      "close-split": "Show single page",
+      "pin-sidebar": sidebarPinned ? "Unpin from sidebar" : "Pin to sidebar",
+      "copy-path": isWeb ? "Copy URL" : "Copy Path",
+      "copy-relative": "Copy Relative Path",
+      "copy-name": "Copy File Name",
+      "copy-folder": "Copy Folder Path",
+      "copy-breadcrumbs": "Copy Breadcrumbs Path",
+      reveal: isMac() ? "Reveal in Finder" : "Reveal in File Explorer",
+    };
+    return entries.map((entry) => ({ ...entry, label: labels[entry.id] }));
+  }, [entries, isWeb, pinned, pinLimitReached, sidebarPinned]);
 
   return (
     <ContextMenu
