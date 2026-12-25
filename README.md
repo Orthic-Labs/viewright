@@ -53,9 +53,9 @@ Download from [viewright.cc](https://viewright.cc).
 - **Windows:** x64 installer for Windows 10 and 11, signed.
 - **macOS:** DMG, signed and notarized.
 
-## Free app, paid updates
+## Free and open source
 
-The app is free with every feature: no trial, no feature gate, no account. What you can buy is lifetime updates to the official builds, a one-time payment: Personal $39 (3 devices) or Household $59 (5 devices). The app keeps working without a licence.
+The app is free with every feature: no trial, no feature gate, no account.
 
 ## Building from source
 

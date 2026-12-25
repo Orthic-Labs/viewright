@@ -2,7 +2,7 @@
 
 **Notice version 1.0 · Effective July 16, 2026**
 **Product:** ViewRight 0.1.120 for Windows and macOS
-**Publisher:** Damned Ventures LLC
+**Publisher:** Rotten Hand LLC, doing business as Orthic Labs
 
 Build provenance: ViewRight 0.1.165; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
 inputs: `pnpm-lock.yaml` sha256=`369befe7106c43e1af0fe9038efbca86e433e9f072a19a23d24c0e7952c44651`; `src-tauri/Cargo.lock` sha256=`33aff5e221381780dc3ab0fccd855e93d735d0373e627f23032d9c005488be3c`.
