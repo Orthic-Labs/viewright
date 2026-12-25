@@ -5,6 +5,7 @@ import appIcon from "../src-tauri/icons/128x128.png";
 import legalManifest from "../legal/legal-manifest.json";
 import legalContract from "./generated/legal-contract.json";
 import { AboutSection } from "./settings/sections/AboutSection";
+import { Wordmark } from "./brand/Wordmark";
 import { APP_VERSION, checkForBackgroundUpdate } from "./state/updateLicense";
 import { viewrightAppearance } from "./theme/appearance";
 import { workspaceNotices } from "./copy/notices";
@@ -41,6 +42,8 @@ export function configureViewRight(): void {
         agreementStatement:
           "I have read the ViewRight Privacy Notice.",
         agreeLabel: "Continue",
+        // The gate is light whatever the workspace theme is, so "Right" takes the gate's own accent.
+        heading: createElement(Wordmark, { accent: "#246F60" }),
         // The shared gate's own wording speaks of licensed seats; ViewRight's source is Apache-2.0.
         eligibilityLabels: {
           legend: "Who is using ViewRight",

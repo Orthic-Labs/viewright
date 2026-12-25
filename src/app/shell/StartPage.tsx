@@ -3,6 +3,7 @@
 // and last-opened time. All data is real: recents come from the library DB and open through the
 // existing recent-open path (see mapFileEntry in src/state/library.ts).
 import type { CSSProperties, ReactNode } from "react";
+import { Wordmark } from "../../brand/Wordmark";
 import { relativeTimeFrom } from "@rightkit/platform-ui";
 import { ClipboardText } from "@phosphor-icons/react/dist/icons/ClipboardText";
 import { FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
@@ -37,8 +38,8 @@ export function StartPage({
   return (
     <div className="vr-start">
       <section className="vr-rise flex w-full min-w-0 max-w-full flex-col items-center">
-        <h1 className="[font-family:var(--font-wordmark)] font-bold text-[42px] leading-none tracking-[0.01em] text-paper">
-          View<span className="text-[color:var(--wordmark-accent)]">Right</span>
+        <h1 className="text-[42px] leading-none text-paper">
+          <Wordmark className="mx-auto" />
         </h1>
         <p className="mt-3 max-w-[440px] text-balance font-sans text-sm leading-relaxed text-muted">
           Open Markdown, text, HTML, Word documents, images and PDFs. Files stay on this computer.
