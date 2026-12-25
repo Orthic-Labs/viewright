@@ -143,7 +143,7 @@ This lists every Rust file under `src-tauri/src` that contains a `target_os` gat
 | `src-tauri/src/app_lifecycle.rs` | I1, I2, S6 |
 | `rightkit/crates/rightkit-document-workspace/src/tauri_host/ocr.rs` | T6, E4, E6, E10 |
 | `src-tauri/src/lib.rs` | T1, E1, E4, E11, I1, S7, S6 |
-| `src-tauri/src/license_host.rs` | U3 |
+| `src-tauri/src/update_host.rs` | U3 |
 | `src-tauri/src/main.rs` | E4, S8 |
 | `src-tauri/src/native_menu.rs` | S3 |
 

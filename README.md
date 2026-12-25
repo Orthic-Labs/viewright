@@ -42,7 +42,6 @@ Your documents stay on your computer. There is no account, analytics or telemetr
 The app uses the network only for:
 
 - update checks, when you ask for one (or at launch if you turn that on);
-- licence activation, only after you enter a licence key;
 - web content you point it at: Open URL, links you follow from a document, and remote resources in Markdown or HTML you open (remote Markdown images stay blocked until you allow them);
 - on Windows, downloading Microsoft's WebView2 during installation if it is missing.
 
@@ -55,7 +54,7 @@ Download from [viewright.cc](https://viewright.cc).
 
 ## Free and open source
 
-The app is free with every feature: no trial, no feature gate, no account.
+The app is free with every feature, and every update is free: no licence, trial, feature gate or account.
 
 ## Building from source
 

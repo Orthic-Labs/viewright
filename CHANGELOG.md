@@ -8,6 +8,8 @@ All notable ViewRight release changes are recorded here. The project follows the
 
 ### Changed
 
+- ViewRight is free, updates included. Update licences are gone, and a stored licence key is removed from the
+  computer on first start.
 - ViewRight's source is licensed under Apache-2.0. The first-run screen asks
   only that you read the privacy notice.
 - Sentient and Switzer are replaced by Newsreader and Inter. A saved choice of

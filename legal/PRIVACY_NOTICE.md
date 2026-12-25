@@ -2,13 +2,13 @@
 
 **Version 1.2 · Effective December 25, 2026**
 
-ViewRight is designed to open, edit, and save your documents locally. This notice explains what stays on your device, what Rotten Hand LLC, doing business as Orthic Labs, receives, why we use it, and your choices. It applies to viewright.cc, ViewRight for Windows and macOS, licensing, and support.
+ViewRight is designed to open, edit, and save your documents locally. This notice explains what stays on your device, what Rotten Hand LLC, doing business as Orthic Labs, receives, why we use it, and your choices. It applies to viewright.cc, ViewRight for Windows and macOS, and support.
 
 This notice is information, not consent to optional processing. Optional features request consent or another choice separately where required.
 
 ## 1. Controller and contact
 
-The controller for ViewRight website, licensing, and support data is **Rotten Hand LLC**, doing business as Orthic Labs.
+The controller for ViewRight website, update, and support data is **Rotten Hand LLC**, doing business as Orthic Labs.
 
 Rotten Hand LLC, doing business as Orthic Labs
 169 Madison Ave STE 15182
@@ -30,13 +30,13 @@ ViewRight has no background telemetry uploader. The optional local diagnostic lo
 
 Our hosting and security providers process ordinary request data such as IP address, user agent, requested URL, timestamps, region, and security signals. We use this to deliver the site, prevent abuse, diagnose faults, and protect services. The public marketing site does not use advertising pixels or cross-site advertising trackers.
 
-### License and update-access service
+### Licence service for earlier versions
 
-For activation, refresh, deactivation, and update-entitlement checks, the app may send app key/version, license key, a pseudonymous stable device identifier, platform, entitlement state, and ordinary network metadata such as IP address and request time. This request does not include document content.
+ViewRight is free and current versions send no license key. Versions released before that may still send app key/version, license key, a pseudonymous stable device identifier, platform, entitlement state, and ordinary network metadata such as IP address and request time when they activate or check a license. This request does not include document content.
 
 ### Updates and release delivery
 
-Update checks and installer/update downloads may expose product, app version, platform/architecture, requested artifact, entitlement proof where needed, IP address, user agent, and request time to our API, storage, and delivery providers. They do not intentionally include document content.
+Update checks and installer/update downloads may expose product, app version, platform/architecture, requested artifact, IP address, user agent, and request time to our API, storage, and delivery providers. They do not intentionally include document content.
 
 ### Remote content you deliberately open
 
@@ -50,9 +50,9 @@ We process the messages and files you choose to send to support. Do not send doc
 
 Where GDPR or UK GDPR applies, we use:
 
-- **contract necessity** to issue and validate licenses, provide requested downloads/updates, and answer product support;
+- **contract necessity** to provide requested downloads/updates, serve license checks from earlier versions, and answer product support;
 - **legal obligation** for sanctions, fraud, consumer, and regulatory records;
-- **legitimate interests** to secure services, prevent abuse and license fraud, diagnose failures, enforce legal rights, and operate a local-first product, balanced against user rights; and
+- **legitimate interests** to secure services, prevent abuse and fraud, diagnose failures, enforce legal rights, and operate a local-first product, balanced against user rights; and
 - **consent** where a specific optional feature or communication requires it, such as an update-notification email you opt into.
 
 We do not rely on "using the app" as consent to international transfers, marketing, telemetry, or unrelated processing.
@@ -62,7 +62,7 @@ We do not rely on "using the app" as consent to international transfers, marketi
 We disclose only what is reasonably needed to providers supporting:
 
 - **Cloudflare** — website/API delivery, DNS, security, storage, and network logs;
-- **RightApps/SellRight infrastructure** — licensing, updates, and customer records; and
+- **RightApps/SellRight infrastructure** — updates, earlier license records, and customer records; and
 - professional advisers, authorities, counterparties, or acquirers where reasonably necessary for law, claims, security, financing, or a business transaction subject to appropriate protection.
 
 We do not sell personal data, share it for cross-context behavioral advertising, use ad trackers, or use support content to train general AI models.
@@ -76,13 +76,14 @@ We and our providers may process data in the United States and other countries. 
 - Local app data remains until you delete it, change settings, clear app data, or uninstall in a way that removes application data.
 - License/activation records remain while a key is active and generally up to 24 months after expiry, revocation, or last activity, unless a dispute record requires longer retention.
 - Routine security and delivery logs are generally kept up to 30 days; incident, fraud, or legal-hold records may be kept longer as needed.
+- If you bought an update licence before ViewRight became free, we keep the order record as long as tax law requires.
 - Support records are generally kept for up to 24 months after closure, or longer if part of a security, dispute, or legal record.
 
 We may keep de-identified aggregate data that no longer identifies a person.
 
 ## 8. Your choices and rights
 
-Entering a license key is optional. You can delete local data at any time and contact us about your data. Depending on your location, you may have rights to access, correct, delete, restrict, object, or port personal data; withdraw consent; opt out of sale/sharing or targeted advertising; and appeal a rights decision.
+You can delete local data at any time and contact us about your data. Depending on your location, you may have rights to access, correct, delete, restrict, object, or port personal data; withdraw consent; opt out of sale/sharing or targeted advertising; and appeal a rights decision.
 
 Email hello@viewright.cc. We may verify the request before disclosing or deleting records. Some fraud, security, or legal records must be retained. You may complain to your local data-protection authority. EEA users can find authorities through the European Data Protection Board; UK users may contact the ICO.
 
@@ -96,7 +97,7 @@ ViewRight is not directed to children under 13, or a higher minimum age required
 
 ## 10. Security and incidents
 
-We use measures appropriate to the data and service, including encrypted transport, access controls, signed update/licensing mechanisms, secret management, and local-first processing. No system is perfectly secure. If a personal-data breach occurs, we will investigate and notify regulators and affected people when and within the time applicable law requires; we do not promise that every event triggers a 72-hour user notice.
+We use measures appropriate to the data and service, including encrypted transport, access controls, signed update mechanisms, secret management, and local-first processing. No system is perfectly secure. If a personal-data breach occurs, we will investigate and notify regulators and affected people when and within the time applicable law requires; we do not promise that every event triggers a 72-hour user notice.
 
 ## 11. Changes
 

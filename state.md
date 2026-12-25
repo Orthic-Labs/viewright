@@ -6,7 +6,7 @@ Updated 23 December 2026. This page says what is true today. Open work lives in 
 
 - Source is 0.1.167 on `main`. It is not packaged or published.
 - Customers have macOS 0.1.123 and Windows 0.1.48 (read from the public update feed on 23 December 2026).
-- The document workspace and most native logic now live in RightKit packages. This repository keeps what makes the app ViewRight: startup, settings pages, licence and update wiring, file grants, native windows, installers and legal text. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- The document workspace and most native logic now live in RightKit packages. This repository keeps what makes the app ViewRight: startup, settings pages, update wiring, file grants, native windows, installers and legal text. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **The app cannot build yet.** `package.json` and `src-tauri/Cargo.toml` name RightKit versions that are merged but not published, so both lockfiles are out of date and `gate preflight .` fails on them. No other check fails.
 
 ## Next, in this order
@@ -29,7 +29,7 @@ Updated 23 December 2026. This page says what is true today. Open work lives in 
 
 - The 18 audit findings kept on purpose, with reasons: [docs/audit/2026-12-23-release-audit-leftovers.md](docs/audit/2026-12-23-release-audit-leftovers.md).
 - What each format can and cannot do: [docs/FEATURES.md](docs/FEATURES.md).
-- A licence decides updates only; every feature is free. Renewal of a real paid licence has not been tested and needs Adrian's test licence.
+- ViewRight is free, updates included (25 December 2026). The licence code is removed on `open-source/apache`, not compiled; installed releases still have it.
 - Installed PDF memory is not proven to stay below 1 GiB (#62).
 - Files saved by the current Word editor have not been opened in Microsoft Word.
 

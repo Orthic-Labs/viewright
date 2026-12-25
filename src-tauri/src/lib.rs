@@ -4,7 +4,6 @@ mod context_menu;
 mod document_host;
 mod html_devtools;
 mod legal_host;
-mod license_host;
 pub mod logs;
 mod native_menu;
 mod native_pdf;
@@ -13,6 +12,7 @@ mod r2_upgrade;
 mod settings_host;
 mod site_root;
 pub mod startup;
+mod update_host;
 #[cfg(target_os = "windows")]
 mod webview2_env;
 
@@ -264,9 +264,9 @@ fn run_with(extension: &dyn startup::StartupExtension) {
                 );
             }
             // The native PDF view (rightkit_pdf_*) joins the same builder: main window only, and
-            // so do the licence and update services (rightkit_license_*, rightkit_update_*): the
-            // shell owns those commands, `license_host` only configures them.
-            license_host::register(
+            // so does the update service (rightkit_update_*): the shell owns those commands,
+            // `update_host` only configures them.
+            update_host::register(
                 native_pdf::register(
                     logs::register_host_services(
                         rightkit_tauri_shell::host::HostServices::builder(),

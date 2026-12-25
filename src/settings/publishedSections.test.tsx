@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
 const client = vi.hoisted(() => ({ check: vi.fn(), install: vi.fn() }));
-vi.mock("../state/updateLicense", () => ({
+vi.mock("../state/updates", () => ({
   APP_VERSION: "1.0.0",
   createViewRightUpdatesAdapter: () => client,
   hasPendingExternalUpdate: () => false,

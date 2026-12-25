@@ -11,7 +11,7 @@ import {
   type UpdatesLabels,
   type StaticSettingsSection,
 } from "@rightkit/settings-ui";
-import { APP_VERSION, createViewRightUpdatesAdapter } from "../state/updateLicense";
+import { APP_VERSION, createViewRightUpdatesAdapter } from "../state/updates";
 import { useSettings } from "@rightkit/document-core/settings/settings";
 
 /** Renders a published section body under the ViewRight token map. */
@@ -32,9 +32,7 @@ const UPDATE_LABELS: Partial<UpdatesLabels> = {
       case "up_to_date":
         return "You’re up to date.";
       case "available":
-        return s.eligible
-          ? `ViewRight ${s.tier === "patch" ? "patch" : "update"} ${s.version} is ready.`
-          : "An update license is required for this channel.";
+        return s.eligible ? `ViewRight ${s.version} is ready.` : fallback;
       case "deferred":
         return `ViewRight ${s.version} is available as a manual download.`;
       case "ready":
@@ -58,7 +56,6 @@ export function UpdatesPanel() {
             controller={updates}
             onRestart={updates.restart}
             labels={UPDATE_LABELS}
-            upgradeHint="Activate an update license below."
             showStatus
             showBadge={false}
           />
