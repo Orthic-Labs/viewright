@@ -1,5 +1,7 @@
 # ViewRight — Product, Moat & Marketing
 
+> **25 December 2026: ViewRight is free and open source (Apache-2.0). There is no paid plan and no licence; every update is free.** Pricing, paid-update and revenue text below is retired.
+
 Last updated: 2026-12-23. Reconciled against source 0.1.167 (`package.json`). The document UI now lives in RightKit packages (`rightkit/packages/`); cites below name those packages, and file:line cites were dropped where they no longer point at the code.
 
 Each section tags its claims:
