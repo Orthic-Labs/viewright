@@ -132,22 +132,17 @@ Search is provider-based. The shared Find bar talks to whichever provider the ac
 Find accepts patterns (regex). Search also runs across open tabs and through the text files of a folder
 (`rightkit/crates/rightkit-document-workspace/src/tauri_host/folder_search.rs`). Searching the whole disk is out of scope (#91).
 
-## Licensing And Updates
+## Updates
 
-The app is free with all features. A license unlocks lifetime access to the paid update stream.
-
-Licences and updates are served by RightApps on Hetzner:
+The app is free with all features, and every release is for everyone. No licence, account or key.
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /v1/licenses/activate` | exchange a `VR-...` key for an activation token |
-| `POST /api/licenses/deactivate` | release a device activation through the RightApps backend |
-| `POST /v1/licenses/refresh` | native license refresh and clock re-anchor, done by the shell licence host that `src-tauri/src/license_host.rs` configures |
-| `GET https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform=...` | Tauri updater manifest; the shell update host builds the feed from the Right Suite API contract (`src-tauri/src/license_host.rs`) |
-| `GET https://api.orthiclabs.com/v1/apps/viewright/releases/status.json?platform=...` | release status used for Pro nudges and the manual-update fallback, read natively by the shell update host (`rightkit_update_release_status`) |
+| `GET https://api.orthiclabs.com/v1/apps/viewright/releases/latest.json?platform=...` | Tauri updater manifest; the shell update host builds the feed from the Right Suite API contract (`src-tauri/src/update_host.rs`) |
+| `GET https://api.orthiclabs.com/v1/apps/viewright/releases/status.json?platform=...` | release status used for the manual-update fallback, read natively by the shell update host (`rightkit_update_release_status`) |
 | `GET /releases/latest.json` on `viewright.cc` | legacy updater manifest proxy kept for old installs |
-| `https://store.viewright.cc/checkout?sku=...` | RightApps checkout and Stripe payment flow |
-| RightApps admin API | license issuance and release registration |
+
+What the server must answer: [Updates](UPDATE-TIER-ROUTING.md). Licence items that earlier builds stored are removed on first start.
 
 Live route authority:
 
@@ -155,22 +150,11 @@ Live route authority:
   and comparison pages) is Qwik SSR source in the RightSites repo at `rightsites/viewright` and **not** in
   this repo; there is no `qwik/` directory here. It is served by PM2 (`viewright-site`, port 4212). Cloudflare provides DNS/proxy/CDN
   in front of Hetzner — not Cloudflare Pages hosting.
-- `/checkout/` on `viewright.cc` redirects to `store.viewright.cc/checkout`, preserving the selected SKU when possible.
-- `functions/` holds two old web routes. `functions/releases/latest.json.ts` answers
-  `viewright.cc/releases/latest.json` for old installed versions; remove it when those have aged out.
-  `functions/api/checkout/intent.ts` is retired and only redirects to the checkout; removing it is Adrian's
-  decision. The manifest rules are
-  RightKit's `@rightkit/waitlist-worker/update-feed`; the file holds the origins and headers. Do not add licence or checkout authority here.
+- `functions/releases/latest.json.ts` answers `viewright.cc/releases/latest.json` for old installed versions; remove it when
+  those have aged out. The manifest rules are RightKit's `@rightkit/waitlist-worker/update-feed`; the file holds the origins and
+  headers.
 - `workers/waitlist` serves the waitlist on `api.viewright.cc`, over `@rightkit/waitlist-worker`.
 - Hosting moves off Cloudflare; the RightSites chat owns the Hetzner side.
-
-Activation tokens are stored in the OS keyring. The installed app keeps working forever without a token; the token only gates the paid updater manifest.
-
-Remaining release/revenue gates:
-
-- smoke-test the live RightApps checkout, webhook, key email and activation path
-- publish the first signed paid-release manifest through RightApps
-- keep Windows installer signing evidence current before public release claims
 
 ## Release Architecture
 
@@ -192,7 +176,7 @@ Shared code:
 
 - React shell, panes, settings, themes
 - Markdown/TXT/HTML/PDF/DOCX/image logic where browser APIs are portable
-- Rust broker, document IO, persistence, and update/license commands
+- Rust broker, document IO, persistence, and update commands
 
 Platform adapters:
 

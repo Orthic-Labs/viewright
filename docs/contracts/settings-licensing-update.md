@@ -1,5 +1,7 @@
 # Settings, licensing, update and legal assent: contract
 
+> 25 December 2026: ViewRight became free. Every licence rule below is retired; the update rules that need no licence stand. See [Updates](../UPDATE-TIER-ROUTING.md).
+
 > Written 29 October 2026 at commit `4f087ad0`. Sections 1, 4, 5, 6 and 7 are the contract. Sections 2 and 3 are the evidence of that day, kept because the rules cite it. Files named here that are gone can be read with `git show 4f087ad0:<path>`; app code that left `src/` is in the RightKit packages listed in [Architecture](../ARCHITECTURE.md). The review log is in `git show 6d6e9262:docs/contracts/settings-licensing-update.md`.
 > **Update 2026-11-03 (Adrian's ruling):** the only test surface is e2e journeys on the installed build, on real data with snapshot/restore. Removed 2026-11-03: all Vitest files, Rust `#[test]`s (unit tests), `scripts/qa-*.mjs` browser journeys and `qa:browser`, the PDF bench (`pdf_bench.rs`, `bench-native`), `qa-e2e/tests/upgrade.rs` and `fixtures/schema-v1.sql`, dev/debug builds, test-mode features and fixture databases. References below to those suites, files or builds describe the pre-2026-11-03 state, not current practice.
 

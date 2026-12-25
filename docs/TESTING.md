@@ -23,7 +23,7 @@ Data rule for journeys (Adrian, 2026-11-03, GC-A10): they run on real data. `rig
 | Repository rules, formatting, lockfiles | `gate preflight .` |
 | Compile, Rust lints, frontend build | `gate build . --workspace src-tauri` |
 | Version, identity and update-channel facts | `pnpm release:truth` |
-| Checkout route in `functions/` | `gate build . --workspace qa-go` (Go test `qa/go/functions`; needs `node`, no app, no network) |
+| Update route in `functions/` | `gate build . --workspace qa-go` (Go test `qa/go/functions`; needs `node`, no app, no network) |
 
 `pnpm test` runs the frontend tests in `src`. The first one, the restart after an update (`src/settings/publishedSections.test.tsx`), has not run yet: its packages come with the lockfile refresh after the RightKit release. In Rust, the command-line tool and the app's own rules have tests in their own files: link handling, preview policies, the legal receipt, settings keys, file types and the site marker (`src-tauri/src`). Those in `src-tauri/src` have not run yet.
 
@@ -31,7 +31,7 @@ Data rule for journeys (Adrian, 2026-11-03, GC-A10): they run on real data. `rig
 
 A journey drives the real app and checks what a person would see, or the bytes on disk. The steps are in [`qa/journeys/`](qa/journeys). The 65 Go tests in [`qa/go/journeys`](../qa/go/journeys) run them, one file per page with the same name; the Rust tests they replaced are gone. None has been run yet. Results go in [`qa/ACCEPTANCE.md`](qa/ACCEPTANCE.md), nowhere else.
 
-Five pages have no Go test and are done by hand: `licence-command`, `markdown-untouched`, `pdf-redact`, `pdf-tools` and `windows-print`.
+Four pages have no Go test and are done by hand: `markdown-untouched`, `pdf-redact`, `pdf-tools` and `windows-print`.
 
 How a run works:
 
@@ -76,3 +76,8 @@ All unit tests, browser journeys and the PDF benchmark were removed on 3 Novembe
 They were removed under a rule that no longer holds. One that covered real behavior or a past bug may come back where its code still exists.
 
 - 24 December 2026, `the_contract_lists_exactly_the_tools_the_program_serves` (`src-tauri/cli/src/main.rs`): the contract and the served commands now both come from `rightkit-agent-tools`, where the same check runs (`src/file_commands.rs`). The app pins its printed contract in `the_printed_contract_is_the_published_one`.
+- 25 December 2026, ViewRight became free and the update licence was removed; these protected only removed behaviour:
+  `TestCheckoutIntentRedirectsEveryMethodToRightApps` (`qa/go/functions`, the retired checkout route; its node helpers are in
+  `handler_test.go`), the hand page `licence-command`, and `the_update_check_asks_for_viewright_on_this_platform_over_https`
+  (`src-tauri/src/license_host.rs`): it checked the licensed host's requirement and URLs; RightKit's `update.rs` tests the
+  suite URLs and `update/free.rs` that a free app sends no key.

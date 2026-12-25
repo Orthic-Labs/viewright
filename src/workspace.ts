@@ -6,7 +6,7 @@ import legalManifest from "../legal/legal-manifest.json";
 import legalContract from "./generated/legal-contract.json";
 import { AboutSection } from "./settings/sections/AboutSection";
 import { Wordmark } from "./brand/Wordmark";
-import { APP_VERSION, checkForBackgroundUpdate } from "./state/updateLicense";
+import { APP_VERSION, checkForBackgroundUpdate } from "./state/updates";
 import { viewrightAppearance } from "./theme/appearance";
 import { workspaceNotices } from "./copy/notices";
 

@@ -1,7 +1,6 @@
 import { LEGAL_ABOUT_LINKS, useLegalReceipt } from "@rightkit/document-workspace";
 import { AboutFrame, LegalPanel, UpdatesPanel } from "../publishedSections";
 import { openExternal } from "@rightkit/document-core/state/tauriBridge";
-import { UpdateLicenseBlock } from "./UpdateLicenseBlock";
 import { Wordmark } from "../../brand/Wordmark";
 
 const footerLink = "text-copper-hi underline-offset-4 hover:underline";
@@ -36,7 +35,6 @@ const brandCard = (
 const panels = (
   <div className="mt-3 flex flex-col gap-3">
     <UpdatesPanel />
-    <UpdateLicenseBlock />
   </div>
 );
 
@@ -47,7 +45,7 @@ export function AboutSection() {
       <AboutFrame card={brandCard} panels={panels} />
 
       {/* Permanent legal documents remain available after installer acceptance. */}
-      <p className="mt-3 font-sans text-chrome-xs text-muted-2">Right Suite Desktop License v1.0</p>
+      <p className="mt-3 font-sans text-chrome-xs text-muted-2">Apache License 2.0</p>
       <LegalPanel
         documents={LEGAL_ABOUT_LINKS}
         acceptedAt={receipt?.acceptedAt ?? null}

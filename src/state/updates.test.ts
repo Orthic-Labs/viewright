@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import packageJson from "../../package.json";
 import release from "../../right-release.config.mjs";
-import { APP_VERSION, INSTALLER_PATHS } from "./updateLicense";
+import { APP_VERSION, INSTALLER_PATHS } from "./updates";
 
 const publishedKey = (platform: "mac" | "win") => release.targets[platform].installer.artifacts[0].key;
 

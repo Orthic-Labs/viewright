@@ -16,21 +16,3 @@ Checked 2026-12-23 against the pins in `src-tauri/Cargo.toml` (`rightkit-tauri-s
 ## Links from pages open as tabs
 
 `src-tauri/src/context_menu.rs` `route_new_windows_to_tabs`. Not an exception. The routing is the shell's `windows::route_new_windows_with` (`rightkit-tauri-shell/src/windows.rs:338`), used by the app since the 0.8.x pin. The app keeps only its closure: http(s) URLs go to the `viewright:open-url` event, which opens a tab. That is product behaviour.
-
-## Licence pre-release gates
-
-`src-tauri/src/license_host.rs` configures `rightkit-tauri-shell` (`license`, `update`, `update-license`) and `rightkit-license` (`client`, `update-auth`). These gates must be proven before a release ships the licence and update changes. They are not provable without a compile or a real paid token.
-
-1. Real paid token, end to end: manifest check, private artifact download and licence-bound install. Confirm the private artifact host and path match the contract's for viewright (`suite_api::artifact_hosts("viewright")`, `artifact_path_prefix("viewright")`: the public R2 host and `/viewright`) or fix them in the contract: `UpdateAuthConfig` allows a single prefix, and a host listed as both check and artifact is treated as a check host (Bearer = activation token, not the signed token). A mismatch fails closed (paid installs refused).
-2. No redirect: the shell updater and the licence client refuse every redirect (`rightkit-tauri-shell/src/update/tauri_transport.rs:229-230`, `rightkit-license/src/client/types.rs:421`). Confirm neither `api.orthiclabs.com` nor the artifact route redirects.
-3. Headers: the native check sends only `Authorization` (update_auth.rs:425, line not rechecked 2026-12-23). The retired renderer also sent `X-ViewRight-App` and `X-ViewRight-Device`. Confirm `api.orthiclabs.com` accepts a paid check without them.
-4. Keychain prompts: the client reads the record and clock under its own lock through interactive stores, and a startup check reads the licence record (update.rs:901). Verify prompt behaviour on unsigned macOS dev builds and on a signed build; a prompt can hold the lock and callers then see `busy`.
-5. One-way record upgrade: the first native write rewrites the item as `{"rkv":1,...}`. An older ViewRight cannot parse it ("stored update license is malformed"). Rollback of the app is key re-entry; the clock ledger stays readable by older builds. No safe backup exists (tokens). Server re-activation per device must be idempotent: unverified.
-6. Compile: the shell `update` and `update-license` modules and `tauri-plugin-updater` under the pinned shell (`=0.8.23`) have not been compiled in ViewRight since the pin moved.
-7. Relaunch after install: the shell offers `rightkit_update_relaunch` (`rightkit-tauri-shell/src/update.rs:379`). Confirm the renderer calls it, or keeps `@tauri-apps/plugin-process` `relaunch` with `process:allow-restart`.
-8. Trial: `rightkit_license_request_trial` exists natively; the `/v1/licenses/trial` route for `app: viewright` is unverified. Add no UI before checking.
-9. Behaviour change: a non-Pro token now activates and is stored; updates are refused as `tierIneligible`. The UI reads `view.tier`.
-
-## Update and licence block
-
-`src/settings/sections/UpdateLicenseBlock.tsx` renders `licenseSection()` from `@rightkit/settings-ui` (`rightkit/packages/settings-ui/src/sections.tsx:560`) over the native client. The package now covers the trimmed key, the loading gate and change re-read (`sections.tsx:486`), and a plan function that receives the licence state (`LicenseOptions.plan`, `sections.tsx:382`). What remains is ViewRight's label map, its disabled-build and failure notices, and its non-Pro wording. That is product presentation, so the file is not an exception.

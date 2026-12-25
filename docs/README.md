@@ -23,11 +23,10 @@ What each page is for. If a page and the code disagree, the code is right: fix t
 - [HTML](HTML_SECURITY_INVARIANTS.md): how opened web pages are kept apart from the app.
 - [Markdown](MARKDOWN_SECURITY_INVARIANTS.md): what is allowed through when Markdown holds HTML.
 
-## Release and licence
+## Releases
 
 - [Signing](SIGNING.md): Windows and macOS signing.
-- [Update routing](UPDATE-TIER-ROUTING.md): free patches, paid updates, and how to publish.
-- [Licence server](LICENSE-SERVER.md) and [RightApps](RIGHTAPPS-INTEGRATION.md): who issues licences and serves updates.
+- [Updates](UPDATE-TIER-ROUTING.md): what the server answers and how to publish.
 
 ## Editors
 
