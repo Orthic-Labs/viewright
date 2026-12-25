@@ -1,5 +1,7 @@
 # Go To Market
 
+> **25 December 2026: ViewRight is free and open source (Apache-2.0). There is no paid plan and no licence; every update is free.** Pricing, paid-update and revenue text below is retired.
+
 Updated: 2026-10-12 (pricing, platform, site-path and PDF scope reconciled against source 0.1.167; launch sequence and channel plan are unchanged from the 2026-06-28 draft)
 
 This is the operating GTM doc. It links to the durable docs:
