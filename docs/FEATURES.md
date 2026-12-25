@@ -1,6 +1,6 @@
 # ViewRight Features
 
-Updated: 2026-12-23 (source 0.1.167, unpublished; customers have macOS 0.1.123 and Windows 0.1.48, see [state.md](../state.md)).
+Updated: 2026-12-25 (source 0.1.167, unpublished).
 
 ViewRight is a local-first desktop (Windows and macOS) document app for opening, reading, editing, and searching across the document formats that usually force people into several separate apps. Linux has no build and no release target, and there is no iOS, iPadOS, or Android build.
 
@@ -33,7 +33,7 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 
 Files open for reading. One Edit button (Cmd/Ctrl+E, Esc to leave) starts editing & Done ends it; a
 new untitled document opens in editing. PDFs are read & edited with PDF.js on Mac & Windows; clean
-Save As preserves original PDF bytes. Open installed-app work is listed in `state.md`.
+Save As preserves original PDF bytes.
 
 ## Markdown
 
@@ -65,8 +65,7 @@ Built:
 - opt-in Safe HTML (setting off by default): raw HTML in Markdown renders through an allowlist
   sanitizer that removes scripts, frames, forms, SVG/MathML, event handlers, inline style and
   dangerous URL schemes; only local relative images load, via brokered reads (remote images blocked);
-  invariants in [MARKDOWN_SECURITY_INVARIANTS.md](MARKDOWN_SECURITY_INVARIANTS.md). Safe HTML is not
-  among the checks in [qa/ACCEPTANCE.md](qa/ACCEPTANCE.md).
+  invariants in [MARKDOWN_SECURITY_INVARIANTS.md](MARKDOWN_SECURITY_INVARIANTS.md).
 - YAML frontmatter
 - smart typography in the live view and in HTML export: straight quotes show as curly quotes, `--` as an em dash and `...` as an ellipsis; the saved Markdown keeps the characters as typed
 - footnotes and backlinks
@@ -88,7 +87,7 @@ Built:
   undo/redo, 100ms 500-word paste, and 150ms source/render switch; normal typing, undo, and redo avoid
   whole-document LCS
 
-Packaged Windows native clipboard/drop acceptance is not in [qa/ACCEPTANCE.md](qa/ACCEPTANCE.md).
+Packaged Windows native clipboard/drop behaviour is not yet verified.
 
 Detector rule: high-confidence structures render as designed components; low-confidence structures fall back to ordinary Markdown.
 
@@ -182,7 +181,7 @@ Built:
 - fill in AcroForm fields on the page or in a list; fields without a name take the words printed beside them
 - draw & place a signature; move, turn, delete & extract pages; present full screen
 - redaction marks areas to black out and saves a checked new copy; the open file is never written
-  (Mac: marking and the panel checked; saving the blacked-out copy not run, see [qa/ACCEPTANCE.md](qa/ACCEPTANCE.md))
+  (Mac: marking and the panel checked; saving the blacked-out copy not run)
 - FreeText size control
 
 Not built:
@@ -193,7 +192,7 @@ Not built:
 - automatic persistent OCR layers for untouched recognized text & replace-all
 - right-to-left, vertical, & complex-script text shaping
 
-Mac checks for form filling, signature, page moves, turns and deletes, and redaction pass; Windows checks for these are not run. See [qa/ACCEPTANCE.md](qa/ACCEPTANCE.md).
+Mac checks for form filling, signature, page moves, turns and deletes, and redaction pass; Windows checks for these are not run.
 
 ## DOCX
 
@@ -211,7 +210,7 @@ Caveat: DOCX is still experimental for complex real-world Word files. Tables, im
 
 Built:
 
-Note: rotate, flip, adjustments, resize and folder paging come from `@rightkit/media-ui` (`rightkit/packages/media-ui`, a dependency of `rightkit/packages/document-workspace`). They are not re-checked against the installed app in [qa/ACCEPTANCE.md](qa/ACCEPTANCE.md), which covers opening images from 6 to 48 megapixels.
+Note: rotate, flip, adjustments, resize and folder paging come from `@rightkit/media-ui` (`rightkit/packages/media-ui`, a dependency of `rightkit/packages/document-workspace`). They are not re-checked against the installed app; opening images from 6 to 48 megapixels is.
 
 - open PNG, JPG/JPEG, WebP, GIF, BMP, SVG, ICO, AVIF
 - zoom, pan, fit
