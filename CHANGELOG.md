@@ -2,7 +2,7 @@
 
 All notable ViewRight release changes are recorded here. The project follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) structure and uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for release numbers.
 
-> From 0.1.20 on, only two published versions have an entry: macOS 0.1.111 and Windows 0.1.43. Customers have macOS 0.1.123 and Windows 0.1.48; what those later patches changed is in git (`git show 6d6e9262:state.md`).
+> From 0.1.20 on, only two published versions have an entry: macOS 0.1.111 and Windows 0.1.43.
 
 ## Unreleased
 

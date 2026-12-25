@@ -16,6 +16,10 @@ Install dependencies with:
 pnpm install --frozen-lockfile
 ```
 
+## Where the code lives
+
+Most of the app's logic is in [RightKit](https://github.com/bogusyogi/rightkit), the shared packages this repository pins. A change to how a document is read, edited, saved or searched usually belongs there; this repository holds screens, styles, wording and configuration.
+
 ## Scripts
 
 The scripts in `package.json`:
@@ -40,5 +44,3 @@ Do not build an installer for ordinary fixes. Build installers only for release 
 ## Tests and changes
 
 Behaviour is tested by journeys on the real app: Go tests in `qa/go/journeys` against `viewright-dev`; see [docs/TESTING.md](docs/TESTING.md) ("Journeys") for how to run them. QA code is written in Go only. Run the journey for the area you changed, then the gate.
-
-Preserve the existing dirty working tree: do not reset, revert, or overwrite unrelated changes.
