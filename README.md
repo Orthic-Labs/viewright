@@ -14,7 +14,7 @@
 |---|---|
 | Markdown, MDX | Read as a designed page; edit in place or in the source |
 | Word (DOCX) | Read and edit, with comments, tracked changes, headers and footers in view (editing is experimental) |
-| PDF | Edit existing text, add text, highlight, ink, stamp, fill forms, sign, rearrange and extract pages, redact, OCR scanned pages |
+| PDF | Edit existing text, add text, highlight, ink, stamp, fill forms, sign, rearrange and extract pages, OCR scanned pages |
 | HTML | Interactive or script-free preview, block editing, source |
 | Images (PNG, JPEG, WebP, GIF, BMP, SVG, AVIF, ICO, HEIC, TIFF) | View and page through a folder; crop, rotate, adjust, resize, add text, export |
 | Text and code (TXT, JSON, YAML, CSV, logs, TS, Python, SQL and more) | Edit as plain text; tables for CSV, a tree for JSON, colours and folding for code |

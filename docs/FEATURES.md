@@ -28,7 +28,7 @@ No account. No cloud upload. No remote analytics. No remote telemetry.
 | HTML | yes | yes | interactive preview, safe preview, Safe scoped block editing, source drawer |
 | DOCX | yes | yes | experimental real-world fidelity; save writes DOCX bytes |
 | Images | yes | yes | crop, rotate, flip, adjust, resize, text overlay, export |
-| PDF | yes | yes | existing-text edit & add text via a source-graph editor with font embedding, plus FreeText, Ink, Highlight, & Stamp; form filling, signature, page moves and redaction; broader fixed-layout editing remains staged |
+| PDF | yes | yes | existing-text edit & add text via a source-graph editor with font embedding, plus FreeText, Ink, Highlight, & Stamp; form filling, signature and page moves; broader fixed-layout editing remains staged |
 | Web URLs (Open URL) | yes | no | any http or https address, including `localhost` dev servers, in a sandboxed frame; not limited to loopback |
 
 Files open for reading. One Edit button (Cmd/Ctrl+E, Esc to leave) starts editing & Done ends it; a
@@ -180,8 +180,6 @@ Built:
 - FreeText, Ink, Highlight, & Stamp annotations
 - fill in AcroForm fields on the page or in a list; fields without a name take the words printed beside them
 - draw & place a signature; move, turn, delete & extract pages; present full screen
-- redaction marks areas to black out and saves a checked new copy; the open file is never written
-  (Mac: marking and the panel checked; saving the blacked-out copy not run)
 - FreeText size control
 
 Not built:
@@ -192,7 +190,7 @@ Not built:
 - automatic persistent OCR layers for untouched recognized text & replace-all
 - right-to-left, vertical, & complex-script text shaping
 
-Mac checks for form filling, signature, page moves, turns and deletes, and redaction pass; Windows checks for these are not run.
+Mac checks for form filling, signature, and page moves, turns and deletes pass; Windows checks for these are not run.
 
 ## DOCX
 
