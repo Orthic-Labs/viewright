@@ -2,6 +2,7 @@
   "name": "viewright-waitlist",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "packageManager": "pnpm@12.29.0",
   "description": "Cloudflare Worker that captures waitlist email signups for viewright.cc",
   "dependencies": {

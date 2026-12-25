@@ -2,7 +2,7 @@
   "name": "viewright",
   "version": "0.1.167",
   "private": true,
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "Apache-2.0",
   "engines": {
     "pnpm": ">=12.29.0"
   },

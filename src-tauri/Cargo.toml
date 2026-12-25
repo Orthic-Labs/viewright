@@ -6,6 +6,7 @@ members = ["cli", "env", "viewright-dev"]
 name = "viewright"
 version = "0.1.167"
 edition = "2021"
+license = "Apache-2.0"
 publish = false
 
 [lib]

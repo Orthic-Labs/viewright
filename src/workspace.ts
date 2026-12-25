@@ -33,14 +33,19 @@ export function configureViewRight(): void {
           muted: "#5B5D58",
           accent: "#246F60",
           accentContrast: "#FFFFFF",
-          fontDisplay: "Tanker, 'Arial Narrow', sans-serif",
+          fontDisplay: "Inter, system-ui, sans-serif",
           fontBody: "Geist, 'Hanken Grotesk', sans-serif",
         },
         trustLine:
           "ViewRight works on the documents already on your disk. Nothing is uploaded to open or edit them.",
         agreementStatement:
-          "I have read and agree to the ViewRight License, End User License Agreement, Acceptable Use Policy, and Product Schedule.",
-        wordmarkFontUrl: "/fonts/Tanker-400.woff2",
+          "I have read the ViewRight Privacy Notice.",
+        agreeLabel: "Continue",
+        // The shared gate's own wording speaks of licensed seats; ViewRight's source is Apache-2.0.
+        eligibilityLabels: {
+          legend: "Who is using ViewRight",
+          enterprise: { description: "Use on behalf of a business or other organization." },
+        },
       },
     },
     settings: { about: () => createElement(AboutSection) },

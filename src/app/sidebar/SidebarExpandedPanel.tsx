@@ -235,7 +235,7 @@ export function SidebarExpandedPanel({
           <SidebarAppIcon />
           <span
             data-vr-sidebar-footer-brand
-            className="min-w-0 truncate px-1 [font-family:var(--font-wordmark)] text-xl leading-none tracking-[0.01em] text-paper"
+            className="min-w-0 truncate px-1 [font-family:var(--font-wordmark)] font-bold text-xl leading-none tracking-[0.01em] text-paper"
           >
             View<span className="text-[color:var(--wordmark-accent)]">Right</span>
           </span>

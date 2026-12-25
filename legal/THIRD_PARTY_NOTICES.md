@@ -8,14 +8,14 @@ Build provenance: ViewRight 0.1.165; supported targets `x86_64-pc-windows-msvc`,
 inputs: `pnpm-lock.yaml` sha256=`369befe7106c43e1af0fe9038efbca86e433e9f072a19a23d24c0e7952c44651`; `src-tauri/Cargo.lock` sha256=`33aff5e221381780dc3ab0fccd855e93d735d0373e627f23032d9c005488be3c`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
-ViewRight includes or vendors third-party software, fonts, and packages. Those components are licensed under their own terms, not the Right Suite Desktop License. Nothing in the ViewRight EULA restricts rights granted by an applicable third-party license.
+ViewRight's own source is licensed under the Apache License 2.0. It includes or vendors third-party software, fonts, and packages, which are licensed under their own terms.
 
 ## Machine-generated dependency appendices
 
 - `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`29f20a1c2f701689c120f64510a02f12c25d3496f48dd8cfc71ede1cf30bda95`.
 - `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`160b40ba16a1e5c9b375527e040c2c1db8b63e9fddbf6f881e69ef32c85e764f`.
 
-Internal `@rightkit/*` packages are Damned Ventures LLC / RightKit proprietary and open-tooling components tracked separately and are intentionally excluded from the third-party appendices.
+The `@rightkit/*` packages are RightKit components under `MIT OR Apache-2.0`; each carries its own license files, and they are intentionally excluded from the third-party appendices.
 
 ## Vendored document editor (Eigenpal)
 
@@ -35,9 +35,8 @@ ViewRight's DOCX editing surface (`src/documents/docx/`) is built on a vendored 
 
 ## Fonts
 
-ViewRight ships eight self-hosted, offline font families under `public/fonts/`:
+ViewRight ships six self-hosted, offline font families under `public/fonts/`:
 
-- **Sentient**, **Switzer**, and **Tanker** — Indian Type Foundry (ITF) Free Font License, distributed via Fontshare. Free for personal and commercial use, including embedding and self-hosting; may not be resold or redistributed as a standalone font product, and may not be renamed. The retrieved license page is bundled at `third-party/FONTSHARE_ITF_FFL.html` (sha256=`39fa3060200bbc04cf7164227f61b1d6d02c5fa4ae51a641bd7a0bf69fe48ea9`) and remains available at <https://www.fontshare.com/licenses/itf-ffl>. Each font is used unmodified and is not separately offered for download. Tanker is the wordmark-only face (locked 2026-07-16); Sentient and Switzer are selectable in-app reading/body fonts.
 - **Inter**, **Newsreader**, **Source Serif 4**, **Spline Sans Mono**, and **JetBrains Mono** — SIL Open Font License 1.1, distributed via Google Fonts (<https://fonts.google.com>).
 - **Geist** — SIL Open Font License 1.1, distributed via the Vercel `geist-font` repository (<https://github.com/vercel/geist-font>).
 

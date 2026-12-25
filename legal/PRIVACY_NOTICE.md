@@ -106,6 +106,6 @@ We use measures appropriate to the data and service, including encrypted transpo
 
 ## 11. Changes
 
-We will update the effective date and publish the new notice. For a material change, we will provide notice appropriate to the impact and available contact channels before or when the change takes effect. If a new purpose requires consent, we will request it separately. A Privacy Notice change is not accepted merely through bundled EULA assent.
+We will update the effective date and publish the new notice. For a material change, we will provide notice appropriate to the impact and available contact channels before or when the change takes effect. If a new purpose requires consent, we will request it separately. A Privacy Notice change is not accepted merely by continuing past a first-run screen.
 
 Questions, rights requests, or complaints: hello@viewright.cc

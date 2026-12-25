@@ -2,6 +2,7 @@
 name = "viewright-cli"
 version = "0.1.167"
 edition = "2021"
+license = "Apache-2.0"
 publish = false
 
 # ViewRight's command line (docs/contracts/cli-contract.md): a console program beside the app.

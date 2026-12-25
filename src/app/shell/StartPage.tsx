@@ -37,7 +37,7 @@ export function StartPage({
   return (
     <div className="vr-start">
       <section className="vr-rise flex w-full min-w-0 max-w-full flex-col items-center">
-        <h1 className="[font-family:var(--font-wordmark)] text-[42px] leading-none tracking-[0.01em] text-paper">
+        <h1 className="[font-family:var(--font-wordmark)] font-bold text-[42px] leading-none tracking-[0.01em] text-paper">
           View<span className="text-[color:var(--wordmark-accent)]">Right</span>
         </h1>
         <p className="mt-3 max-w-[440px] text-balance font-sans text-sm leading-relaxed text-muted">
