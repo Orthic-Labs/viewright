@@ -158,7 +158,7 @@ One renderer call is Mac-only and has no row above: `rightkit/packages/document-
 ## Decisions
 
 - Generated, not hand-kept. Ruled 2026-11-03 by the Orchestrator under Adrian's delegation (reversible; Adrian may override): the table must not be able to drift from its source. Not yet built (see Drift check). `scripts/check-parity.mjs` is the generator's check: it derives the set of platform-gated Rust files from the `cfg` gates in `src-tauri/src` and fails when section 8 differs from that set or names a row id that does not exist. Sections 1 to 7 stay hand-filled cells; the check proves each gated file has a row, not that the row is correct. The `tauri.*.conf.json` and `Info.plist` differences are not yet derived by the script.
-- For Adrian to confirm: the Mac minimum window size, the Mac and Windows split of the PDF reader (contract C1 is proposed, with no decision to keep it), and the Mac release architecture (row U2).
+- For the agent to settle from the evidence (OD-45): the Mac minimum window size, the Mac and Windows split of the PDF reader (contract C1 is proposed, with no decision to keep it), and the Mac release architecture (row U2).
 
 ## Drift check
 

@@ -161,20 +161,20 @@ Rules are testable. A rule cites its source, or is marked "proposed (no decision
 - **C15 Docs match the route.** `SIGNING.md`, the two tier-routing docs, `ARCHITECTURE.md`, `TESTING.md`, `STATUS.md:119` and `AGENTS.md` name only `package.json` scripts and `rightkit-host-gate`. Source: R1 (D9, D17, D20, D21).
 - **C16 Manifest rows are true.** `rightkit-mandatory.json` declares no `notApplicable.M22`. Source: the 2026-10-29 decision (`D:\Claude\decisions.md:2662-2663`); owner `cli-contract.md` (D24).
 - **C17 Release gate scripts run.** Every `scripts/check-*.mjs` that guards the release is invoked by the gate (config `checks` or a suite), and each named check script exists. Source: proposed (no decision yet); evidence section 3.5, D3.
-- **C25 Every build needs Adrian's approval; one approval, one build; a failed build gets a full breakdown.**
+- **C25 Adrian's request approves the builds it needs (OD-45); a failed build gets a full breakdown.**
   - **Source:** Adrian, 2026-10-29, typed to the RightKit lead and relayed over Pulse: "i want a workspace level rule, no agent is allowed to build more than once, ever build needs my approval. If a build fails (after class A), i need a full breakdown, you set the format as to what failed, why it failed, was it avoidable, whose fault it was, why didn't it fail on class A. what was done to prevent another failure and my express approval for the next build. mark this in broker contract, gate contract and every app + workspace rules." The lead set the format in `/Volumes/D/scratch/lead-reviews/BUILD-APPROVAL-RULE.md`.
   - **What counts as a build:** any gate stage that compiles or packages. That means every `package.json` script (`dev`, `build`, `test`, `package`, `qualify`, `release`) and every `rightkit-host-gate --to` stage except a Class A-only check.
-  - **Approval:** each build needs Adrian's express approval for that one build. The request quotes his words and the time.
+  - **Approval:** Adrian's request covers every build it needs (OD-45). The request quotes his words and the time.
   - **No reruns:** an agent never retries, re-runs or re-submits a build without a new approval.
   - **After a failure:** if a build fails after Class A, the agent stops, writes the Build Failure Report and asks for approval of the next build. Report sections:
-    1. Build: repository, commit sha, stage, host, exact gate command, Adrian's approval (quote + time), start/end, wall-clock.
+    1. Build: repository, commit sha, stage, host, exact gate command, Adrian's request (quote + time), start/end, wall-clock.
     2. What failed: the failing unit, test or step; the error excerpt; the raw log path and its sha256.
     3. Why it failed: the root cause, with evidence (`file:line`, log line), established by reproducing it, not guessed.
     4. Avoidable: yes or no, and what would have avoided it.
     5. Whose fault: the agent or chat, commit sha or decision that caused it; or the external tool or infrastructure, with evidence.
     6. Why Class A did not catch it: which Class A check should have caught it, and the gap.
     7. Prevention done: the contract rule, Class A check or test added (sha), and proof it now catches this failure.
-    8. Next build: exactly what will be built and why it will pass, ending "awaiting Adrian's express approval".
+    8. Next build: exactly what will be built and why it will pass; then build it (OD-45).
   - **Test:**
     - every receipt for a ViewRight build names an approval quote and time;
     - no two receipts share one approval;

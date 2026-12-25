@@ -58,7 +58,7 @@ The lead set the report format in `/Volumes/D/scratch/lead-reviews/BUILD-APPROVA
 A Class A-only check is not a build.
 
 **The rule.**
-- Every build needs Adrian's express approval for that build. The request quotes his words and the time.
+- His request approves every build and retry it needs; report a failure, fix it and continue (OD-45). The request quotes his words and the time.
 - One approval covers one build. No retry, re-run or re-submit without a new approval.
 - If a build fails after Class A, the agent stops and writes the Build Failure Report (format in C25). It then asks for approval of the next build, and nothing builds until he gives it.
 
