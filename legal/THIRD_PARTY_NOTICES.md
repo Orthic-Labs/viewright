@@ -33,6 +33,28 @@ ViewRight's DOCX editing surface (`src/documents/docx/`) is built on a vendored 
 - **keyring-core** and the platform keyring-store crates (`windows-native-keyring-store`, `apple-native-keyring-store`, `zbus-secret-service-keyring-store`) — MIT/Apache-2.0. Covered by the Rust appendix.
 - Every other Rust and npm package in the built dependency closure — the exact target/production appendices above are authoritative.
 
+## Source code of copyleft components
+
+The components below are used unmodified by ViewRight. Their license texts are in the appendices above, and the source of the exact version used is available, at no charge, from these addresses.
+
+**elkjs 0.9.3**, Eclipse Public License 2.0. It is compiled from the Eclipse Layout Kernel (ELK).
+
+- elkjs: <https://github.com/kieler/elkjs/tree/0.9.3>
+- ELK 0.9.1: <https://github.com/eclipse-elk/elk/tree/v0.9.1>
+- The ELK change that elkjs 0.9.3 adds to 0.9.1: <https://github.com/eclipse-elk/elk/pull/955>
+
+**Rust crates**, Mozilla Public License 2.0:
+
+- cssparser 0.37.0: <https://static.crates.io/crates/cssparser/cssparser-0.37.0.crate>
+- cssparser-macros 0.7.1: <https://static.crates.io/crates/cssparser-macros/cssparser-macros-0.7.1.crate>
+- selectors 0.38.0: <https://static.crates.io/crates/selectors/selectors-0.38.0.crate>
+- option-ext 0.2.0: <https://static.crates.io/crates/option-ext/option-ext-0.2.0.crate>
+- dtoa-short 0.3.5: <https://static.crates.io/crates/dtoa-short/dtoa-short-0.3.5.crate>
+
+`webpki-roots` 1.0.11 carries Mozilla's root certificate data under the Community Data License Agreement Permissive 2.0; the agreement's text is in the Rust appendix.
+
+Where a component offers a choice of license, ViewRight takes: Apache-2.0 for `dompurify`, and MIT for `jszip` and `pizzip`.
+
 ## Fonts
 
 ViewRight ships six self-hosted, offline font families under `public/fonts/`:

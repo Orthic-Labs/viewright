@@ -18,6 +18,7 @@ import {
 } from "@rightkit/document-workspace";
 import { AppearanceMenu } from "../../settings/AppearanceMenu";
 import type { SidebarProps } from "../Sidebar";
+import { Wordmark } from "../../brand/Wordmark";
 import { PanelIcon, PlusIcon } from "./SidebarIcons";
 import { SidebarAppIcon } from "./SidebarAppIcon";
 import { NewOpenMenu } from "./SidebarMenus";
@@ -235,9 +236,9 @@ export function SidebarExpandedPanel({
           <SidebarAppIcon />
           <span
             data-vr-sidebar-footer-brand
-            className="min-w-0 truncate px-1 [font-family:var(--font-wordmark)] font-bold text-xl leading-none tracking-[0.01em] text-paper"
+            className="min-w-0 overflow-hidden px-1 text-xl leading-none text-paper"
           >
-            View<span className="text-[color:var(--wordmark-accent)]">Right</span>
+            <Wordmark />
           </span>
         </span>
         <div className="flex items-center gap-1">

@@ -34,12 +34,10 @@
   --text-chrome-md: var(--vr-text-md);
   /* Chrome is set in Inter (Adrian's decision 2026-08-09): Geist carries more display character
      than dense 16px UI wants, and mono-everywhere was what made the chrome read as a terminal.
-     Mono is now an ACCENT only — paths, shortcuts, badges, encodings, code. The wordmark is set in
-     Inter bold. */
+     Mono is now an ACCENT only — paths, shortcuts, badges, encodings, code. */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-serif: "Newsreader", Georgia, serif;
   --font-mono: "Spline Sans Mono", ui-monospace, monospace;
-  --font-wordmark: "Inter", system-ui, sans-serif;
   --app-font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 

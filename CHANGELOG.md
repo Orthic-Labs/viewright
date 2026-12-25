@@ -10,8 +10,9 @@ All notable ViewRight release changes are recorded here. The project follows the
 
 - ViewRight's source is licensed under Apache-2.0. The first-run screen asks
   only that you read the privacy notice.
-- Sentient and Switzer are replaced by Newsreader and Inter, and the wordmark
-  is set in Inter. A saved choice of either font moves to its replacement.
+- Sentient and Switzer are replaced by Newsreader and Inter. A saved choice of
+  either font moves to its replacement. The wordmark keeps its look and is now
+  drawn as outlines.
 
 ### Added
 
