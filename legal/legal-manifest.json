@@ -1,62 +1,19 @@
 {
   "schema": 2,
+  "profile": "oss",
   "suite": "right-suite-desktop",
   "appKey": "viewright",
   "productName": "ViewRight",
   "licensor": "Damned Ventures LLC",
-  "effectiveDate": "2026-07-17",
-  "acceptanceVersion": "viewright-2026-07-17-v3",
+  "effectiveDate": "2026-12-25",
+  "acceptanceVersion": "viewright-2026-12-25-v4",
   "documents": [
-    {
-      "id": "right-suite-desktop-license",
-      "role": "license",
-      "title": "Right Suite Desktop License v1.0 Ownership Notice",
-      "version": "1.0",
-      "sha256": "3a95c6f1d2cce8e374a4346026c3ce120dbffa07dcc6bac4b5f6c7e727d11360",
-      "path": "LICENSE.md",
-      "publicUrl": "https://viewright.cc/legal/license/",
-      "treatment": "agree",
-      "material": true
-    },
-    {
-      "id": "right-suite-desktop-eula",
-      "role": "eula",
-      "title": "Right Suite End User License Agreement",
-      "version": "1.1",
-      "sha256": "ad3aab9f998921063377a5e656b870b42456fc8305fdfae14d64036325c0d63c",
-      "path": "EULA.md",
-      "publicUrl": "https://viewright.cc/legal/eula/",
-      "treatment": "agree",
-      "material": true
-    },
-    {
-      "id": "right-suite-desktop-acceptable-use",
-      "role": "acceptable_use",
-      "title": "Right Suite Acceptable Use Policy",
-      "version": "1.0",
-      "sha256": "2fa8470434259ba4ef182999c8ca9212185424991a6dbae16ffd60471baa41c9",
-      "path": "ACCEPTABLE_USE.md",
-      "publicUrl": "https://viewright.cc/legal/acceptable-use/",
-      "treatment": "agree",
-      "material": true
-    },
-    {
-      "id": "viewright-product-schedule",
-      "role": "product_schedule",
-      "title": "ViewRight Product Schedule",
-      "version": "1.2",
-      "sha256": "a4963baa2387a79e601eb79078fd2306224f58e15f124cd3c9d7f69201027a23",
-      "path": "PRODUCT_SCHEDULE.md",
-      "publicUrl": "https://viewright.cc/legal/product-schedule/",
-      "treatment": "agree",
-      "material": true
-    },
     {
       "id": "viewright-privacy-notice",
       "role": "privacy_notice",
       "title": "ViewRight Privacy Notice",
       "version": "1.1",
-      "sha256": "5d9aa6dcaf1065d4da710b61bb39e2caa8c0d467899a971e01293eab6e7880b6",
+      "sha256": "a47117f6ec42fc0f31184161c3c976d507791e6f1030ba5fdcbb7e56c0b94cda",
       "path": "PRIVACY_NOTICE.md",
       "publicUrl": "https://viewright.cc/privacy/",
       "treatment": "acknowledge",
@@ -67,7 +24,7 @@
       "role": "third_party_notices",
       "title": "ViewRight Third-Party Notices",
       "version": "1.0",
-      "sha256": "243f88347b303e5027761df49abd61d01cf95951967ca3362b2629b79f48164d",
+      "sha256": "b6868d39402577be18c61293999329afd60845e1015ad785282e21084bc57c14",
       "path": "THIRD_PARTY_NOTICES.md",
       "publicUrl": "https://viewright.cc/legal/third-party/",
       "treatment": "notice",
@@ -92,12 +49,6 @@
       "title": "Eigenpal document editor Apache License 2.0",
       "path": "third-party/EIGENPAL_APACHE_2.0.txt",
       "sha256": "4d6b9894fdbf8d8e99b185db108c42e1929961d265a0384e9bcaba9d6a75e88c"
-    },
-    {
-      "id": "fontshare-itf-ffl",
-      "title": "Fontshare ITF Free Font License",
-      "path": "third-party/FONTSHARE_ITF_FFL.html",
-      "sha256": "39fa3060200bbc04cf7164227f61b1d6d02c5fa4ae51a641bd7a0bf69fe48ea9"
     },
     {
       "id": "sil-ofl-1.1",

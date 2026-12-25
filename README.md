@@ -147,7 +147,7 @@ The following are under active consideration. Nothing here is a commitment.
 - `src-tauri/` — the Rust backend and Tauri config. `src/` holds `lib.rs`, `document_host.rs` (what the app tells the RightKit document host), `commands.rs` and `commands/` (file associations, print preview) and host modules; `cli/`, `env/` and `viewright-dev/` (QA entry point, never shipped); `tauri*.conf.json` per platform.
 - `rightkit/packages/` — in the RightKit repository, next to this checkout. The document workspace lives there: `document-workspace`, `document-core`, `markdown-editor`, `html-editor`, `docx-editor`, `pdf-ui`, `media-ui`, `settings-ui`, `license`, `app-update`, and the Rust crates `rightkit-document-workspace` (its `tauri_host` is the native document host), `rightkit-pdf`, `rightkit-ocr` and `rightkit-tauri-shell`. The app pins these packages in `package.json`. Their versions are merged on RightKit main but not yet published, so the app cannot build against them until they are ([state.md](state.md)).
 - `functions/` — thin Cloudflare functions: the updater manifest proxy and the retired checkout redirect. `workers/waitlist/` — the waitlist worker.
-- `legal/` — license, EULA, privacy notice and third-party notices. `scripts/` — release-truth check.
+- `legal/` — privacy notice and third-party notices. `scripts/` — release-truth check.
 - `docs/` — product and engineering docs. Start at [docs/README.md](docs/README.md).
 
 ---
@@ -200,8 +200,6 @@ constitute site hosting. The per-app license Workers (`functions/api/licenses/`)
 
 ## License
 
-Proprietary. See [LICENSE.md](LICENSE.md).
+The source in this repository is licensed under the [Apache License 2.0](LICENSE); see also [NOTICE](NOTICE). Bundled third-party components keep their own licenses ([third-party notices](legal/THIRD_PARTY_NOTICES.md)).
 
-Copyright (c) 2026 Adrian D'Souza. All rights reserved. This repository and the ViewRight application are proprietary software. The source code, binaries, design assets, documentation, product name, and branding are not open source.
-
-You may install and use ViewRight free of charge on devices you own or control, for personal or internal business use. Every feature of the app is included in free use. A paid license key additionally grants access to the paid update stream for the number of devices stated in the purchased plan. You may not copy, redistribute, publish, sublicense, sell, rent, host, reverse engineer, decompile, disassemble, modify, or create derivative works from ViewRight, except where applicable law does not allow those restrictions. Third-party components remain governed by their own licenses. ViewRight is provided "AS IS", without warranty of any kind.
+The ViewRight name and logos are not covered by the license (Apache-2.0 section 6).

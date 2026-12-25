@@ -2,6 +2,7 @@
 name = "viewright-dev"
 version = "0.0.0"
 edition = "2021"
+license = "Apache-2.0"
 publish = false
 autobins = false
 description = "Unpublished test entry point: the real ViewRight app plus the control service. Never packaged or shipped."

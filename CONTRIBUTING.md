@@ -1,6 +1,6 @@
 # Contributing to ViewRight
 
-ViewRight is a local-first Tauri 2 desktop app: React, TypeScript, Vite, and Rust. It is proprietary; contributions or fixes should be discussed before public submission.
+ViewRight is a local-first Tauri 2 desktop app: React, TypeScript, Vite, and Rust. It is open source under the [Apache License 2.0](LICENSE); unless you state otherwise, a contribution you submit is licensed under the same terms (section 5).
 
 ## Prerequisites
 

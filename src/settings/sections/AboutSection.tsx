@@ -8,7 +8,7 @@ const footerLink = "text-copper-hi underline-offset-4 hover:underline";
 const brandCard = (
   <div className="rounded-lg border border-line bg-panel/55 px-4 py-3 text-sm text-muted">
     <div className="flex min-w-0 items-center justify-between gap-3">
-      <div className="[font-family:var(--font-wordmark)] text-3xl leading-none tracking-[0.01em] text-paper">
+      <div className="[font-family:var(--font-wordmark)] font-bold text-3xl leading-none tracking-[0.01em] text-paper">
         View<span className="text-[color:var(--wordmark-accent)]">Right</span>
       </div>
       <div className="flex items-center gap-1.5 font-sans text-chrome-xs text-muted-2">
