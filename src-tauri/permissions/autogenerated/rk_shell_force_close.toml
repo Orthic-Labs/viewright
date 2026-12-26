@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rk-shell-force-close"
+description = "Enables the rk_shell_force_close command without any pre-configured scope."
+commands.allow = ["rk_shell_force_close"]
+
+[[permission]]
+identifier = "deny-rk-shell-force-close"
+description = "Denies the rk_shell_force_close command without any pre-configured scope."
+commands.deny = ["rk_shell_force_close"]

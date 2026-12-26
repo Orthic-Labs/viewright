@@ -98,8 +98,22 @@ mod tests {
             first.is_some(),
             "{name}: a receipt is written only for an acceptance that counts"
         );
-        std::fs::remove_dir_all(&dir).expect("remove the temp folder");
+        drop(service);
+        remove_temp_dir(&dir);
         first
+    }
+
+    fn remove_temp_dir(dir: &std::path::Path) {
+        for entry in std::fs::read_dir(dir).expect("read temp folder") {
+            let entry = entry.expect("temp entry");
+            let path = entry.path();
+            if path.is_dir() {
+                remove_temp_dir(&path);
+            } else {
+                std::fs::remove_file(&path).expect("remove temp file");
+            }
+        }
+        std::fs::remove_dir(dir).expect("remove the temp folder");
     }
 
     #[test]

@@ -48,12 +48,15 @@ pub fn commands(app: &AppHandle) -> Result<Value, CommandError> {
     window.eval(SEND_COMMANDS).map_err(failed)?;
     let deadline = Instant::now() + ANSWER_WAIT;
     while Instant::now() < deadline {
-        std::thread::sleep(POLL);
+        std::thread::park_timeout(POLL);
         let (send, answer) = mpsc::channel();
         window
-            .eval_with_callback("window.__vrWindowCommands", move |json| {
-                let _ = send.send(json);
-            })
+            .eval_with_callback(
+                "window.__vrWindowCommands",
+                move |json| {
+                    if send.send(json).is_err() {}
+                },
+            )
             .map_err(failed)?;
         let Ok(text) = answer.recv_timeout(Duration::from_secs(5)) else {
             continue;

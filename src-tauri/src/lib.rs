@@ -16,6 +16,7 @@ mod update_host;
 #[cfg(target_os = "windows")]
 mod webview2_env;
 
+use rightkit_device as _;
 use rightkit_document_workspace::tauri_host::path_broker::PathBroker;
 use rightkit_document_workspace::tauri_host::{
     self, dialogs, document_io, explorer, external, folder_search, html_assets, image_viewer,

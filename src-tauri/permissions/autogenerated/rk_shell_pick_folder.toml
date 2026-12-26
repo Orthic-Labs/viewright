@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rk-shell-pick-folder"
+description = "Enables the rk_shell_pick_folder command without any pre-configured scope."
+commands.allow = ["rk_shell_pick_folder"]
+
+[[permission]]
+identifier = "deny-rk-shell-pick-folder"
+description = "Denies the rk_shell_pick_folder command without any pre-configured scope."
+commands.deny = ["rk_shell_pick_folder"]

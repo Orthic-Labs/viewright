@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-update-set-busy"
+description = "Enables the rightkit_update_set_busy command without any pre-configured scope."
+commands.allow = ["rightkit_update_set_busy"]
+
+[[permission]]
+identifier = "deny-rightkit-update-set-busy"
+description = "Denies the rightkit_update_set_busy command without any pre-configured scope."
+commands.deny = ["rightkit_update_set_busy"]

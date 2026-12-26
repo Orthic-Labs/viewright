@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rightkit-relaunch-for-update"
+description = "Enables the rightkit_relaunch_for_update command without any pre-configured scope."
+commands.allow = ["rightkit_relaunch_for_update"]
+
+[[permission]]
+identifier = "deny-rightkit-relaunch-for-update"
+description = "Denies the rightkit_relaunch_for_update command without any pre-configured scope."
+commands.deny = ["rightkit_relaunch_for_update"]
