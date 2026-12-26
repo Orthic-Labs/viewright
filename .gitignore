@@ -54,3 +54,11 @@ tsconfig.tsbuildinfo
 # Mac updater payload mirrored for configured R2 publisher.
 /ViewRight.app.tar.gz
 /ViewRight.app.tar.gz.sig
+
+# Fontshare fonts: their license forbids sharing the files through a repository.
+Tanker*.woff2
+Sentient*.woff2
+Switzer*.woff2
+Tanker*.[ot]tf
+Sentient*.[ot]tf
+Switzer*.[ot]tf
