@@ -112,6 +112,9 @@ func (s *Session) start() {
 		return s.Exists(LegalGate) || s.Exists(Workspace)
 	})
 	s.AcceptTerms()
+	// AppRoot maximizes the window when entering the workspace (after accepting terms or on
+	// ready-show), so restore the requested viewport and refresh s.Width/s.Height.
+	s.SetViewport(s.options.Width, s.options.Height)
 }
 
 // SetViewport sizes the page and keeps what it measures in Width and Height.
