@@ -32,7 +32,7 @@ The split: RightKit owns the viewers and editors (`documents/*`), the state and 
 | Renderer bridge | `@rightkit/document-core` `state/tauriBridge` | typed frontend boundary for Tauri commands |
 | App shell | ViewRight: `src/app`, `src/settings`, `src/styles`, `src/theme/appearance.ts`, `src/copy`, `src/main.tsx`, `src/workspace.ts`. Hooks and rules: `@rightkit/document-workspace` `app/use*` | screens, menus, settings pages, styles, tabs, sidebar, command palette, session restore |
 | Format panes | `@rightkit/{document-workspace,markdown-editor,html-editor,docx-editor,pdf-ui,media-ui}` `documents/*` | Markdown, TXT/source, HTML, PDF, DOCX, image, web preview |
-| Site/server | RightApps, R2, Hetzner (site source NOT in this repo) | Qwik SSR marketing site on Hetzner (PM2 `viewright-site`, port 4212; source in the RightSites repo at `rightsites/viewright`, not this repo); checkout redirects; license/update authority via RightApps API; installer/update artifacts on R2; Cloudflare = DNS/proxy/CDN in front of Hetzner |
+| Site/server | RightApps, R2, Hetzner (site source NOT in this repo) | Qwik SSR marketing site on Hetzner (PM2 `viewright-site`, port 4212; source in the RightSites repo at `rightsites/viewright`, not this repo); update feed via RightApps API; installer/update artifacts on R2; Cloudflare = DNS/proxy/CDN in front of Hetzner |
 
 ## Mac PDF reading
 

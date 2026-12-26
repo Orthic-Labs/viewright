@@ -1,6 +1,6 @@
 # ViewRight — Product, Moat & Marketing
 
-> **25 December 2026: ViewRight is free and open source (Apache-2.0). There is no paid plan and no licence; every update is free.** Pricing, paid-update and revenue text below is retired.
+> **25 December 2026: ViewRight is free and open source (Apache-2.0). There is no paid plan and no licence; every update is free.**
 
 Last updated: 2026-12-23. Reconciled against source 0.1.167 (`package.json`). The document UI now lives in RightKit packages (`rightkit/packages/`); cites below name those packages, and file:line cites were dropped where they no longer point at the code.
 
@@ -65,7 +65,7 @@ without uploading files to the cloud, and without an account.
 
 - **One app, six formats.** Markdown/MDX, plain text and code, HTML, DOCX, images, PDF.
 - **Local-first.** No cloud upload, no account, no remote telemetry.
-- **Free, forever.** Every feature is in the free app. Paid = lifetime update access.
+- **Free, forever.** Every feature and every update. Nothing to buy.
 - **Small footprint.** Tauri + the OS WebView, not Chromium. [doc — Tauri stack]
 - **Windows and Mac.** Signed/notarized builds wire up cleanly; broad release claims
   still need current native dogfood [doc / policy] (`docs/qa/ACCEPTANCE.md`: Mac checks pass; Windows checks mostly not run). Builds are a Windows x64 NSIS installer (`src-tauri/tauri.windows.conf.json`) and a macOS DMG (Apple silicon only for the next build; the published 0.1.123 is universal); there is no iOS, iPadOS, Android or Linux release target [code: `src-tauri/tauri.windows.conf.json`, `right-release.config.mjs`, `scripts/check-release-truth.mjs`].
@@ -210,8 +210,8 @@ Allowed in public copy [doc — `docs/GO-TO-MARKET.md`]:
 - "Edit existing PDF text, add text, and annotate (FreeText, highlight, ink, stamp)"
 - "OCR for scanned PDFs"
 - "DOCX editing is experimental"
-- "Free app, all features, forever"
-- "Paid lifetime update access"
+- "Free app, all features, all updates, forever"
+- "Open source (Apache-2.0)"
 
 Not allowed today [doc + code-verified gap]:
 - "Fill PDF forms, sign, move and delete PDF pages, and redact" — not until a version that has them is published and its Windows checks have run. Customers have macOS 0.1.123 and Windows 0.1.48, which do not have them. The sample copy below already names them: do not use those lines before then.
@@ -227,17 +227,10 @@ Not allowed today [doc + code-verified gap]:
 
 ## 6. Pricing
 
-Locked 2026-06-28 [doc — `docs/GO-TO-MARKET.md`]:
+Decided 2026-12-25 [doc — `docs/GO-TO-MARKET.md`]:
 
-Free app, all features, forever. Paid = lifetime update access.
-
-| Plan       | Standard | Founder | Devices |
-|------------|---------:|--------:|--------:|
-| Personal   | $39      | $29     | 3       |
-| Household  | $59      | $39     | 5       |
-
-Personal is the typical buyer. Founder is the early-bird price. "Lifetime" is
-deliberate for a local-first app: the binary keeps working if dev stops.
+Free, with every feature and every update, on as many devices as you like. There
+is no paid plan. The binary keeps working if dev stops, and the source is public.
 
 ---
 
@@ -249,7 +242,7 @@ deliberate for a local-first app: the binary keeps working if dev stops.
 | Local-first trust  | No cloud upload, no account, no remote telemetry                                            | Copyable in theory; incumbents monetize cloud and subs        |
 | PathBroker model   | Concrete least-authority story (opaque tokens, purpose-scoped grant commands)               | Technically copyable; rare in consumer document apps         |
 | Small footprint    | Tauri + OS WebView, not Chromium                                                             | Copyable by rebuilding stack, not by marketing               |
-| Fair paid model    | Free app forever, paid lifetime updates                                                     | Hard for subscription-first incumbents                       |
+| Free and open      | Free app, free updates, Apache-2.0 source                                                   | Hard for subscription-first incumbents                       |
 
 The strongest single layer is **format breadth**. The other four make the breadth
 more credible, more trusted, and more marketable.
@@ -307,7 +300,7 @@ publishing.
 
 - "Six formats. One window. Files stay on your disk."
 - "Built on Tauri — small installer, OS WebView, no Chromium." [doc — Tauri stack]
-- "Free app, all features, forever. Paid = lifetime updates."
+- "Free and open source. Every feature, every update."
 
 **Three-column proof row:**
 
@@ -323,7 +316,7 @@ publishing.
 4. **The replacement.** ViewRight opens all six formats in one window.
 5. **The proof.** Screenshot: tabs for `.md`, `.html`, `.docx`, `.pdf`, `.png` open side by side.
 6. **The privacy angle.** "Your files stay on your disk. No upload. No account."
-7. **The pricing.** "Free app, all features. $39 one-time for lifetime updates."
+7. **The price.** "Free and open source. Every feature, every update."
 8. **CTA.** "Download ViewRight — Windows and Mac."
 
 ### Carousel 2 — "Local-first, by architecture not by tagline" (6 slides)
@@ -365,12 +358,12 @@ publishing.
 8. **Tabs + session restore.** Recently used tabs stay mounted. Close the app, reopen
    tomorrow — file-backed tabs come back (controlled by `restoreSession` in Privacy,
    default on). Closing the active tab jumps to the most-recently-used tab.
-9. **CTA.** "Free forever. Lifetime updates $39."
+9. **CTA.** "Free and open source, updates included."
 
-### Carousel 4 — "Free / Lifetime / Honest" (5 slides)
+### Carousel 4 — "Free / Open / Honest" (5 slides)
 
 1. **Free.** Every feature in the free app. No upsell banners. No "Pro" lockout.
-2. **Lifetime.** One payment, every future update. No monthly.
+2. **Open.** Apache-2.0 source on GitHub. Every update is free.
 3. **Honest.** PDF editing covers text fixes, annotations, forms and page moves, not reflow or page insert. DOCX is experimental. We tell you in the app and the docs.
 4. **Small.** Tauri + OS WebView. Installer size: not yet measured for this release — measure before publishing.
 5. **CTA.** "ViewRight on Windows and Mac."
@@ -381,28 +374,28 @@ publishing.
 2. **Markdown + code, calm.** CodeMirror, no LSP, no terminal, no debug panel.
 3. **Render as you write.** Hybrid Markdown; render the README inline, no extension needed.
 4. **Live preview for local HTML.** Loopback URLs in a sandboxed iframe with F12 DevTools.
-5. **CTA.** "Free app. $39 lifetime."
+5. **CTA.** "Free and open source."
 
 ---
 
 ### Tweets / X posts (one claim per post)
 
-1. "ViewRight opens Markdown, TXT, HTML, DOCX, images, and PDF in one window. No cloud. No account. No subscription. Windows and Mac. Free app, $39 for lifetime updates."
+1. "ViewRight opens Markdown, TXT, HTML, DOCX, images, and PDF in one window. No cloud. No account. No subscription. Windows and Mac. Free and open source."
 2. "The reason 'private' apps can't usually prove it: the renderer can just ask for any file. ViewRight's renderer holds opaque tokens, never paths. The Rust broker gates every read."
-3. "Six formats. One app. Built on Tauri so the installer doesn't ship Chromium. Free forever, $39 one-time for lifetime updates."
+3. "Six formats. One app. Built on Tauri so the installer doesn't ship Chromium. Free and open source."
 4. "If your document day is md / docx / pdf / html / images / txt — you don't need five apps, three updaters, two accounts, and a subscription."
-5. "The interesting thing about 'lifetime updates' for a local-first app: the binary keeps working if development stops. We're not selling features. We're selling maintenance."
+5. "The nice thing about a local-first app with open source: the binary keeps working if development stops, and anyone can pick up the code."
 6. "Built-in Find bar that searches Markdown preview, source, HTML preview, PDF, and DOCX through the same UI. Cross-document search across loaded open tabs."
 7. "Sandbox trade-off worth knowing: interactive HTML in ViewRight runs in an opaque-origin iframe with allow-scripts, never allow-same-origin. Scripts can run; they can't reach the app or your disk."
 8. "We removed Chromium. The installer is smaller for it."
-9. "The hidden cost of subscriptions for things you do every day. ViewRight is $39 one-time, lifetime updates, free if you don't want updates at all."
+9. "The hidden cost of subscriptions for things you do every day. ViewRight is free, updates included."
 10. "What's not built yet (so you know before you install): PDF page insert and paragraph reflow, filesystem-wide search. Listed in the app and the docs."
 
 ---
 
 ### LinkedIn posts
 
-- **Founders / operators.** "Your contract is a PDF. Your notes are Markdown. Your screenshots are PNG. Your meeting brief is a DOCX. You bounce between five apps and three update banners. ViewRight is one app, free, no cloud, $39 for lifetime updates. Windows and Mac."
+- **Founders / operators.** "Your contract is a PDF. Your notes are Markdown. Your screenshots are PNG. Your meeting brief is a DOCX. You bounce between five apps and three update banners. ViewRight is one app, free and open source, no cloud. Windows and Mac."
 - **Technical writers.** "If you write in Markdown, hand off DOCX, ship screenshots, and render local HTML previews — you can probably stop opening Word, your Markdown editor, and a browser. ViewRight does all of that in one window."
 - **Privacy-aware teams.** "Most 'private' apps make a promise. ViewRight makes the architecture: the renderer holds opaque file tokens, never raw paths. The Rust path broker grants access per file, per session."
 
@@ -410,7 +403,7 @@ publishing.
 
 ### Reddit (r/windowsapps, r/SideProject, r/software)
 
-- "I built a local-first document app that opens md/txt/HTML/DOCX/images/PDF in one window. Tauri, no Chromium, no cloud, free with $39 lifetime updates. AMA on the architecture."
+- "I built a local-first document app that opens md/txt/HTML/DOCX/images/PDF in one window. Tauri, no Chromium, no cloud, free and open source. AMA on the architecture."
 - "Stop bouncing between five apps to work on local files. ViewRight does it all and doesn't ship Chromium."
 - "Honest constraints: PDF editing covers text fixes, annotations, forms and page moves, not reflow or page insert. DOCX is experimental. We tell you in the app and the docs. Free app forever."
 
@@ -419,7 +412,7 @@ publishing.
 ### Product Hunt
 
 - **Tagline.** "One app for Markdown, text, HTML, DOCX, images, and PDF — local-first, no account."
-- **First comment (founder voice).** "Built because I was tired of opening six apps to work through the files on my own disk. Free app, all features. $39 one-time for lifetime updates. macOS signed/notarized, Windows installer signed. Honest about what isn't built yet."
+- **First comment (founder voice).** "Built because I was tired of opening six apps to work through the files on my own disk. Free and open source, all features, all updates. macOS signed/notarized, Windows installer signed. Honest about what isn't built yet."
 
 ---
 
@@ -439,7 +432,7 @@ publishing.
 
 - "Local-first desktop app for md, txt, HTML, DOCX, images, and PDF."
 - "Six formats in one window, tabs and session restore, shared Find across surfaces."
-- "Free forever; $39 one-time for lifetime updates."
+- "Free and open source (Apache-2.0); every update is free."
 - "Tauri + OS WebView, not Electron. Small installer."
 - "PathBroker gates every file access. No cloud upload. No account."
 - "Honest: PDF editing is scoped (text fixes, annotations, forms, page moves, redaction, OCR; no reflow or page insert), DOCX is experimental, and the PDF form and page work is Mac-checked so far."
@@ -450,11 +443,10 @@ publishing.
   formats in a workday — and you're bouncing between apps to move between them.
   ViewRight's value is the switch."
 
-**When someone asks "why $39, not subscription?":**
+**When someone asks "what's the catch if it's free?":**
 
-- "Local-first apps have a unique advantage: the binary keeps working if dev stops.
-  'Lifetime' is honest because there's no server cost to maintain. We sell
-  maintenance, not feature gates."
+- "There isn't one. It runs on your machine, so there's no server cost per user.
+  Every feature and update is free, and the source is on GitHub under Apache-2.0."
 
 **When someone asks "is it private?":**
 

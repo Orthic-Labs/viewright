@@ -16,7 +16,7 @@ Ranked by differentiation-per-effort:
 4. **Markdown-native generation** — messy paste → GFM table; selected prose → mermaid diagram (rendered natively); section → summary block. Cheap, demo-able, targets the actual buyer.
 5. **Vision** — image alt-text, extract-text-from-screenshot, scanned-PDF page → markdown/table.
 
-**GTM gate (decide BEFORE build):** pricing lock is "free app, ALL features, paid = lifetime updates." BYOK AI either ships free (costs nothing, sells the app) or becomes the first Pro-gated `update`-tier release per the release contract — that amends the all-features-free lock and is Adrian's call. Re-read `docs/GO-TO-MARKET.md` first.
+**GTM gate (decide BEFORE build):** ViewRight is free with every feature and every update (25 December 2026), so BYOK AI ships free. Re-read `docs/GO-TO-MARKET.md` first.
 
 ---
 
