@@ -98,7 +98,11 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 		}
 	})
 	// The app starts on a copy of the owner's data: without this, their open tabs come back too.
-	s.Do("storage_clear", nil)
+	// Retry briefly because `qa open` returns on control health before Tauri finishes creating the main webview.
+	s.Eventually("storage_clear", 30*time.Second, func() bool {
+		_, err := s.Try("storage_clear", nil)
+		return err == nil
+	})
 	s.app.Restart()
 	s.start()
 	journey(s)
