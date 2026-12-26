@@ -26,6 +26,22 @@ pub fn data_folder() -> Result<PathBuf, String> {
         .map_err(|error| error.to_string())
 }
 
+/// Answer one `open` request using the app's own `OpenService` rules and path delivery.
+pub fn answer_open(
+    app: &tauri::AppHandle,
+    path: &str,
+) -> Result<serde_json::Value, (String, String)> {
+    let opener = app.clone();
+    crate::document_host::OPEN_SERVICE
+        .answer(
+            path,
+            crate::legal_host::accepted,
+            rightkit_docs::files::is_openable_format,
+            move |resolved| rightkit_tauri_shell::open_paths::deliver(&opener, vec![resolved]),
+        )
+        .map_err(|error| (error.code, error.message))
+}
+
 /// Hold the shipped app's single-instance claim until the guard is dropped.
 pub fn hold_single_instance() -> Result<SingleInstanceGuard, String> {
     hold_with_options(

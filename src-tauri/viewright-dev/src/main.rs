@@ -83,6 +83,7 @@ impl StartupExtension for DevEntry {
             Some(_) => builder.plugin(
                 rightkit_control::builder("viewright")
                     .readable_storage_keys(&["vr.settings.v1"])
+                    .product_command("open", |app, args| door_checks::open_file(app, &args))
                     .product_command("viewright.window_buttons", |app, _args| {
                         window_checks::buttons(app)
                     })

@@ -76,6 +76,24 @@ pub fn stage_board(args: &Value) -> Result<Value, CommandError> {
     }
 }
 
+/// Open a document through the app's `OpenService::answer` path (`open_service::start` skips
+/// binding `control-viewright` in a hidden QA session because `rightkit-control` owns the service).
+pub fn open_file(app: &AppHandle, args: &Value) -> Result<Value, CommandError> {
+    let path = args
+        .as_str()
+        .ok_or_else(|| failed("'open' requires a file path"))?;
+    viewright_lib::startup::answer_open(app, path).map_err(|(code, message)| CommandError {
+        code: match code.as_str() {
+            "locked" => "locked",
+            "not_found" => "not_found",
+            "unsupported" => "unsupported",
+            "internal" => "internal",
+            _ => "command_failed",
+        },
+        message,
+    })
+}
+
 /// Remove the saved settings, so the next start reads none.
 pub fn forget_settings() -> Result<Value, CommandError> {
     let folder = viewright_lib::startup::data_folder().map_err(failed)?;
