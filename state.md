@@ -1,6 +1,6 @@
 # ViewRight state
 
-Updated 23 December 2026. This page says what is true today. Open work lives in [GitHub issues](https://github.com/bogusyogi/viewright/issues). Older entries are in git: `git show 6d6e9262:state.md`.
+Updated 23 December 2026. This page says what is true today. Open work lives in [GitHub issues](https://github.com/Orthic-Labs/viewright/issues). Older entries are in git: `git show 6d6e9262:state.md`.
 
 ## Now
 
