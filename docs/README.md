@@ -5,6 +5,7 @@ What each page is for. If a page and the code disagree, the code is right: fix t
 ## The app
 
 - [state.md](../state.md): where things stand today, what is next, and the release records.
+- [The README](../README.md) is translated in `i18n/`. The English one is the current one; when it changes, change the translations too.
 - [Architecture](ARCHITECTURE.md): how the app is put together and which part owns what.
 - [Features](FEATURES.md): what each format can do, and known gaps.
 - [Contracts](contracts/README.md): the rules each part of the app must keep, with the owner's decisions behind them.
