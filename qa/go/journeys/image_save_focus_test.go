@@ -127,6 +127,10 @@ func imageSaveFocusRead(s *vr.Session) imageSaveFocusTabState {
 				continue
 			}
 		}
+		if runtime.GOOS == "darwin" && m.Tag == "input" && m.Attrs["type"] == "color" {
+			// macOS WKWebView skips native NSColorWell <input type="color"> in Tab order.
+			continue
+		}
 		if !m.Visible && (m.Style["display"] == "none" || m.Style["visibility"] == "hidden" || m.Box == (vr.Box{})) {
 			continue
 		}
@@ -145,21 +149,22 @@ func imageSaveFocusPress(s *vr.Session, key string, before int) {
 	s.Within(2*time.Second, func() bool { return imageSaveFocusRead(s).Active != before })
 }
 
-// imageSaveFocusTo presses Tab or Shift+Tab until the stop at target holds focus.
-func imageSaveFocusTo(s *vr.Session, label string, target, maxSteps int) {
+// imageSaveFocusTo presses Tab or Shift+Tab until the stop at target holds focus, returning its live stop.
+func imageSaveFocusTo(s *vr.Session, label string, target, maxSteps int) imageSaveFocusStop {
 	s.T.Helper()
 	for i := 0; i < maxSteps; i++ {
-		active := imageSaveFocusRead(s).Active
-		if active == target {
-			return
+		st := imageSaveFocusRead(s)
+		if st.Active == target && target < len(st.Stops) {
+			return st.Stops[target]
 		}
 		key := "tab"
-		if active > target {
+		if st.Active > target {
 			key = "shift+tab"
 		}
-		imageSaveFocusPress(s, key, active)
+		imageSaveFocusPress(s, key, st.Active)
 	}
 	s.T.Fatalf("%s: Tab never moved keyboard focus to this control", label)
+	return imageSaveFocusStop{}
 }
 
 // imageSaveFocusBlur clicks a blank place of the window outside the image viewer, and requires that focus
@@ -238,8 +243,8 @@ func imageSaveFocusWalk(s *vr.Session, what string) []string {
 	labels := make([]string, len(st.Stops))
 	for i, stop := range st.Stops {
 		labels[i] = stop.Label
-		imageSaveFocusTo(s, stop.Label, i, len(st.Stops)+8)
-		imageSaveFocusRing(s, what, stop)
+		live := imageSaveFocusTo(s, stop.Label, i, len(st.Stops)+8)
+		imageSaveFocusRing(s, what, live)
 	}
 	return labels
 }
@@ -456,6 +461,8 @@ func TestImageBrightnessSaveAndReopen(t *testing.T) {
 		path := imageSaveFocusStart(s, original)
 		imageSaveFocusReach(s)
 		imageSaveFocusBrightnessEdit(s)
+		// The brightness drag gave the slider pointer focus; move focus by keyboard before walking.
+		imageSaveFocusPress(s, "tab", imageSaveFocusRead(s).Active)
 		labels := imageSaveFocusWalk(s, "edited image viewer controls")
 		imageSaveFocusRequire(s, "edited image viewer controls", labels, "Undo last edit")
 
