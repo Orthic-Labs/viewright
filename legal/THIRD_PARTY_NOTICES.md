@@ -4,16 +4,16 @@
 **Product:** ViewRight 0.1.120 for Windows and macOS
 **Publisher:** Rotten Hand LLC, doing business as Orthic Labs
 
-Build provenance: ViewRight 0.1.165; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
-inputs: `pnpm-lock.yaml` sha256=`369befe7106c43e1af0fe9038efbca86e433e9f072a19a23d24c0e7952c44651`; `src-tauri/Cargo.lock` sha256=`33aff5e221381780dc3ab0fccd855e93d735d0373e627f23032d9c005488be3c`.
+Build provenance: ViewRight 0.1.167; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
+inputs: `pnpm-lock.yaml` sha256=`1718601391a57d4d40bfdfcd36766509973c55ca87cbe03734ab9326a3aa9442`; `src-tauri/Cargo.lock` sha256=`1266b83c9e8bc3f4b82367b696eecf14cbdbba46a0e8525280e1cfd9d228d9b9`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
 ViewRight's own source is licensed under the Apache License 2.0. It includes or vendors third-party software, fonts, and packages, which are licensed under their own terms.
 
 ## Machine-generated dependency appendices
 
-- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`29f20a1c2f701689c120f64510a02f12c25d3496f48dd8cfc71ede1cf30bda95`.
-- `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`160b40ba16a1e5c9b375527e040c2c1db8b63e9fddbf6f881e69ef32c85e764f`.
+- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`07195812ef27d36961dccf961ed4de9ba9471ce22f8a11a2ba904fa70f25becd`.
+- `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`d3f252aceab447a3b37e6d266fbf85f0a686a6d0bcdf02f2ce97ad1d2de1250e`.
 
 The `@rightkit/*` packages are RightKit components under `MIT OR Apache-2.0`; each carries its own license files, and they are intentionally excluded from the third-party appendices.
 
