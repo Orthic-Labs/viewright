@@ -71,7 +71,6 @@ body:has([data-vr-dock] .vr-capsule-scroll) .vr-toasts {
 }
 .annotationEditorLayer .editToolbar .buttons .basic.deleteButton::before {
   display: block;
-  content: "✕";
   content: "✕" / "Delete";
   -webkit-mask-image: none;
   mask-image: none;

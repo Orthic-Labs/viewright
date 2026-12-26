@@ -163,6 +163,7 @@ export function FolderSearchPanel({ folderPath, onOpenMatch }: FolderSearchPanel
                       key={`${hit.path}:${match.line}:${match.start}:${index}`}
                       id={optionId(index)}
                       role="option"
+                      tabIndex={active ? 0 : -1}
                       aria-selected={active}
                       className={`flex cursor-pointer gap-2 px-2 py-1 text-chrome-md ${active ? "bg-panel text-paper" : "text-muted-2"}`}
                       onClick={() => {
