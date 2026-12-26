@@ -1217,6 +1217,10 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
   border-color: var(--copper-hi);
   box-shadow: 0 0 0 9999em rgba(0, 0, 0, 0.52);
 }
+.rk-iv-crop .ReactCrop__crop-selection:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--copper), 0 0 0 9999em rgba(0, 0, 0, 0.52);
+}
 .rk-iv-crop .ReactCrop__drag-handle::after {
   width: 10px;
   height: 10px;
