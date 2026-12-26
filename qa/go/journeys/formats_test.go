@@ -274,7 +274,11 @@ func TestFormatsOpenEditAndSaveInTheRealApp(t *testing.T) {
 			return false
 		})
 		s.Click(paragraph)
-		s.Key("end")
+		if vr.Mod() == "cmd" {
+			s.Key("cmd+right")
+		} else {
+			s.Key("end")
+		}
 		s.Eventually("docx: caret at end of paragraph", 30*time.Second, func() bool {
 			c := s.CaretIn(formatsDocxEditable)
 			return c.Inside && c.Collapsed != nil && *c.Collapsed && c.Offset != nil && *c.Offset == len(formatsDocxText)
