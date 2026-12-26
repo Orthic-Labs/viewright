@@ -271,11 +271,19 @@ func (s *Session) point(target any) (float64, float64) {
 			}
 			x, y = x+outer.Box.X, y+outer.Box.Y
 		}
-		if y >= 0 && y < s.Height && x >= 0 && x < s.Width {
+		top, bottom := 0.0, s.Height
+		if strings.Contains(l.Selector, "treeitem") || strings.Contains(l.Selector, "data-vr-tree-path") {
+			if nav, ok := s.Look(`aside nav[aria-label="Files"]`); ok && nav.Box.Height > 0 {
+				top = max(top, nav.Box.Y+4)
+				bottom = min(bottom, nav.Box.Y+nav.Box.Height-4)
+			}
+		}
+		if y >= top && y < bottom && x >= 0 && x < s.Width {
 			return true
 		}
 		if x >= 0 && x < s.Width {
-			s.Wheel(x, s.Height/2, 0, y-s.Height/2)
+			mid := (top + bottom) / 2
+			s.Wheel(x, mid, 0, y-mid)
 		}
 		return false
 	})
