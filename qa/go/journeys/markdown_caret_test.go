@@ -30,9 +30,11 @@ const markdownCaretBSource = "# Caret journey B\n\nSecond tab body.\n"
 
 // markdownCaretFind is the first element of selector whose attribute ends with suffix, written with "/".
 func markdownCaretFind(s *vr.Session, selector, attr, suffix string) (vr.Locator, bool) {
-	for i, m := range s.All(selector) {
+	base := suffix[strings.LastIndex(suffix, "/")+1:]
+	narrowed := fmt.Sprintf(`%s[%s$="%s"]`, selector, attr, base)
+	for i, m := range s.All(narrowed) {
 		if strings.HasSuffix(strings.ReplaceAll(m.Attrs[attr], `\`, "/"), suffix) {
-			return vr.Locator{Selector: selector, Nth: i}, true
+			return vr.Locator{Selector: narrowed, Nth: i}, true
 		}
 	}
 	return vr.Locator{}, false

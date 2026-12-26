@@ -40,9 +40,10 @@ func TestFirstOpenOfALargeMarkdownTabIsMeasuredAndBounded(t *testing.T) {
 		s.WaitFor(markdownOpenTimeDoc, "present", 60*time.Second)
 
 		// The large file's sidebar row, fully visible, read as a centre point.
-		row := vr.Locator{Selector: markdownOpenTimeRows}
+		sel := markdownOpenTimeRows + `[data-vr-tree-path$="large.md"]`
+		row := vr.Locator{Selector: sel}
 		s.Eventually("the large.md sidebar row is visible", 20*time.Second, func() bool {
-			for i, m := range s.All(markdownOpenTimeRows) {
+			for i, m := range s.All(sel) {
 				if strings.HasSuffix(strings.ReplaceAll(m.Attrs["data-vr-tree-path"], `\`, "/"), "/docs/large.md") {
 					row.Nth = i
 					return m.Visible && m.Box.Width > 0 && m.Box.Height > 0

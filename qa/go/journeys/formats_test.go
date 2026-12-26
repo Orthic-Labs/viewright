@@ -82,11 +82,12 @@ func formatsNoAlert(s *vr.Session, after string) {
 func formatsOpenFromSidebar(s *vr.Session, name string) {
 	s.T.Helper()
 	suffix := "/docs/" + name
+	sel := formatsTree + `[data-vr-tree-path$="` + name + `"]`
 	var row vr.Locator
 	s.Eventually("sidebar row "+name, 20*time.Second, func() bool {
-		for i, r := range s.All(formatsTree) {
+		for i, r := range s.All(sel) {
 			if strings.HasSuffix(formatsNormal(r.Attrs["data-vr-tree-path"]), suffix) {
-				row = vr.Locator{Selector: formatsTree, Nth: i}
+				row = vr.Locator{Selector: sel, Nth: i}
 				return true
 			}
 		}

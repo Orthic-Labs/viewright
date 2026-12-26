@@ -102,10 +102,12 @@ func markdownFindSetRegex(s *vr.Session, on bool) {
 func markdownFindLocate(s *vr.Session, selector, attr, suffix string) vr.Locator {
 	s.T.Helper()
 	var at vr.Locator
+	base := suffix[strings.LastIndex(suffix, "/")+1:]
+	narrowed := fmt.Sprintf(`%s[%s$="%s"]`, selector, attr, base)
 	s.Eventually(selector+" for "+suffix, 20*time.Second, func() bool {
-		for i, m := range s.All(selector) {
+		for i, m := range s.All(narrowed) {
 			if strings.HasSuffix(strings.ReplaceAll(m.Attrs[attr], `\`, "/"), suffix) {
-				at = vr.Locator{Selector: selector, Nth: i}
+				at = vr.Locator{Selector: narrowed, Nth: i}
 				return true
 			}
 		}

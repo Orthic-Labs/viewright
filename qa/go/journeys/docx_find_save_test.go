@@ -144,11 +144,12 @@ func docxFindSaveHasTab(s *vr.Session, suffix string) bool {
 func docxFindSaveOpen(s *vr.Session, name string) {
 	s.T.Helper()
 	suffix := "/docs/" + name
+	sel := fmt.Sprintf(`%s[data-vr-tree-path$="%s"]`, docxFindSaveTree, name)
 	var row vr.Locator
 	s.Eventually("sidebar row "+name, 20*time.Second, func() bool {
-		for i, r := range s.All(docxFindSaveTree) {
+		for i, r := range s.All(sel) {
 			if strings.HasSuffix(docxFindSaveNormal(r.Attrs["data-vr-tree-path"]), suffix) {
-				row = vr.Locator{Selector: docxFindSaveTree, Nth: i}
+				row = vr.Locator{Selector: sel, Nth: i}
 				return true
 			}
 		}
