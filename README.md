@@ -4,9 +4,9 @@
 
 ![ViewRight: one window, every document](docs/launch/assets/viewright-banner.png)
 
-[Website and downloads](https://viewright.cc) · [Features in detail](docs/FEATURES.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[Website](https://viewright.cc) · [Download](https://viewright.cc/downloads/) · [Features in detail](docs/FEATURES.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-> **Status:** the source here is newer than the downloads on viewright.cc. A clean clone does not build yet, because some of the [RightKit](https://github.com/bogusyogi/rightkit) versions it pins are not published.
+> **The downloads are older than this source and do less.** For example, the [download page](https://viewright.cc/downloads/) lists PDF as read-only. The table below describes the source here, version 0.1.167.
 
 ## What it opens
 
@@ -47,7 +47,7 @@ The app uses the network only for:
 
 ## Install
 
-Download from [viewright.cc](https://viewright.cc).
+Download from [viewright.cc/downloads](https://viewright.cc/downloads/). The page gives each installer's version and SHA-256.
 
 - **Windows:** x64 installer for Windows 10 and 11, signed.
 - **macOS:** DMG, signed and notarized.
@@ -57,6 +57,8 @@ Download from [viewright.cc](https://viewright.cc).
 The app is free with every feature, and every update is free: no licence, trial, feature gate or account.
 
 ## Building from source
+
+**A clean clone does not build yet:** some of the [RightKit](https://github.com/bogusyogi/rightkit) versions it pins are not published. [state.md](state.md) says what is left.
 
 You need Node.js, pnpm 12.29 or newer, the Rust toolchain named in `rust-toolchain.toml`, the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system, and `gate`, the build tool from [RustRight](https://github.com/bogusyogi/rustright).
 
@@ -89,3 +91,5 @@ Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 ## License
 
 [Apache License 2.0](LICENSE); see also [NOTICE](NOTICE). Bundled third-party components keep their own licences, listed in [the third-party notices](legal/THIRD_PARTY_NOTICES.md). The ViewRight name and logos are not covered by the licence.
+
+Made by [Orthic Labs](https://orthiclabs.com), a trading name of Rotten Hand LLC.

@@ -14,6 +14,10 @@
 # .html/.txt/.hbs appendices would otherwise fall through to
 # `text=auto` and be checked out CRLF on Windows, which changes their hashes.
 legal/** -text whitespace=-trailing-space
+# Generated licence lists: left out of GitHub's language count, which they made read "HTML".
+legal/THIRD_PARTY_*.html linguist-generated=true
+# The journeys are tests; without this the count reads "Go".
+qa/go/** linguist-detectable=false
 
 *.png binary
 *.pdf binary
