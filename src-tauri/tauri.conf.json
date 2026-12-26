@@ -50,7 +50,7 @@
     "createUpdaterArtifacts": true,
     "publisher": "Damned Ventures LLC",
     "homepage": "https://viewright.cc/",
-    "copyright": "Copyright 2026 Adrian D'Souza and Rotten Hand LLC d/b/a Orthic Labs",
+    "copyright": "Copyright 2026 Rotten Hand LLC d/b/a Orthic Labs",
     "license": "Apache-2.0",
     "category": "Productivity",
     "shortDescription": "A local-first document and image workstation.",

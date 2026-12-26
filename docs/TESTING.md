@@ -39,7 +39,7 @@ How a run works:
 - A plain `go test` skips every journey. A run that wants them sets `VIEWRIGHT_QA_JOURNEYS=1`, `VIEWRIGHT_QA_BIN` (`viewright-dev`), `VIEWRIGHT_QA_RIGHT_CTL` (`right-ctl`) and `VIEWRIGHT_QA_EVIDENCE` (a folder for screenshots), all absolute paths.
 - `gate build . --workspace qa-go` compiles and vets them; it runs none.
 - Credentials cannot be copied and put back yet ([rightkit#1552](https://github.com/bogusyogi/rightkit/issues/1552)).
-- [`qa/README.md`](qa/README.md) says how to run a page by hand ([#393](https://github.com/bogusyogi/viewright/issues/393)).
+- [`qa/README.md`](qa/README.md) says how to run a page by hand ([#393](https://github.com/Orthic-Labs/viewright/issues/393)).
 
 ## What no journey covers
 
