@@ -32,7 +32,7 @@ Primary buyer/user profiles:
 | Solo operators and founders | contracts, PDFs, notes, HTML/site files, screenshots | less app switching, no account, local files stay local |
 | Developers who handle docs | Markdown plus local HTML, README files, PDFs, config files | document-first alternative to opening VS Code for everything |
 | Privacy-aware Windows users | cloud docs and account prompts feel wrong for local files | PathBroker, no remote telemetry, no cloud upload |
-| Acrobat-light users | pay for a PDF suite but mostly read PDFs and edit other formats | free app plus optional lifetime updates |
+| Acrobat-light users | pay for a PDF suite but mostly read PDFs and edit other formats | free app, free updates |
 
 ## Market Map
 
@@ -60,19 +60,14 @@ ViewRight does not need to be best-in-class at every individual format to be val
 
 ## Pricing Placement
 
-The app is free with all features forever. Paid means lifetime update access.
-
-| Plan | Standard | Founder | Devices |
-|---|---:|---:|---:|
-| Personal | $39 one-time | $29 | 3 |
-| Household | $59 one-time | $39 | 5 |
+ViewRight is free and open source, with every feature and every update. There is no paid plan (decided 25 December 2026).
 
 This puts ViewRight:
 
-- above free readers on price, but broader on editing
+- level with free readers on price, but broader on editing
 - broader on formats than Typora (third-party prices are unverified here; see `COMPETITORS.md`)
-- far below Acrobat/Office subscription spend for users who do not need those suites
-- friendly to skeptical indie-software buyers because the free app remains useful forever
+- without the Acrobat/Office subscription spend for users who do not need those suites
+- friendly to skeptical users because the source is public and nothing is held back
 
 ## Honest Boundaries
 
@@ -93,7 +88,7 @@ Use this order:
 1. Breadth: one app for the document mix.
 2. Local-first: your files stay on your machine.
 3. Small install: Tauri/WebView2 keeps the app footprint low.
-4. Fair pricing: free app, pay once for lifetime updates.
+4. Free and open source: every feature, every update.
 5. Proof: benchmarks, dogfood, screenshots, and clear caveats.
 
 ## Beachhead
