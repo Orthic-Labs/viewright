@@ -22,8 +22,8 @@ The moat is a stack, not one feature.
 | Local-first trust | No cloud upload, no account, no remote telemetry, explicit file grants | copyable in theory, but many incumbents monetize cloud accounts and subscriptions |
 | PathBroker model | Concrete least-access story instead of vague privacy copy | technically copyable, but rare in consumer document apps |
 | Small install footprint | Tauri plus OS WebView2 avoids shipping Chromium | copyable by rebuilding stack, not by marketing |
-| Fair paid model | free app forever, paid lifetime updates | hard for subscription-first incumbents |
-| Right Suite potential | shared brand, licensing, and future bundle with sibling apps | unique to Adrian's product line |
+| Free and open source | free app, free updates, Apache-2.0 source | hard for subscription-first incumbents |
+| Right Suite potential | shared brand and code with sibling apps | unique to Adrian's product line |
 
 The strongest layer is mixed-format breadth. Everything else makes the breadth more credible, more trusted, and more marketable.
 
@@ -69,8 +69,8 @@ Microsoft/Google:
 4. **Make privacy concrete.**
    Do not merely say "private." Show the PathBroker: explicit grants, no background indexer (the Explorer lists a folder only when you expand it), no remote telemetry, no cloud upload.
 
-5. **Use free as distribution, lifetime updates as revenue.**
-   Users can trust the free app because every feature is included. Buyers pay for maintenance and future versions, not artificial gating.
+5. **Use free and open source as distribution.**
+   Users can trust the app because every feature and update is included and the source is public. ViewRight earns nothing itself.
 
 6. **Expand by format depth after usage data.**
    PDF annotations, form filling, signatures and page operations already ship (`docs/qa/ACCEPTANCE.md`); if real users churn on a PDF gap, find which one (reflow is the open one) before building it. If they churn on DOCX fidelity, improve DOCX. If they ask for ePub/MOBI, evaluate reader breadth. Do not expand from fear.

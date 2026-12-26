@@ -138,7 +138,7 @@ Recorded 2026-10-15. Competitor cells are the first word of a sourced answer; th
 | 16 | OCR of scanned PDFs on device | yes (Mac, on device) | unknown | unknown | unknown | unknown | unknown | unknown | partial | unknown | yes | no* | partial | unknown | unknown | unknown | no* |
 | 17 | One app for all formats (rows 3-16: yes count / partial coun | 14 of 14 | 4 yes / 0 partial | 2 yes / 3 partial | 1 yes / 0 partial | 1 yes / 0 partial | 2 yes / 0 partial | 4 yes / 2 partial | 3 yes / 2 partial | 1 yes / 1 partial | 4 yes / 0 partial | 2 yes / 0 partial | 3 yes / 1 partial | 2 yes / 2 partial | 1 yes / 0 partial | 1 yes / 2 partial | 3 yes / 0 partial |
 | 18 | Free, and account required? | free, no account | yes | no | no | no | yes | yes | unknown | partial | unknown | yes | no | no | yes | yes | yes |
-| 19 | Published price and model | free; updates $29/$39 once (founders) | info | info | info | info | info | info | unknown | info | unknown | info | info | info | info | info | info |
+| 19 | Published price and model | free, updates included; Apache-2.0 | info | info | info | info | info | info | unknown | info | unknown | info | info | info | info | info | info |
 | 20 | Published memory/resource figures; Electron/Chromium/WebView | OS WebView (WebView2 / WKWebView); no figure published | info | unknown | unknown | unknown | info | info | unknown | unknown | info | unknown | unknown | info | info | info | info |
 
 ### Both directions, read from the cells
