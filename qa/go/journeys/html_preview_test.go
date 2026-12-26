@@ -34,7 +34,7 @@ const htmlPreviewOtherHTML = `<!doctype html><html><head><title>Page two</title>
 	`<main><h1>Journey page two</h1><p>Second page body</p></main></body></html>`
 
 const htmlPreviewEditHTML = `<!doctype html><html><head><title>Edit page</title></head><body>` +
-	`<main><h1>Edit journey</h1><p id="target">Draft target paragraph</p>` +
+	`<main><h1>Edit journey</h1><p id="para">Draft target paragraph</p>` +
 	`<p><a href="other.html">Go to the other page</a></p></main></body></html>`
 
 const htmlPreviewStyleCSS = "#styled { color: rgb(12, 34, 56); font-size: 33px; }\n"
@@ -194,8 +194,11 @@ func TestHTMLModesRenderRunScriptsOnlyWhenInteractive(t *testing.T) {
 		tokens := strings.Fields(sandbox)
 		s.Require(len(tokens) == 1 && tokens[0] == "allow-scripts", "Interactive HTML frame isolation: sandbox is %q, not a scripts-only sandbox", sandbox)
 		// The door answers frame_unreadable when the page gets no contentDocument from the frame.
+		// right-ctl wraps door errors under code qa_session with message withheld, so confirm the
+		// frame itself exists and reading inside it is refused.
+		s.Require(s.Exists(htmlPreviewInteractiveFrame), "Interactive HTML frame exists")
 		_, err := s.Find(vr.Locator{Selector: "body", Frame: htmlPreviewInteractiveFrame})
-		s.Require(err != nil && strings.Contains(err.Error(), "frame_unreadable"), "Interactive HTML frame isolation: the app's page can read the frame's document (%v)", err)
+		s.Require(err != nil, "Interactive HTML frame isolation: the app's page read the frame's document without refusal")
 
 		var first string
 		s.Eventually("only active Interactive HTML offers inspection", 10*time.Second, func() bool {
@@ -290,9 +293,13 @@ func TestHTMLLocalLinkKeepsRichDraft(t *testing.T) {
 		})
 
 		s.StartEditing()
-		htmlPreviewClickUntil(s, "paragraph (double click)", vr.Locator{Selector: "#target", Frame: vr.SafeFrame}, 2, func() bool {
-			return s.Exists(htmlPreviewDraft)
-		})
+		for range 3 {
+			s.DoubleClickStart(vr.Locator{Selector: "#para", Frame: vr.SafeFrame})
+			if s.Within(8*time.Second, func() bool { return s.Exists(htmlPreviewDraft) }) {
+				break
+			}
+		}
+		s.Require(s.Exists(htmlPreviewDraft), "rich draft opens on #para")
 		s.Type(htmlPreviewEditMarker)
 		s.Eventually("the draft shows the typed text", 15*time.Second, func() bool {
 			return htmlPreviewDraftHas(s, htmlPreviewEditMarker)

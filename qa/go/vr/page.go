@@ -277,6 +277,11 @@ func (s *Session) point(target any) (float64, float64) {
 				top = max(top, nav.Box.Y+4)
 				bottom = min(bottom, nav.Box.Y+nav.Box.Height-4)
 			}
+		} else if strings.HasPrefix(l.Selector, `[role="dialog"]`) {
+			if dlg, ok := s.Look(`[role="dialog"]`); ok && dlg.Box.Height > 0 {
+				top = max(top, dlg.Box.Y+8)
+				bottom = min(bottom, dlg.Box.Y+dlg.Box.Height-8)
+			}
 		}
 		if y >= top && y < bottom && x >= 0 && x < s.Width {
 			return true
@@ -288,6 +293,22 @@ func (s *Session) point(target any) (float64, float64) {
 		return false
 	})
 	return x, y
+}
+
+// DoubleClickStart double-clicks near the left edge of target's first line so full-width HTML blocks
+// (paragraphs, list items) are clicked on their text rather than trailing empty space.
+func (s *Session) DoubleClickStart(target any) {
+	s.T.Helper()
+	l := s.locate(target)
+	m := s.One(l)
+	x := m.Box.X + min(12, m.Box.Width/2)
+	y := m.Box.Y + min(12, m.Box.Height/2)
+	if l.Frame != "" {
+		outer := s.One(l.Frame)
+		x += outer.Box.X
+		y += outer.Box.Y
+	}
+	s.ClickAt(x, y, 2)
 }
 
 // ClickText clicks the enabled element among those selector names whose text is exactly text.

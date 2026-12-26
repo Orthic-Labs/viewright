@@ -12,12 +12,12 @@ const (
 	htmlRichUndoInteractiveFrame  = `[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]`
 	htmlRichUndoScripts           = `button[role="switch"][aria-label^="Scripts o"]`
 	htmlRichUndoTarget            = "Undo target paragraph"
-	htmlRichUndoParagraph         = `<p id="target">Undo target paragraph</p>`
+	htmlRichUndoParagraph         = `<p id="para">Undo target paragraph</p>`
 	htmlRichUndoClipboardSentinel = "VRQA-347-clipboard-sentinel"
 	htmlRichUndoMoveDown          = `button[aria-label="Move block down"]`
 )
 
-const htmlRichUndoPage = `<!doctype html><html><head><title>Undo journey</title></head><body><main><h1 id="heading">Undo heading</h1><p id="target">Undo target paragraph</p><p id="tail">Tail paragraph</p></main></body></html>`
+const htmlRichUndoPage = `<!doctype html><html><head><title>Undo journey</title></head><body><main><h1 id="heading">Undo heading</h1><p id="para">Undo target paragraph</p><p id="tail">Tail paragraph</p></main></body></html>`
 
 // htmlRichUndoOpen opens the page and waits for its tab and the Interactive preview frame.
 func htmlRichUndoOpen(s *vr.Session, page string) {
@@ -54,7 +54,7 @@ func htmlRichUndoOpenDraft(s *vr.Session, selector string) {
 	s.StartEditing()
 	target := vr.Locator{Selector: selector, Frame: vr.SafeFrame}
 	for range 3 {
-		s.ClickTimes(target, 2)
+		s.DoubleClickStart(target)
 		if s.Within(8*time.Second, func() bool { return htmlRichUndoDraft(s) }) {
 			return
 		}
@@ -89,25 +89,23 @@ func htmlRichUndoCommitAndSave(s *vr.Session, path, what string, ready func(stri
 	if htmlRichUndoDraft(s) {
 		htmlRichUndoClickAny(s, "Done", `button[aria-label="Done"]`, func() bool { return !htmlRichUndoDraft(s) })
 	}
+	s.Click(vr.ActiveTab)
 	s.Key(vr.Mod() + "+s")
 	return string(s.WaitFile(what, path, 60*time.Second, func(b []byte) bool { return ready(string(b)) }))
 }
 
 // htmlRichUndoSaveUntilEquals saves with the app's shortcut and waits until the file is exactly expected.
 func htmlRichUndoSaveUntilEquals(s *vr.Session, path, expected, what string) {
+	s.Click(vr.ActiveTab)
 	s.Key(vr.Mod() + "+s")
 	s.WaitFile(what, path, 60*time.Second, func(b []byte) bool { return string(b) == expected })
 }
 
-// htmlRichUndoStatusPoint is the point of the status bar where a click gives the app window the focus.
+// htmlRichUndoStatusPoint is a point on the active tab where a click gives the app window focus
+// without triggering the Save button in the status bar.
 func htmlRichUndoStatusPoint(s *vr.Session) (float64, float64) {
-	var box vr.Box
-	s.Eventually("the status bar has a size", 10*time.Second, func() bool {
-		m, ok := s.Look(`[data-vr-doc-status-bar]`)
-		box = m.Box
-		return ok && box.Width > 0 && box.Height > 0
-	})
-	return box.X + 24, box.Y + box.Height/2
+	box := s.One(vr.ActiveTab).Box
+	return box.X + box.Width/2, box.Y + box.Height/2
 }
 
 // htmlRichUndoPress focuses the app window on the status bar and presses chord.
@@ -141,7 +139,7 @@ func TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile(t *testing.T) {
 		page := s.Write("docs/page.html", []byte(htmlRichUndoPage))
 		htmlRichUndoOpen(s, page)
 		htmlRichUndoSetSafe(s)
-		htmlRichUndoOpenDraft(s, "#target")
+		htmlRichUndoOpenDraft(s, "#para")
 		htmlRichUndoClickAny(s, "+ Insert menu", `button[aria-label="+ Insert"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(`[role="menu"][aria-label="+ Insert"]`)
 		})
@@ -168,7 +166,7 @@ func TestHTMLBlockMoveUndoRedoReachesTheFile(t *testing.T) {
 		page := s.Write("docs/page.html", []byte(htmlRichUndoPage))
 		htmlRichUndoOpen(s, page)
 		htmlRichUndoSetSafe(s)
-		htmlRichUndoOpenDraft(s, "#target")
+		htmlRichUndoOpenDraft(s, "#para")
 		htmlRichUndoClickAny(s, "Move block down", htmlRichUndoMoveDown, func() bool {
 			return htmlRichUndoMoveDisabled(s)
 		})
@@ -190,7 +188,7 @@ func TestHTMLBlockDeleteUndoRedoReachesTheFile(t *testing.T) {
 		page := s.Write("docs/page.html", []byte(htmlRichUndoPage))
 		htmlRichUndoOpen(s, page)
 		htmlRichUndoSetSafe(s)
-		htmlRichUndoOpenDraft(s, "#target")
+		htmlRichUndoOpenDraft(s, "#para")
 		htmlRichUndoClickAny(s, "More menu", `button[aria-label="More"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(`[role="menu"][aria-label="More"]`)
 		})
@@ -214,7 +212,7 @@ func TestHTMLBlockRestyleUndoRedoReachesTheFile(t *testing.T) {
 		page := s.Write("docs/page.html", []byte(htmlRichUndoPage))
 		htmlRichUndoOpen(s, page)
 		htmlRichUndoSetSafe(s)
-		htmlRichUndoOpenDraft(s, "#target")
+		htmlRichUndoOpenDraft(s, "#para")
 		htmlRichUndoClickAny(s, "Block type menu", `button[aria-label="Block type"][aria-haspopup="menu"]`, func() bool {
 			return s.Exists(`[role="menu"][aria-label="Block type"]`)
 		})
@@ -237,7 +235,7 @@ func TestHTMLBlockDraftCopyStillCopies(t *testing.T) {
 		htmlRichUndoOpen(s, page)
 		htmlRichUndoSetSafe(s)
 		clipboardWrite(s.T, htmlRichUndoClipboardSentinel)
-		htmlRichUndoOpenDraft(s, "#target")
+		htmlRichUndoOpenDraft(s, "#para")
 		s.Eventually("the draft shows the paragraph", 15*time.Second, func() bool {
 			return strings.Contains(htmlRichUndoDraftText(s), htmlRichUndoTarget)
 		})

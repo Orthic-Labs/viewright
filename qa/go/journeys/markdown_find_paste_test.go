@@ -346,7 +346,7 @@ type markdownFindReport struct {
 // markdownFindOthers names the buttons and source lines the outline button is compared with. The Rust
 // journey skips the outline button itself and its DOM ancestors and descendants; the selector skips the
 // outline button by its label, which the journey checks is unique, and a covering button is compared.
-const markdownFindOthers = `button:not([aria-label="Jump to heading"]):not(.cm-scroller *), .cm-line:not(.cm-scroller *)`
+const markdownFindOthers = `button:not([aria-label="Jump to heading"]):not(.cm-scroller *):not(aside *), .cm-line:not(.cm-scroller *)`
 
 // markdownFindScrolled names those inside the editor's scroller, which count as far as it shows them.
 const markdownFindScrolled = `.cm-scroller button:not([aria-label="Jump to heading"]), .cm-scroller .cm-line`

@@ -192,7 +192,7 @@ func shellPrivatePaste(s *vr.Session) {
 	}
 	paste := func(name string) shellPasted {
 		s.T.Helper()
-		return shellBoard(s, "viewright.paste_from_board", map[string]any{"board": name})
+		return shellBoard(s, "viewright.read_staged_board", map[string]any{"board": name})
 	}
 
 	file := s.Write("docs/pasted-from-board.txt", []byte("pasted body\n"))

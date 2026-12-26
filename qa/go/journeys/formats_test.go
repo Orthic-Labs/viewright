@@ -197,6 +197,7 @@ func TestFormatsOpenEditAndSaveInTheRealApp(t *testing.T) {
 		s.Write("docs/page.html", []byte(formatsHTMLSource))
 		s.Write("docs/deck.mdx", []byte(formatsMDX))
 		var verified []map[string]any
+		initialTabs := len(s.All(formatsTabs))
 
 		// b. Launch with the Markdown file as the opened document.
 		s.OpenFile(mdPath)
@@ -346,7 +347,7 @@ func TestFormatsOpenEditAndSaveInTheRealApp(t *testing.T) {
 			tabs = append(tabs, formatsNormal(m.Attrs["data-vr-tab-path"]))
 		}
 		s.T.Logf("tabs: %q", tabs)
-		s.Require(len(tabs) == 6, "one tab per opened file: expected 6 tabs, found %q", tabs)
+		s.Require(len(tabs) == initialTabs+6, "one tab per opened file: expected %d tabs (%d pre-existing + 6), found %q", initialTabs+6, initialTabs, tabs)
 		for _, suffix := range []string{"/docs/edit.md", "/docs/note.txt", "/docs/pic.png", "/docs/doc.docx", "/docs/page.html", "/docs/deck.mdx"} {
 			found := false
 			for _, tab := range tabs {

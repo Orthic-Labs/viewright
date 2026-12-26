@@ -29,12 +29,13 @@ import (
 const (
 	imageSaveFocusImage        = `[data-vr-pane-state="active"] img.rk-iv-img`
 	imageSaveFocusHost         = `[data-vr-image-host]`
-	imageSaveFocusTabStops     = `[data-vr-image-host] button, [data-vr-image-host] select, [data-vr-image-host] input, [data-vr-image-host] textarea, [data-vr-image-host] [tabindex]`
+	imageSaveFocusScope        = `:is([data-vr-image-host], .vr-image-capsule)`
+	imageSaveFocusTabStops     = `:is([data-vr-image-host], .vr-image-capsule) button, :is([data-vr-image-host], .vr-image-capsule) select, :is([data-vr-image-host], .vr-image-capsule) input, :is([data-vr-image-host], .vr-image-capsule) textarea, :is([data-vr-image-host], .vr-image-capsule) [tabindex]`
 	imageSaveFocusSliderNames  = `[data-vr-image-host] label.rk-iv-slider .rk-iv-slider-label`
 	imageSaveFocusSliders      = `[data-vr-image-host] label.rk-iv-slider input[type="range"]`
 	imageSaveFocusSliderValues = `[data-vr-image-host] label.rk-iv-slider .rk-iv-slider-value`
-	imageSaveFocusUndo         = `[data-vr-image-host] button[aria-label="Undo last edit"]`
-	imageSaveFocusRedo         = `[data-vr-image-host] button[aria-label="Redo edit"]`
+	imageSaveFocusUndo         = `:is([data-vr-image-host], .vr-image-capsule) button[aria-label="Undo last edit"]`
+	imageSaveFocusRedo         = `:is([data-vr-image-host], .vr-image-capsule) button[aria-label="Redo edit"]`
 	imageSaveFocusDirty        = vr.ActiveTab + ` [data-vr-tab-dirty-indicator]`
 	imageSaveFocusPrompt       = `[role="alertdialog"][aria-label="Save changes?"]`
 	imageSaveFocusW            = 16
@@ -198,13 +199,14 @@ func imageSaveFocusReach(s *vr.Session) {
 }
 
 // imageSaveFocusRing checks that the focused stop shows the copper ring: a box-shadow in --copper
-// (36, 111, 96) with a 2px spread, as the Rust check reads it.
+// (light: 36, 111, 96; dark: 174, 232, 217) with a 2px spread.
 func imageSaveFocusRing(s *vr.Session, what string, stop imageSaveFocusStop) {
 	s.T.Helper()
 	ok := s.Within(3*time.Second, func() bool {
 		m, found := s.Look(vr.Locator{Selector: imageSaveFocusTabStops, Nth: stop.Raw, Styles: []string{"box-shadow"}})
 		shadow := m.Style["box-shadow"]
-		return found && m.State.Focused && s.Exists(imageSaveFocusHost+" :focus-visible") && strings.Contains(shadow, "36, 111, 96") && strings.Contains(shadow, "2px")
+		hasCopper := strings.Contains(shadow, "36, 111, 96") || strings.Contains(shadow, "174, 232, 217")
+		return found && m.State.Focused && s.Exists(imageSaveFocusScope+" :focus-visible") && hasCopper && strings.Contains(shadow, "2px")
 	})
 	s.Require(ok, "%s: focus ring on %s: no copper focus ring", what, stop.Label)
 }
@@ -237,7 +239,7 @@ func imageSaveFocusRequire(s *vr.Session, what string, labels []string, wanted .
 
 func imageSaveFocusPressed(s *vr.Session, label string) bool {
 	found, pressed := false, ""
-	for _, m := range s.All(imageSaveFocusHost + " button") {
+	for _, m := range s.All(imageSaveFocusScope + " button") {
 		if m.Attrs["aria-label"] == label {
 			found, pressed = true, m.Attrs["aria-pressed"]
 		}

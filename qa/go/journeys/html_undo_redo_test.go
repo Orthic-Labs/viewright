@@ -15,13 +15,13 @@ const (
 	htmlUndoRedoTextEdit          = "VRQA-347-text"
 	htmlUndoRedoAttrEdit          = `data-note="vrqa-347-attr"`
 	htmlUndoRedoTarget            = "Undo target paragraph"
-	htmlUndoRedoOriginalParagraph = `<p id="target">Undo target paragraph</p>`
+	htmlUndoRedoOriginalParagraph = `<p id="para">Undo target paragraph</p>`
 	htmlUndoRedoOriginalHeading   = `<h1 id="heading">Undo heading</h1>`
 	htmlUndoRedoNameField         = `[aria-label="Attribute name"]`
 	htmlUndoRedoValueField        = `[aria-label="Attribute value"]`
 )
 
-const htmlUndoRedoPage = `<!doctype html><html><head><title>Undo journey</title></head><body><main><h1 id="heading">Undo heading</h1><p id="target">Undo target paragraph</p></main></body></html>`
+const htmlUndoRedoPage = `<!doctype html><html><head><title>Undo journey</title></head><body><main><h1 id="heading">Undo heading</h1><p id="para">Undo target paragraph</p></main></body></html>`
 
 // htmlUndoRedoSetSafe turns scripts off, then waits for the Safe frame to replace the Interactive frame
 // and show the paragraph.
@@ -49,9 +49,9 @@ func htmlUndoRedoDraftText(s *vr.Session) string {
 // htmlUndoRedoOpenDraft double-clicks the paragraph in the Safe frame until the rich draft opens.
 func htmlUndoRedoOpenDraft(s *vr.Session) {
 	s.StartEditing()
-	target := vr.Locator{Selector: "#target", Frame: vr.SafeFrame}
+	target := vr.Locator{Selector: "#para", Frame: vr.SafeFrame}
 	for range 3 {
-		s.ClickTimes(target, 2)
+		s.DoubleClickStart(target)
 		if s.Within(8*time.Second, func() bool { return htmlUndoRedoDraft(s) }) {
 			return
 		}
@@ -84,6 +84,7 @@ func htmlUndoRedoSaveUntil(s *vr.Session, path, needle string, present bool) {
 	if present {
 		verb = "holds"
 	}
+	s.Click(vr.ActiveTab)
 	s.Key(vr.Mod() + "+s")
 	s.WaitFile(fmt.Sprintf("the file %s %q after save", verb, needle), path, 60*time.Second,
 		func(b []byte) bool { return strings.Contains(string(b), needle) == present })
@@ -91,19 +92,17 @@ func htmlUndoRedoSaveUntil(s *vr.Session, path, needle string, present bool) {
 
 // htmlUndoRedoDoneAndSave commits the open draft with Done and saves until the file holds needle.
 func htmlUndoRedoDoneAndSave(s *vr.Session, path, needle string) {
-	htmlUndoRedoClickAny(s, "Done", `button[aria-label="Done"]`, func() bool { return !htmlUndoRedoDraft(s) })
+	if htmlUndoRedoDraft(s) {
+		htmlUndoRedoClickAny(s, "Done", `button[aria-label="Done"]`, func() bool { return !htmlUndoRedoDraft(s) })
+	}
 	htmlUndoRedoSaveUntil(s, path, needle, true)
 }
 
-// htmlUndoRedoStatusPoint is the point of the status bar where a click gives the app window the focus.
+// htmlUndoRedoStatusPoint is a point on the active tab where a click gives the app window focus
+// without triggering the Save button in the status bar.
 func htmlUndoRedoStatusPoint(s *vr.Session) (float64, float64) {
-	var box vr.Box
-	s.Eventually("the status bar has a size", 10*time.Second, func() bool {
-		m, ok := s.Look(`[data-vr-doc-status-bar]`)
-		box = m.Box
-		return ok && box.Width > 0 && box.Height > 0
-	})
-	return box.X + 24, box.Y + box.Height/2
+	box := s.One(vr.ActiveTab).Box
+	return box.X + box.Width/2, box.Y + box.Height/2
 }
 
 // htmlUndoRedoCycle undoes, checks the original markup on disk, redoes, checks the edit on disk, and

@@ -56,7 +56,7 @@ func htmlStructuralOpenDraft(s *vr.Session, selector string) {
 	s.StartEditing()
 	target := vr.Locator{Selector: selector, Frame: vr.SafeFrame}
 	for range 3 {
-		s.ClickTimes(target, 2)
+		s.DoubleClickStart(target)
 		if s.Within(8*time.Second, func() bool { return htmlStructuralDraft(s) }) {
 			return
 		}
@@ -93,7 +93,10 @@ func htmlStructuralClickAny(s *vr.Session, what, selector string, done func() bo
 // htmlStructuralDoneAndSave commits the open draft with Done, saves with the app's shortcut and
 // returns the file's text once ready accepts it.
 func htmlStructuralDoneAndSave(s *vr.Session, path, what string, ready func(string) bool) string {
-	htmlStructuralClickAny(s, "Done", `button[aria-label="Done"]`, func() bool { return !htmlStructuralDraft(s) })
+	if htmlStructuralDraft(s) {
+		htmlStructuralClickAny(s, "Done", `button[aria-label="Done"]`, func() bool { return !htmlStructuralDraft(s) })
+	}
+	s.Click(vr.ActiveTab)
 	s.Key(vr.Mod() + "+s")
 	return string(s.WaitFile(what, path, 60*time.Second, func(b []byte) bool { return ready(string(b)) }))
 }

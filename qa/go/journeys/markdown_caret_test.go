@@ -175,6 +175,7 @@ func TestMarkdownCaretAndScrollRestoredAfterRelaunch(t *testing.T) {
 		s.WaitFor(markdownCaretDoc, "present", 60*time.Second)
 		markdownCaretActivate(s, "a.md")
 		s.WaitFor(markdownCaretDoc, "present", 60*time.Second)
+		s.StartEditing()
 
 		// The caret comes back at the same offset, within one character ...
 		var now int

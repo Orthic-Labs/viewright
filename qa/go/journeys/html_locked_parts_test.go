@@ -25,7 +25,7 @@ const htmlLockedPartsLockedHTML = `<!doctype html><html><head><title>Locked jour
 	`<main><h1>Locked journey</h1><div id="box">Box lead<my-widget id="locked" data-keep="1">Locked <b>raw</b> bytes</my-widget><p id="sibling">Sibling paragraph</p></div><p>Tail paragraph</p></main></body></html>`
 
 const htmlLockedPartsSourceHTML = `<!doctype html><html><head><title>Source journey</title></head><body>` +
-	`<main><h1>Source journey</h1><p id="target">Source target paragraph</p></main></body></html>`
+	`<main><h1>Source journey</h1><p id="para">Source target paragraph</p></main></body></html>`
 
 // htmlLockedPartsOpen writes the page as docs/page.html, opens it and waits for the Interactive frame.
 func htmlLockedPartsOpen(s *vr.Session, html string) string {
@@ -124,6 +124,7 @@ func TestHTMLLockedContainerOpensAndKeepsItsLockedPart(t *testing.T) {
 				return !s.Exists(htmlLockedPartsDraft)
 			})
 		}
+		s.Click(vr.ActiveTab)
 		s.Key(vr.Mod() + "+s")
 		saved := string(s.WaitFile("saved page shows the typed text", page, 60*time.Second, func(b []byte) bool {
 			return strings.Contains(string(b), htmlLockedPartsTypedContainer)
@@ -146,7 +147,7 @@ func TestHTMLTypedDraftSurvivesEditSource(t *testing.T) {
 		htmlLockedPartsSetSafe(s, "Source target paragraph")
 
 		htmlLockedPartsOpenDraft(s, "the paragraph", func() {
-			s.ClickTimes(vr.Locator{Selector: "#target", Frame: vr.SafeFrame}, 2)
+			s.DoubleClickStart(vr.Locator{Selector: "#para", Frame: vr.SafeFrame})
 		})
 		s.Type(htmlLockedPartsTypedSource)
 		s.Eventually("the draft shows the typed text", 15*time.Second, func() bool {

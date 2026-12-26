@@ -118,12 +118,18 @@ func markdownReadingCloseSettings(s *vr.Session) {
 	s.WaitFor(markdownReadingDialog, "absent", 20*time.Second)
 }
 
-// markdownReadingSetSlider moves a Settings slider to its end with a key, as a person does: a click
-// takes the focus, End or Home takes the slider to its maximum or minimum, and the value is read back.
+// markdownReadingSetSlider moves a Settings slider to its end: clicking the track's left/right end
+// works on macOS WebKit (which ignores End/Home on <input type="range">) as well as Windows WebView2.
 func markdownReadingSetSlider(s *vr.Session, label, key string, want float64) {
 	s.T.Helper()
 	slider := markdownReadingDialog + ` input[aria-label="` + label + `"]`
 	s.Click(slider)
+	box := s.One(slider).Box
+	edgeX := box.X + 2
+	if key == "end" {
+		edgeX = box.X + box.Width - 2
+	}
+	s.ClickAt(edgeX, box.Y+box.Height/2, 1)
 	s.Key(key)
 	s.Eventually(fmt.Sprintf("%s holds %v", label, want), 15*time.Second, func() bool {
 		m, ok := s.Look(slider)

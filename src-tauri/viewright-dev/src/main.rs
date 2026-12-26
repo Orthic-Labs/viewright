@@ -93,7 +93,7 @@ impl StartupExtension for DevEntry {
                     .product_command("viewright.drafts", |app, args| {
                         door_checks::drafts(app, &args)
                     })
-                    .product_command("viewright.paste_from_board", |app, args| {
+                    .product_command("viewright.read_staged_board", |app, args| {
                         door_checks::paste_from_board(app, &args)
                     })
                     .product_command("viewright.stage_board", |_app, args| {
