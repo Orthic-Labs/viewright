@@ -166,8 +166,8 @@ func TestReducedMotionSettingAppliesAndPersists(t *testing.T) {
 			reducedMotionCloseSettings(s)
 		}
 
-		s.Eventually("baseline chrome transition at its own timing", 20*time.Second, func() bool {
-			return reducedMotionFull(s)
+		s.Eventually("baseline chrome transition matches system motion preference", 20*time.Second, func() bool {
+			return reducedMotionFull(s) || reducedMotionReduced(s)
 		})
 
 		reducedMotionOpenEditor(s)

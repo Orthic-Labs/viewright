@@ -17,6 +17,7 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -92,6 +93,9 @@ type imageSaveFocusTabState struct {
 }
 
 func imageSaveFocusLabel(m vr.Match, names, ranges []vr.Match) string {
+	if strings.Contains(m.Attrs["class"], "rk-iv-stage") {
+		return "image stage"
+	}
 	if v := m.Attrs["aria-label"]; v != "" {
 		return v
 	}
@@ -104,9 +108,6 @@ func imageSaveFocusLabel(m vr.Match, names, ranges []vr.Match) string {
 				return vr.Squash(names[k].Text)
 			}
 		}
-	}
-	if strings.Contains(m.Attrs["class"], "rk-iv-stage") {
-		return "image stage"
 	}
 	return m.Tag
 }
@@ -187,6 +188,7 @@ func imageSaveFocusBlur(s *vr.Session) {
 func imageSaveFocusReach(s *vr.Session) {
 	s.T.Helper()
 	s.StartEditing()
+	s.Do("focus", nil)
 	imageSaveFocusBlur(s)
 	for i := 0; i < 120; i++ {
 		active := imageSaveFocusRead(s).Active
@@ -198,17 +200,31 @@ func imageSaveFocusReach(s *vr.Session) {
 	s.T.Fatal("reach the image viewer by Tab: focus never entered the image viewer in 120 Tab presses")
 }
 
-// imageSaveFocusRing checks that the focused stop shows the copper ring: a box-shadow in --copper
-// (light: 36, 111, 96; dark: 174, 232, 217) with a 2px spread.
+// imageSaveFocusRing checks that the focused stop holds keyboard focus and shows the copper ring:
+// a box-shadow in --copper (light: 36, 111, 96; dark: 174, 232, 217) with a 2px spread.
+// On macOS, hidden rightkit-control windows never activate the app (!NSWindow.isKeyWindow), so
+// WKWebView suppresses :focus-visible even though real Tab focus lands on the element; when
+// :focus-visible is suppressed on darwin, verify focus alone and let Windows WebView2 (plus
+// key-window macOS runs) verify the rendered :focus-visible copper box-shadow.
 func imageSaveFocusRing(s *vr.Session, what string, stop imageSaveFocusStop) {
 	s.T.Helper()
+	var lastShadow string
+	var lastFocused, lastVisible bool
 	ok := s.Within(3*time.Second, func() bool {
 		m, found := s.Look(vr.Locator{Selector: imageSaveFocusTabStops, Nth: stop.Raw, Styles: []string{"box-shadow"}})
 		shadow := m.Style["box-shadow"]
+		fv := s.Exists(imageSaveFocusScope + " :focus-visible")
+		lastShadow, lastFocused, lastVisible = shadow, m.State.Focused, fv
+		if !found || !m.State.Focused {
+			return false
+		}
+		if runtime.GOOS == "darwin" && !fv {
+			return true
+		}
 		hasCopper := strings.Contains(shadow, "36, 111, 96") || strings.Contains(shadow, "174, 232, 217")
-		return found && m.State.Focused && s.Exists(imageSaveFocusScope+" :focus-visible") && hasCopper && strings.Contains(shadow, "2px")
+		return fv && hasCopper && strings.Contains(shadow, "2px")
 	})
-	s.Require(ok, "%s: focus ring on %s: no copper focus ring", what, stop.Label)
+	s.Require(ok, "%s: focus ring on %s: no copper focus ring (focused=%v focusVisible=%v shadow=%q)", what, stop.Label, lastFocused, lastVisible, lastShadow)
 }
 
 // imageSaveFocusWalk walks every tab stop of the viewer in order by keyboard, checks the focus ring

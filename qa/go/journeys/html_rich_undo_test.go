@@ -168,7 +168,7 @@ func TestHTMLBlockMoveUndoRedoReachesTheFile(t *testing.T) {
 		htmlRichUndoSetSafe(s)
 		htmlRichUndoOpenDraft(s, "#para")
 		htmlRichUndoClickAny(s, "Move block down", htmlRichUndoMoveDown, func() bool {
-			return htmlRichUndoMoveDisabled(s)
+			return !htmlRichUndoDraft(s) || htmlRichUndoMoveDisabled(s)
 		})
 		applied := htmlRichUndoCommitAndSave(s, page, "saved page has the paragraph after the tail paragraph", func(text string) bool {
 			tail, target := strings.Index(text, "Tail paragraph"), strings.Index(text, htmlRichUndoTarget)

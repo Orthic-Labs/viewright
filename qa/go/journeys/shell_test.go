@@ -268,6 +268,7 @@ func TestShellStaysResponsiveAndDrivesSidebarAndTabs(t *testing.T) {
 		} else if err := os.Symlink(".", loop); err != nil {
 			t.Fatalf("self link in big/: %v", err)
 		}
+		initialTabs := len(shellTabPaths(s))
 		target := s.Write("docs/big/target.md", []byte("# Target\n\nopened document body\n"))
 		s.OpenFile(target)
 
@@ -307,7 +308,7 @@ func TestShellStaysResponsiveAndDrivesSidebarAndTabs(t *testing.T) {
 		}
 
 		tabs := shellTabPaths(s)
-		s.Require(len(tabs) == 3, "one tab per opened file: expected 3 tabs, found %q", tabs)
+		s.Require(len(tabs) == initialTabs+3, "one tab per opened file: expected %d tabs (%d initial + 3), found %q", initialTabs+3, initialTabs, tabs)
 		for _, suffix := range []string{"/big/target.md", "/docs/a.md", "/docs/b.md"} {
 			found := false
 			for _, tab := range tabs {
