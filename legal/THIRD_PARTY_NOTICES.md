@@ -5,7 +5,7 @@
 **Publisher:** Rotten Hand LLC, doing business as Orthic Labs
 
 Build provenance: ViewRight 0.1.167; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
-inputs: `pnpm-lock.yaml` sha256=`fbb45675a2d4e0ede4deee5f0ecca564eec56ddddfe4ab88f8141ea69ff02c0d`; `src-tauri/Cargo.lock` sha256=`d674cdc3276ccbae3b2a0a3f593b874426ef19829d1150d121891d542d240613`.
+inputs: `pnpm-lock.yaml` sha256=`24c9df8de55b28b931dbba3de071eb60238c4ad6cf5f2b46f4c0c06aff685a61`; `src-tauri/Cargo.lock` sha256=`d674cdc3276ccbae3b2a0a3f593b874426ef19829d1150d121891d542d240613`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
 ViewRight's own source is licensed under the Apache License 2.0. It includes or vendors third-party software, fonts, and packages, which are licensed under their own terms.

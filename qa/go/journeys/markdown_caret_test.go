@@ -162,11 +162,9 @@ func TestMarkdownCaretAndScrollRestoredAfterRelaunch(t *testing.T) {
 			s.T.Fatal("a click does not dirty the tab: dirty indicator shown")
 		}
 
-		// Let the selection persist, then leave A for B so A is an inactive tab at quit.
-		// The Rust journey has no observable to wait for here; this is its settle time, kept as it was.
-		time.Sleep(1500 * time.Millisecond)
+		// Leave A for B so A is an inactive tab at quit; @rightkit/document-workspace 0.4.4 flushes
+		// pending view-state writes on tab switch and window close without any fixed wait.
 		markdownCaretActivate(s, "b.md")
-		time.Sleep(1500 * time.Millisecond)
 
 		// Relaunch on the same data, opening b.md, then go to a.md.
 		s.Restart()
