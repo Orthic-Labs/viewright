@@ -122,6 +122,7 @@ func (s *Session) start() {
 }
 
 // SetViewport sizes the page and keeps what it measures in Width and Height.
+// Retries briefly on startup/relaunch races while WebView2 finishes creating the main window.
 func (s *Session) SetViewport(width, height int) {
 	s.T.Helper()
 	var got struct {
@@ -130,7 +131,20 @@ func (s *Session) SetViewport(width, height int) {
 		Width  float64 `json:"innerWidth"`
 		Height float64 `json:"innerHeight"`
 	}
-	s.decode("set_viewport", s.Do("set_viewport", map[string]any{"width": width, "height": height}), &got)
+	var raw json.RawMessage
+	var lastErr error
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		raw, lastErr = s.Try("set_viewport", map[string]any{"width": width, "height": height})
+		if lastErr == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			s.T.Fatalf("set_viewport %dx%d: %v", width, height, lastErr)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	s.decode("set_viewport", raw, &got)
 	if !got.OK {
 		s.T.Fatalf("set_viewport %dx%d: %s", width, height, got.Error)
 	}
