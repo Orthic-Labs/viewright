@@ -159,6 +159,7 @@ fn run_with(extension: &dyn startup::StartupExtension) {
         .devtools_policy(DevToolsPolicy::ContentOnly)
         .content_webview(content_webview)
         .single_instance(true)
+        .quit_through_close(true)
         .recovery(
             RecoverySpec::documents().at_path(
                 app_paths::root_path()
