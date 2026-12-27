@@ -238,8 +238,8 @@ importers:
         specifier: 0.4.1
         version: 0.4.1(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/document-workspace':
-        specifier: 0.4.1
-        version: 0.4.1(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/legal-ui@0.5.0(react@19.3.1))(@rightkit/license@0.3.8(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/theme@0.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
+        specifier: 0.4.3
+        version: 0.4.3(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/legal-ui@0.5.0(react@19.3.1))(@rightkit/license@0.3.8(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/theme@0.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
       '@rightkit/docx-editor':
         specifier: 0.2.3
         version: 0.2.3(@rightkit/app-update@0.4.14(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1104,8 +1104,8 @@ packages:
       react: '>=18 <21'
       react-dom: '>=18 <21'
 
-  '@rightkit/document-workspace@0.4.1':
-    resolution: {integrity: sha512-cvj8oBhsJ1Yo/0H/24hc3HCS89Q4CnV39xTXRB9jy6YVTKM3HwexnbBTiLP0X25eiMu5jvvWCi/RTqJ2KOnleA==}
+  '@rightkit/document-workspace@0.4.3':
+    resolution: {integrity: sha512-GJlCQpn9KOQdkO1tfUEVsq7oUflxRWT8ZLmLoQvTf7o/sQInJ+sJOb4oIK+g/5zHUXGmyGTWcCUoo/5u7TsC/w==}
     peerDependencies:
       react: '>=18 <21'
       react-dom: '>=18 <21'
@@ -1151,8 +1151,8 @@ packages:
       react: '>=18 <21'
       react-dom: '>=18 <21'
 
-  '@rightkit/media-ui@0.3.13':
-    resolution: {integrity: sha512-Kji3Jzw08KL1wLNzEHHe7o4+2TbGSOv+orc4e2Pd5tOaLdvQUJiKo9x4xuTjmXK2G/2Gl4xlbV07StTXTpUQrA==}
+  '@rightkit/media-ui@0.3.14':
+    resolution: {integrity: sha512-Pyt0Or7P4U+Y+PGdqPvRYrnEVVTYPOIfZbkvekhDR8EopqsXcVS9tV8v1f33aOKeyMWK5M/bFYXagntSRKeYnQ==}
     peerDependencies:
       fabric: ^7.4.0
       react: '>=18 <21'
@@ -4339,7 +4339,7 @@ snapshots:
       - '@rightkit/app-update'
       - '@tauri-apps/plugin-os'
 
-  '@rightkit/document-workspace@0.4.1(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/legal-ui@0.5.0(react@19.3.1))(@rightkit/license@0.3.8(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/theme@0.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
+  '@rightkit/document-workspace@0.4.3(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/legal-ui@0.5.0(react@19.3.1))(@rightkit/license@0.3.8(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/theme@0.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
       '@codemirror/commands': 6.11.2
@@ -4359,7 +4359,7 @@ snapshots:
       '@rightkit/html-editor': 0.3.7(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/legal': 0.6.6
       '@rightkit/markdown-editor': 0.4.4(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/media-ui': 0.3.13(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
+      '@rightkit/media-ui': 0.3.14(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
       '@rightkit/onboarding': 0.6.18(@rightkit/legal-ui@0.5.0(react@19.3.1))(@rightkit/react-shell@0.9.5(@rightkit/platform-ui@0.4.9(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@rightkit/pdf-ui': 0.3.3(react@19.3.1)
       '@rightkit/platform-ui': 0.4.9(react@19.3.1)
@@ -4487,7 +4487,7 @@ snapshots:
       - '@tauri-apps/plugin-os'
       - supports-color
 
-  '@rightkit/media-ui@0.3.13(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
+  '@rightkit/media-ui@0.3.14(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
