@@ -82,6 +82,7 @@ export default {
       "src-tauri/tauri.windows.conf.json",
       "legal/**",
       "scripts/check-release-truth.mjs",
+      "scripts/run-vitest.mjs",
     ],
     exclude: [
       "**/*.test.*",
