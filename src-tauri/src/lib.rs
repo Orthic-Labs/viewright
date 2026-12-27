@@ -77,7 +77,10 @@ pub fn run() {
     startup::start(&startup::NoExtension);
 }
 
-fn run_with(extension: &dyn startup::StartupExtension) {
+fn run_with(
+    extension: &dyn startup::StartupExtension,
+    opener: Option<std::sync::Arc<dyn rightkit_tauri_shell::ExternalOpener>>,
+) {
     // Settle the app root first (a refused launch exits inside), then move an
     // older install's data in. Nothing may write before this returns Ok: not the panic hook, the
     // log file, the database, a window, a plugin or a credential. On any error no store is opened.
@@ -191,6 +194,10 @@ fn run_with(extension: &dyn startup::StartupExtension) {
     let shell = shell.prepare_setup_on_second_instance(|sent| {
         logs::note_failure("prepare_setup_not_sent", sent)
     });
+    let shell = match opener {
+        Some(opener) => shell.opener(startup::SharedOpener(opener)),
+        None => shell,
+    };
     // The app creates its own windows (config windows, print preview, the HTML DevTools content
     // window), so the shell restores no window state and shows no window on ready, but keeps JS
     // hardening and the navigation policy on every webview, the content window included.

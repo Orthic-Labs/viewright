@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 const (
 	webURLInteractiveFrame = `[data-vr-pane-state="active"] iframe[title="Interactive HTML preview"]`
 	webURLMarker           = "LINK-SEEN-391"
+	webURLProbeTarget      = "http://127.0.0.1:9/vr-qa-probe"
 )
 
 var webURLOne = regexp.MustCompile(`^Match 1 of [1-9][0-9]*$`)
@@ -94,6 +96,19 @@ func TestHTMLWebLinkDoesNotNavigateAppWindow(t *testing.T) {
 			}
 		}
 		s.Require(clicked, "the click reached the web link: LINK-SEEN-391 never appeared after three clicks")
+
+		var targets []string
+		s.Eventually("external opener recorded the probe link without launching a browser", 15*time.Second, func() bool {
+			var reply struct {
+				Targets []string `json:"targets"`
+			}
+			if err := json.Unmarshal(s.Command("viewright.opened_externals"), &reply); err != nil {
+				return false
+			}
+			targets = reply.Targets
+			return len(targets) > 0
+		})
+		s.Require(len(targets) == 1 && targets[0] == webURLProbeTarget, "expected exactly 1 recorded external open [%q], got %q", webURLProbeTarget, targets)
 
 		webURLOpenFind(s)
 		webURLFindOne(s, "Web link page")

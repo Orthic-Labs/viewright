@@ -3,8 +3,18 @@
 
 use rightkit_tauri_shell::single_instance_host::hold_with_options;
 use rightkit_tauri_shell::startup_extension;
-use rightkit_tauri_shell::{ClaimOptions, SingleInstanceGuard};
+use rightkit_tauri_shell::{ClaimOptions, ExternalOpener, SingleInstanceGuard};
 use std::path::PathBuf;
+use std::sync::Arc;
+
+/// Wrapper so callers can pass a trait-object opener into `ShellBuilder::opener`.
+pub(crate) struct SharedOpener(pub(crate) Arc<dyn ExternalOpener>);
+
+impl ExternalOpener for SharedOpener {
+    fn open(&self, target: &str) -> Result<(), String> {
+        self.0.open(target)
+    }
+}
 
 /// The seam and the shipped program's empty extension are the shell's.
 pub use rightkit_tauri_shell::startup_extension::{
@@ -13,10 +23,19 @@ pub use rightkit_tauri_shell::startup_extension::{
 
 /// Start the app and return when it ends. The first call wins.
 pub fn start(extension: &dyn StartupExtension) {
+    start_with_opener(extension, None);
+}
+
+/// Start the app with an optional replacement external opener (used only by `viewright-dev` QA
+/// sessions so QA journeys never launch a real browser, mail client, Finder or Settings window).
+pub fn start_with_opener(
+    extension: &dyn StartupExtension,
+    opener: Option<Arc<dyn ExternalOpener>>,
+) {
     if !startup_extension::begin_session(extension) {
         return;
     }
-    crate::run_with(extension);
+    crate::run_with(extension, opener);
 }
 
 /// The shipped app's data folder, settled without opening a store in it.

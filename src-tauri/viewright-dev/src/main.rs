@@ -5,8 +5,9 @@ mod window_checks;
 
 use rightkit_control::OwnerSession;
 use rightkit_qa_host::{enter, Launch, QaApp};
-use rightkit_tauri_shell::SingleInstanceGuard;
+use rightkit_tauri_shell::{ExternalOpener, SingleInstanceGuard};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use viewright_lib::startup::{self, Builder, Presentation, StartupExtension};
 
 struct ViewRight;
@@ -83,6 +84,7 @@ const CMD_READ_STAGED_BOARD: &str = "viewright.read_staged_board";
 const CMD_STAGE_BOARD: &str = "viewright.stage_board";
 const CMD_FORGET_SETTINGS: &str = "viewright.forget_settings";
 const CMD_RESET_WORKSPACE: &str = "viewright.reset_workspace";
+const CMD_OPENED_EXTERNALS: &str = "viewright.opened_externals";
 
 #[cfg(test)]
 const REGISTERED_COMMANDS: &[&str] = &[
@@ -94,38 +96,71 @@ const REGISTERED_COMMANDS: &[&str] = &[
     CMD_STAGE_BOARD,
     CMD_FORGET_SETTINGS,
     CMD_RESET_WORKSPACE,
+    CMD_OPENED_EXTERNALS,
 ];
+
+/// Records external open requests in memory during QA sessions without launching any real browser,
+/// mail client, Finder/Explorer, or system Settings window.
+struct RecordingOpener(Arc<Mutex<Vec<String>>>);
+
+impl ExternalOpener for RecordingOpener {
+    fn open(&self, target: &str) -> Result<(), String> {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(target.to_owned());
+        Ok(())
+    }
+}
 
 struct DevEntry {
     session: Option<OwnerSession>,
+    opened_externals: Arc<Mutex<Vec<String>>>,
 }
 
 impl StartupExtension for DevEntry {
     fn attach(&self, builder: Builder) -> Builder {
         match self.session {
-            Some(_) => builder.plugin(
-                rightkit_control::builder("viewright")
-                    .readable_storage_keys(&["vr.settings.v1"])
-                    .product_command(CMD_OPEN, |app, args| door_checks::open_file(app, &args))
-                    .product_command(CMD_WINDOW_BUTTONS, |app, _args| window_checks::buttons(app))
-                    .product_command(CMD_WINDOW_COMMANDS, |app, _args| {
-                        window_checks::commands(app)
-                    })
-                    .product_command(CMD_DRAFTS, |app, args| door_checks::drafts(app, &args))
-                    .product_command(CMD_READ_STAGED_BOARD, |app, args| {
-                        door_checks::paste_from_board(app, &args)
-                    })
-                    .product_command(CMD_STAGE_BOARD, |_app, args| {
-                        door_checks::stage_board(&args)
-                    })
-                    .product_command(CMD_FORGET_SETTINGS, |_app, _args| {
-                        door_checks::forget_settings()
-                    })
-                    .product_command(CMD_RESET_WORKSPACE, |app, _args| {
-                        door_checks::reset_workspace(app)
-                    })
-                    .build(),
-            ),
+            Some(_) => {
+                let recorded_for_read = Arc::clone(&self.opened_externals);
+                let recorded_for_reset = Arc::clone(&self.opened_externals);
+                builder.plugin(
+                    rightkit_control::builder("viewright")
+                        .readable_storage_keys(&["vr.settings.v1"])
+                        .product_command(CMD_OPEN, |app, args| door_checks::open_file(app, &args))
+                        .product_command(CMD_WINDOW_BUTTONS, |app, _args| {
+                            window_checks::buttons(app)
+                        })
+                        .product_command(CMD_WINDOW_COMMANDS, |app, _args| {
+                            window_checks::commands(app)
+                        })
+                        .product_command(CMD_DRAFTS, |app, args| door_checks::drafts(app, &args))
+                        .product_command(CMD_READ_STAGED_BOARD, |app, args| {
+                            door_checks::paste_from_board(app, &args)
+                        })
+                        .product_command(CMD_STAGE_BOARD, |_app, args| {
+                            door_checks::stage_board(&args)
+                        })
+                        .product_command(CMD_FORGET_SETTINGS, |_app, _args| {
+                            door_checks::forget_settings()
+                        })
+                        .product_command(CMD_RESET_WORKSPACE, move |app, _args| {
+                            recorded_for_reset
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .clear();
+                            door_checks::reset_workspace(app)
+                        })
+                        .product_command(CMD_OPENED_EXTERNALS, move |_app, _args| {
+                            let targets = recorded_for_read
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .clone();
+                            Ok(serde_json::json!({ "targets": targets }))
+                        })
+                        .build(),
+                )
+            }
             None => builder,
         }
     }
@@ -147,7 +182,17 @@ fn main() {
         Launch::Session(session) => Some(session),
         Launch::Plain => None,
     };
-    startup::start(&DevEntry { session });
+    let opened_externals = Arc::new(Mutex::new(Vec::new()));
+    let opener: Option<Arc<dyn ExternalOpener>> = session.is_some().then(|| {
+        Arc::new(RecordingOpener(Arc::clone(&opened_externals))) as Arc<dyn ExternalOpener>
+    });
+    startup::start_with_opener(
+        &DevEntry {
+            session,
+            opened_externals,
+        },
+        opener,
+    );
 }
 
 #[cfg(test)]

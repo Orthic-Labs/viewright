@@ -39,7 +39,7 @@ export default {
       { name: "viewright.stage_board", class: "S1" },
       { name: "viewright.paste_from_board", class: "S1" },
       { name: "viewright.read_staged_board", class: "S1" },
-      ...["window_buttons", "window_commands", "drafts", "forget_settings", "reset_workspace"].map((command) => ({ name: `viewright.${command}`, class: "S1" })),
+      ...["window_buttons", "window_commands", "drafts", "forget_settings", "reset_workspace", "opened_externals"].map((command) => ({ name: `viewright.${command}`, class: "S1" })),
       // Browser-QA fixtures and dev harnesses are build-time dead code in a release bundle.
       { name: "browserQa", class: "S1" },
       { name: "__viewrightQaPerf", class: "S1" },
