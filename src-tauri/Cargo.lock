@@ -3951,9 +3951,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-agent-tools"
-version = "0.4.13"
+version = "0.4.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23ed4ac19971fa358e3faa8db5c84fa27822877099f44424718f3f851d5bcb02"
+checksum = "0443a4ebec43f07839b9494a22d3fffd12d72a0a6308842ac0dc800feb3b163c"
 dependencies = [
  "getrandom 0.4.3",
  "object",
@@ -4023,9 +4023,9 @@ checksum = "f9ec1eae6f5db07e4756619998ec581ddddf391a2898990195f0a44eba0fc21c"
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.5.21"
+version = "0.5.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca3a18917073032756e44fb3f19ac889067e5670f09e746b39260aef099024c6"
+checksum = "8372ffff9ac2f5d0c0234cc346a5f6a582d5c76408f02e361f108f2834a0db2b"
 dependencies = [
  "libc",
  "windows 0.62.2",
@@ -4187,7 +4187,7 @@ dependencies = [
  "lopdf 0.47.0",
  "quick-xml",
  "rightkit-fs",
- "rightkit-pdf",
+ "rightkit-pdf 0.3.11",
  "rust_xlsxwriter",
  "serde",
  "sha2 0.11.1",
@@ -4219,7 +4219,7 @@ dependencies = [
  "rightkit-http",
  "rightkit-logs",
  "rightkit-ocr",
- "rightkit-pdf",
+ "rightkit-pdf 0.3.11",
  "rightkit-roots",
  "rightkit-tauri-shell",
  "serde",
@@ -4397,6 +4397,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "rightkit-pdf"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49fbadb46af0dbbd9fd7f2bcac53f1bc2dba0b5bb3c5453e28a0d7346a11ce45"
+dependencies = [
+ "block2",
+ "lopdf 0.47.0",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "objc2-pdf-kit",
+ "serde",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "rightkit-presence"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4463,9 +4481,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.9.1"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb241e26296dbf2b671c3c6d4aaa26504ff3f98298176f07077bc537d59b758d"
+checksum = "24c07820099c009ae0f426b509c49783421eb86804750c4424c75eb229292279"
 dependencies = [
  "block2",
  "libc",
@@ -4486,7 +4504,7 @@ dependencies = [
  "rightkit-license",
  "rightkit-logs",
  "rightkit-notifications",
- "rightkit-pdf",
+ "rightkit-pdf 0.4.0",
  "rightkit-presence",
  "rightkit-signal",
  "rustls",
@@ -6254,7 +6272,7 @@ dependencies = [
  "rightkit-docs",
  "rightkit-document-workspace",
  "rightkit-logs",
- "rightkit-pdf",
+ "rightkit-pdf 0.3.11",
  "rightkit-roots",
  "rightkit-tauri-shell",
  "serde",

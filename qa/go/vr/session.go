@@ -55,8 +55,30 @@ func Wanted(t testing.TB) {
 	}
 }
 
-// Run opens a session, accepts the terms and runs the journey. The session closes with the test,
-// which fails when the user's data was not put back.
+var sharedSuite *rightctl.Suite
+
+func suiteConfig(visible bool) rightctl.Config {
+	return rightctl.Config{
+		App:          "viewright",
+		RightCtl:     os.Getenv("VIEWRIGHT_QA_RIGHT_CTL"),
+		AppExe:       os.Getenv("VIEWRIGHT_QA_BIN"),
+		EvidenceRoot: os.Getenv("VIEWRIGHT_QA_EVIDENCE"),
+		Visible:      visible,
+	}
+}
+
+// RunSuite shares one hidden QA session across all journeys in a `go test` run, closing and
+// restoring the owner's data once at the end. When VIEWRIGHT_QA_JOURNEYS != "1", it opens no app.
+func RunSuite(m *testing.M) int {
+	if os.Getenv("VIEWRIGHT_QA_JOURNEYS") != "1" {
+		return m.Run()
+	}
+	sharedSuite = rightctl.NewSuite(suiteConfig(false))
+	return sharedSuite.Run(m)
+}
+
+// Run opens or reuses the suite's session, resets the workspace to a clean state, accepts the terms
+// on first launch and runs the journey.
 //
 // VIEWRIGHT_QA_BIN names viewright-dev, VIEWRIGHT_QA_RIGHT_CTL the right-ctl program and
 // VIEWRIGHT_QA_EVIDENCE the folder for the run's screenshots. Every path is absolute. The journey's
@@ -71,36 +93,48 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 	if options.Height == 0 {
 		options.Height = 900
 	}
-	config := rightctl.Config{
-		App:          "viewright",
-		RightCtl:     os.Getenv("VIEWRIGHT_QA_RIGHT_CTL"),
-		AppExe:       os.Getenv("VIEWRIGHT_QA_BIN"),
-		EvidenceRoot: os.Getenv("VIEWRIGHT_QA_EVIDENCE"),
-		Visible:      options.Visible,
-	}
+	config := suiteConfig(options.Visible)
 	dir, err := os.MkdirTemp(config.EvidenceRoot, "files-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		if err := os.RemoveAll(dir); err != nil {
-			t.Errorf("remove the journey's documents: %v", err)
+			if t.Failed() {
+				t.Logf("remove the failed journey's documents: %v", err)
+			} else {
+				t.Errorf("remove the journey's documents: %v", err)
+			}
 		}
 	})
 	if dir, err = filepath.EvalSymlinks(dir); err != nil {
 		t.Fatal(err)
 	}
 	s := &Session{T: t, Dir: dir, Evidence: filepath.Join(config.EvidenceRoot, t.Name()), options: options}
-	s.app = rightctl.Open(t, config, t.Name())
+	fresh := true
+	if sharedSuite != nil && !options.Visible {
+		s.app, fresh = sharedSuite.Session(t, t.Name())
+		// Reset before dir cleanup (LIFO) so open file handles and folder watchers are released
+		// before os.RemoveAll(dir) on Windows, and the next passing journey starts on a clean workspace.
+		t.Cleanup(func() {
+			if !t.Failed() {
+				s.ResetWorkspace()
+			}
+		})
+	} else {
+		s.app = rightctl.Open(t, config, t.Name())
+	}
 	t.Cleanup(func() {
 		if t.Failed() {
 			s.tryScreenshot("failure")
 		}
 	})
-	// Reset SQLite tabs/recents/pins/view_state, saved settings and browser storage, then reload
-	// cleanly in-place without restarting the process. Retry briefly because `qa open` returns on
-	// control health before Tauri finishes creating the main webview.
-	s.ResetWorkspace()
+	// On a fresh process launch, reset the owner's copied SQLite tabs/recents/pins/view_state,
+	// saved settings and browser storage in place (keeping legal-receipt.json). On a reused suite
+	// session (fresh == false), the previous passing journey's cleanup already reset the workspace.
+	if fresh {
+		s.ResetWorkspace()
+	}
 	s.start()
 	journey(s)
 }

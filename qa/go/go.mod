@@ -3,7 +3,7 @@ module github.com/bogusyogi/viewright/qa/go
 go 1.27
 
 require (
-	github.com/bogusyogi/rightkit/qa/go v0.0.0-20261223174912-0815fb6bf87b
+	github.com/bogusyogi/rightkit/qa/go v0.0.0-20261227065301-abaf092e5d6a
 	github.com/ledongthuc/pdf v0.0.0-20261209143936-5d80f2d4399e
 )
 

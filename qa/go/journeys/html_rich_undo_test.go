@@ -240,8 +240,11 @@ func TestHTMLBlockDraftCopyStillCopies(t *testing.T) {
 			return strings.Contains(htmlRichUndoDraftText(s), htmlRichUndoTarget)
 		})
 
-		// Triple-click selects the whole paragraph inside the draft.
-		s.ClickTimes(htmlRichUndoPlace(s, ".ProseMirror p"), 3)
+		// Triple-click near the start of the in-frame ProseMirror draft to select the whole paragraph.
+		draft := vr.Locator{Selector: ".ProseMirror", Frame: vr.SafeFrame}
+		outer := s.One(vr.SafeFrame)
+		m := s.One(draft)
+		s.ClickAt(outer.Box.X+m.Box.X+min(12, m.Box.Width/2), outer.Box.Y+m.Box.Y+min(12, m.Box.Height/2), 3)
 		s.Key(vr.Mod() + "+c")
 
 		clip := ""
