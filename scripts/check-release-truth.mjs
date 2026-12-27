@@ -333,6 +333,9 @@ for (const [label, pattern] of [
     failures.push(`src/styles/index.css is missing copper :focus-visible box-shadow rule for ${label}`);
   }
 }
+if (!/\.rk-legal-gate\s*\{[^}]*color-scheme:\s*light\s*;/s.test(indexCss)) {
+  failures.push("src/styles/index.css must set .rk-legal-gate { color-scheme: light; } to match its fixed light palette");
+}
 
 if (failures.length) throw new Error(failures.join("\n"));
 console.log(`Verified ViewRight ${version} product identity, pins, ACLs, legal hashes & CI guardrails`);

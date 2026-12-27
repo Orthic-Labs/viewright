@@ -275,6 +275,10 @@ func TestFormatsOpenEditAndSaveInTheRealApp(t *testing.T) {
 			return false
 		})
 		s.Click(paragraph)
+		s.Eventually("docx: editor focused before moving caret to end", 15*time.Second, func() bool {
+			m, ok := s.Look(formatsDocxEditable)
+			return ok && m.State.Focused && s.CaretIn(formatsDocxEditable).Inside
+		})
 		if vr.Mod() == "cmd" {
 			s.Key("cmd+right")
 		} else {

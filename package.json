@@ -31,7 +31,7 @@
     "@rightkit/document-core": "0.4.1",
     "@rightkit/document-workspace": "0.4.5",
     "@rightkit/docx-editor": "0.2.3",
-    "@rightkit/html-editor": "0.3.7",
+    "@rightkit/html-editor": "0.3.8",
     "@rightkit/legal": "0.6.6",
     "@rightkit/markdown-editor": "0.4.4",
     "@rightkit/pdf-ui": "0.3.3",

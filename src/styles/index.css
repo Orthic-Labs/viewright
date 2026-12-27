@@ -199,6 +199,11 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 }
+/* ViewRight's first-run legal gate uses a fixed light palette (src/workspace.ts) regardless of
+   OS or workspace theme, so its native radios, checkboxes and scrollbars must stay light. */
+.rk-legal-gate {
+  color-scheme: light;
+}
 [data-theme="dark"] {
   --vr-shadow-tooltip: 0 10px 24px rgb(0 0 0 / 0.28);
   --vr-glass-hi: rgb(255 255 255 / 0.08);

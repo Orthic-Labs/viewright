@@ -244,8 +244,8 @@ importers:
         specifier: 0.2.3
         version: 0.2.3(@rightkit/app-update@0.4.14(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/html-editor':
-        specifier: 0.3.7
-        version: 0.3.7(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.3.8
+        version: 0.3.8(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/legal':
         specifier: 0.6.6
         version: 0.6.6
@@ -1116,8 +1116,8 @@ packages:
       react: '>=18 <21'
       react-dom: '>=18 <21'
 
-  '@rightkit/html-editor@0.3.7':
-    resolution: {integrity: sha512-Vgv87ZYIrW/xxKyUkaleJTYkxHw1lun+WQQrQKhjoog772YSZVUt8mN1LkpoJGBGYQM7Kh7yjoXRTZaIdsATVQ==}
+  '@rightkit/html-editor@0.3.8':
+    resolution: {integrity: sha512-o05Oy7Bsa1/YVqW3dtF49ysEof4s1MNdZ33JkicprNujnpYQJXcww2oHg5xPj9jEiZ+pL3kOXotwvu/79If8mw==}
     peerDependencies:
       react: '>=18 <21'
 
@@ -4356,7 +4356,7 @@ snapshots:
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/document-core': 0.4.1(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/docx-editor': 0.2.3(@rightkit/app-update@0.4.14(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/html-editor': 0.3.7(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/html-editor': 0.3.8(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/legal': 0.6.6
       '@rightkit/markdown-editor': 0.4.4(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/media-ui': 0.3.14(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
@@ -4414,7 +4414,7 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
-  '@rightkit/html-editor@0.3.7(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@rightkit/html-editor@0.3.8(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@codemirror/view': 6.43.15
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
