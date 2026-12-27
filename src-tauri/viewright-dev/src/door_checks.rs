@@ -94,8 +94,7 @@ pub fn open_file(app: &AppHandle, args: &Value) -> Result<Value, CommandError> {
     })
 }
 
-/// Remove the saved settings, so the next start reads none.
-pub fn forget_settings() -> Result<Value, CommandError> {
+fn remove_settings_files() -> Result<(), CommandError> {
     let folder = viewright_lib::startup::data_folder().map_err(failed)?;
     for name in SETTINGS_FILES {
         match std::fs::remove_file(folder.join(name)) {
@@ -104,5 +103,42 @@ pub fn forget_settings() -> Result<Value, CommandError> {
             Err(error) => return Err(failed(format!("{name}: {error}"))),
         }
     }
+    Ok(())
+}
+
+/// Remove the saved settings, so the next start reads none.
+pub fn forget_settings() -> Result<Value, CommandError> {
+    remove_settings_files()?;
     Ok(json!({ "forgotten": true }))
+}
+
+/// Reset open tabs, workspace store, saved settings and browser storage, then reload to a clean
+/// workspace without restarting the process. Keeps `legal-receipt.json` intact so a shared QA suite
+/// accepts the legal gate once.
+pub fn reset_workspace(app: &AppHandle) -> Result<Value, CommandError> {
+    viewright_lib::startup::reset_workspace_store(app).map_err(failed)?;
+    remove_settings_files()?;
+    let script = r#"(() => {
+  document.documentElement.setAttribute('data-vr-resetting', '1');
+  window.addEventListener('beforeunload', (e) => { e.stopImmediatePropagation(); }, { capture: true });
+  try {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.Storage.prototype.setItem = () => {};
+  } catch {}
+  window.setTimeout(() => { window.location.replace(window.location.origin + '/'); }, 0);
+  return true;
+})()"#;
+    let (send, answer) = mpsc::channel();
+    main_window(app)?
+        .eval_with_callback(script, move |json| {
+            if send.send(json).is_err() {
+                eprintln!("viewright-dev: reset_workspace answer came too late");
+            }
+        })
+        .map_err(failed)?;
+    let _ = answer
+        .recv_timeout(Duration::from_secs(5))
+        .map_err(|_| failed("reset_workspace: the page did not answer within 5 s"))?;
+    Ok(json!({ "reset": true }))
 }

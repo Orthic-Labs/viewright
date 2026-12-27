@@ -51,11 +51,11 @@ func TestFirstOpenOfALargeMarkdownTabIsMeasuredAndBounded(t *testing.T) {
 			}
 			return false
 		})
-		box := s.One(row).Box
+		x, y := s.Point(row)
 
 		// Timed: one click on the row, then until the tab is selected and its first paragraph shows.
 		started := time.Now()
-		s.ClickAt(box.X+box.Width/2, box.Y+box.Height/2, 1)
+		s.ClickAt(x, y, 1)
 		s.WaitActiveTab("/docs/large.md", 60*time.Second)
 		s.Eventually("the first paragraph of large.md is shown", 60*time.Second, func() bool {
 			m, ok := s.Look(markdownOpenTimeDoc)

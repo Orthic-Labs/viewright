@@ -97,15 +97,31 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 			s.tryScreenshot("failure")
 		}
 	})
-	// The app starts on a copy of the owner's data: without this, their open tabs come back too.
-	// Retry briefly because `qa open` returns on control health before Tauri finishes creating the main webview.
-	s.Eventually("storage_clear", 30*time.Second, func() bool {
-		_, err := s.Try("storage_clear", nil)
-		return err == nil
-	})
-	s.app.Restart()
+	// Reset SQLite tabs/recents/pins/view_state, saved settings and browser storage, then reload
+	// cleanly in-place without restarting the process. Retry briefly because `qa open` returns on
+	// control health before Tauri finishes creating the main webview.
+	s.ResetWorkspace()
 	s.start()
 	journey(s)
+}
+
+// ResetWorkspace clears the workspace store, settings and browser storage and reloads `/` in place.
+func (s *Session) ResetWorkspace() {
+	s.T.Helper()
+	s.Eventually("viewright.reset_workspace", 30*time.Second, func() bool {
+		_, err := s.app.Command("command", "viewright.reset_workspace")
+		return err == nil
+	})
+	s.Eventually("reloaded after viewright.reset_workspace", 30*time.Second, func() bool {
+		if m, err := s.Find(`html[data-vr-resetting="1"]`); err != nil || len(m) > 0 {
+			return false
+		}
+		if m, err := s.Find(LegalGate); err == nil && len(m) > 0 {
+			return true
+		}
+		m, err := s.Find(Workspace)
+		return err == nil && len(m) > 0
+	})
 }
 
 func (s *Session) start() {

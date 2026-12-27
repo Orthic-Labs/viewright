@@ -82,6 +82,7 @@ const CMD_DRAFTS: &str = "viewright.drafts";
 const CMD_READ_STAGED_BOARD: &str = "viewright.read_staged_board";
 const CMD_STAGE_BOARD: &str = "viewright.stage_board";
 const CMD_FORGET_SETTINGS: &str = "viewright.forget_settings";
+const CMD_RESET_WORKSPACE: &str = "viewright.reset_workspace";
 
 #[cfg(test)]
 const REGISTERED_COMMANDS: &[&str] = &[
@@ -92,6 +93,7 @@ const REGISTERED_COMMANDS: &[&str] = &[
     CMD_READ_STAGED_BOARD,
     CMD_STAGE_BOARD,
     CMD_FORGET_SETTINGS,
+    CMD_RESET_WORKSPACE,
 ];
 
 struct DevEntry {
@@ -118,6 +120,9 @@ impl StartupExtension for DevEntry {
                     })
                     .product_command(CMD_FORGET_SETTINGS, |_app, _args| {
                         door_checks::forget_settings()
+                    })
+                    .product_command(CMD_RESET_WORKSPACE, |app, _args| {
+                        door_checks::reset_workspace(app)
                     })
                     .build(),
             ),

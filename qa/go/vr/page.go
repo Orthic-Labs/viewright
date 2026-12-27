@@ -328,6 +328,12 @@ func (s *Session) ClickText(selector, text string) {
 	s.Click(target)
 }
 
+// Point returns the clickable window-point coordinates of target, scrolling it into view first.
+func (s *Session) Point(target any) (float64, float64) {
+	s.T.Helper()
+	return s.point(target)
+}
+
 // Click clicks the middle of target once.
 func (s *Session) Click(target any) {
 	s.T.Helper()

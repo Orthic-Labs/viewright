@@ -50,3 +50,12 @@ pub fn hold_single_instance() -> Result<SingleInstanceGuard, String> {
         "ViewRight is running",
     )
 }
+
+/// Clear the persisted workspace store (tabs, recents, pins and per-document view state).
+pub fn reset_workspace_store(app: &tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    let db = app
+        .try_state::<rightkit_document_workspace::Db>()
+        .ok_or_else(|| "the workspace store is not initialized".to_string())?;
+    db.purge_user_paths().map_err(|error| error.to_string())
+}

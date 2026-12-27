@@ -68,6 +68,7 @@ const FORBIDDEN = [
   "viewright.window_commands",
   "viewright.drafts",
   "viewright.forget_settings",
+  "viewright.reset_workspace",
   "browserQa",
   "__viewrightQaPerf",
   "__viewrightQaMarkdown",
