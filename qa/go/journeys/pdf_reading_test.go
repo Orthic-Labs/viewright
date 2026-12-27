@@ -132,6 +132,38 @@ func TestPDFLastPageIsRestoredAfterReopen(t *testing.T) {
 	})
 }
 
+// TestPDFZoomAndResizeKeepCurrentPage verifies @rightkit/document-workspace's usePdfKeepPlace:
+// jumping to page 7, zooming in twice, and resizing the window keep page 7 in view.
+func TestPDFZoomAndResizeKeepCurrentPage(t *testing.T) {
+	vr.Run(t, vr.Options{}, func(s *vr.Session) {
+		doc := s.Copy(pdfReadingFixture, pdfReadingDoc)
+		s.OpenFile(doc)
+		s.Eventually("page 1 shown on open", 90*time.Second, func() bool {
+			return pdfReadingPainted(s) && pdfReadingPage(s) == "1"
+		})
+
+		s.ClickTimes(pdfReadingPageField, 3)
+		s.Type("7")
+		s.Key("enter")
+		s.Eventually("page 7 shown", 30*time.Second, func() bool { return pdfReadingPage(s) == "7" })
+
+		for step := 1; step <= 2; step++ {
+			before := pdfReadingZoom(s)
+			s.Click(`[aria-label="Zoom in"]`)
+			s.Eventually("zoom increases", 15*time.Second, func() bool {
+				z := pdfReadingZoom(s)
+				return z != "" && z != before
+			})
+			s.Eventually("page 7 kept after zoom in", 15*time.Second, func() bool { return pdfReadingPage(s) == "7" })
+		}
+
+		s.SetViewport(1100, 760)
+		s.Eventually("page 7 kept after window shrink", 15*time.Second, func() bool { return pdfReadingPage(s) == "7" })
+		s.SetViewport(1440, 900)
+		s.Eventually("page 7 kept after window restore", 15*time.Second, func() bool { return pdfReadingPage(s) == "7" })
+	})
+}
+
 // TestPDFUndoAndRedoAfterZoomChanges is pdf_undo_and_redo_after_zoom_changes: an edit on page 1 is
 // undone to a clean tab after a zoom change, redone after another zoom change, and the saved file
 // carries the redone text with no page error and no history error in the app log.

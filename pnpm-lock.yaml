@@ -238,8 +238,8 @@ importers:
         specifier: 0.4.1
         version: 0.4.1(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/document-workspace':
-        specifier: 0.4.4
-        version: 0.4.4(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/legal-ui@0.5.0(react@19.3.1))(@rightkit/license@0.3.8(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/theme@0.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
+        specifier: 0.4.5
+        version: 0.4.5(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/legal-ui@0.5.0(react@19.3.1))(@rightkit/license@0.3.8(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/theme@0.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)
       '@rightkit/docx-editor':
         specifier: 0.2.3
         version: 0.2.3(@rightkit/app-update@0.4.14(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1104,8 +1104,8 @@ packages:
       react: '>=18 <21'
       react-dom: '>=18 <21'
 
-  '@rightkit/document-workspace@0.4.4':
-    resolution: {integrity: sha512-TbRvi/1qT/bu5PdkMTd2eanWkF+AHuSxA8RnqjQUiq0G/53DVmZEBl5kQRkeAY0UwEZEoihTmGAckC653Gf4SA==}
+  '@rightkit/document-workspace@0.4.5':
+    resolution: {integrity: sha512-8r/vxkWE4jIrRV6oFbutQrchCXrHGPpHLHpUAt6L48lS0Ls8Be8sCl4X8YpLhhwNmgHz6UZORIHkbWjxfk0Fzw==}
     peerDependencies:
       react: '>=18 <21'
       react-dom: '>=18 <21'
@@ -4339,7 +4339,7 @@ snapshots:
       - '@rightkit/app-update'
       - '@tauri-apps/plugin-os'
 
-  '@rightkit/document-workspace@0.4.4(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/legal-ui@0.5.0(react@19.3.1))(@rightkit/license@0.3.8(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/theme@0.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
+  '@rightkit/document-workspace@0.4.5(@rightkit/app-update@0.4.14(react@19.3.1))(@rightkit/legal-ui@0.5.0(react@19.3.1))(@rightkit/license@0.3.8(react@19.3.1))(@rightkit/logs@0.1.11)(@rightkit/theme@0.4.0)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(fabric@7.4.0)(react-dom@19.3.1(react@19.3.1))(react-image-crop@11.1.2(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
       '@codemirror/commands': 6.11.2
