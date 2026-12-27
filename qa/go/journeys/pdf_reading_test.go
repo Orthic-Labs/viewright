@@ -79,7 +79,9 @@ func TestPDFRotateTurnsThePageAndBack(t *testing.T) {
 		doc := s.Copy(pdfReadingFixture, pdfReadingDoc)
 		source := s.Read(doc)
 		s.OpenFile(doc)
-		s.Eventually("page 1 shown on open", 90*time.Second, func() bool { return pdfReadingPage(s) == "1" })
+		s.Eventually("page 1 shown on open", 90*time.Second, func() bool {
+			return pdfReadingPainted(s) && pdfReadingPage(s) == "1"
+		})
 		s.Eventually("PDF page 1 painted", 60*time.Second, func() bool { return pdfReadingPainted(s) })
 
 		if before := pdfReadingOrientation(s); before != "portrait" {
@@ -107,7 +109,9 @@ func TestPDFLastPageIsRestoredAfterReopen(t *testing.T) {
 		doc := s.Copy(pdfReadingFixture, pdfReadingDoc)
 		source := s.Read(doc)
 		s.OpenFile(doc)
-		s.Eventually("page 1 shown on open", 90*time.Second, func() bool { return pdfReadingPage(s) == "1" })
+		s.Eventually("page 1 shown on open", 90*time.Second, func() bool {
+			return pdfReadingPainted(s) && pdfReadingPage(s) == "1"
+		})
 
 		s.ClickTimes(pdfReadingPageField, 3)
 		s.Type("7")
@@ -225,7 +229,9 @@ func TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
 		doc := s.Copy(pdfReadingFixture, pdfReadingDoc)
 		s.OpenFile(doc)
-		s.Eventually("page 1 shown on open", 90*time.Second, func() bool { return pdfReadingPage(s) == "1" })
+		s.Eventually("page 1 shown on open", 90*time.Second, func() bool {
+			return pdfReadingPainted(s) && pdfReadingPage(s) == "1"
+		})
 
 		clipboardWrite(t, pdfReadingSentinel)
 		if got := strings.TrimSpace(clipboardRead(t)); got != pdfReadingSentinel {
