@@ -1,6 +1,6 @@
 {
   "name": "viewright",
-  "version": "0.1.167",
+  "version": "0.1.168",
   "private": true,
   "license": "Apache-2.0",
   "engines": {
@@ -62,7 +62,7 @@
     "@biomejs/biome": "2.6.3",
     "@rightkit/lint": "0.2.4",
     "@rightkit/qa": "0.8.0",
-    "@rightkit/release": "0.6.120-rc.48",
+    "@rightkit/release": "0.6.120-rc.56",
     "@tailwindcss/vite": "^4.3.3",
     "@tauri-apps/cli": "2.12.4",
     "@testing-library/react": "^16.3.2",
