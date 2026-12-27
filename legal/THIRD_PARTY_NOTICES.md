@@ -5,14 +5,14 @@
 **Publisher:** Rotten Hand LLC, doing business as Orthic Labs
 
 Build provenance: ViewRight 0.1.169; supported targets `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and `x86_64-apple-darwin`.
-inputs: `pnpm-lock.yaml` sha256=`3f142f0d7681be00c6950ae9dff7019e8224ae0e331c8bbe607d452130651179`; `src-tauri/Cargo.lock` sha256=`69055b9d1fd3e4ec21020a720440223e21d8f4cf032e5ec3592c6d28e5d266e1`.
+inputs: `pnpm-lock.yaml` sha256=`3f142f0d7681be00c6950ae9dff7019e8224ae0e331c8bbe607d452130651179`; `src-tauri/Cargo.lock` sha256=`dde3265427597eeb962ca825761522e386d215d17ac600675047c0319a205924`.
 generated-by=`@rightkit/legal` notice contract 1 plus `cargo-about 0.9.1` and `pnpm licenses list --prod`.
 
 ViewRight's own source is licensed under the Apache License 2.0. It includes or vendors third-party software, fonts, and packages, which are licensed under their own terms.
 
 ## Machine-generated dependency appendices
 
-- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`ed49a9a30a7aecbcb010a1452c7a68da572416bb609735c7cd3740b400e7e108`.
+- `THIRD_PARTY_RUST_LICENSES.html` — target-filtered Rust dependency names, versions, license selections, and full license texts; sha256=`4969155858a98a9d81eb243839523564d7ff3e2b018bf7f31ae937c7d20f380a`.
 - `THIRD_PARTY_NPM_LICENSES.html` — production npm package names, versions, declared licenses, and packaged license/notice files (a small number of long-standing utility packages that ship no license file of their own are covered by the standard published text for their declared SPDX license, clearly labeled as such in that entry); sha256=`d3f252aceab447a3b37e6d266fbf85f0a686a6d0bcdf02f2ce97ad1d2de1250e`.
 
 The `@rightkit/*` packages are RightKit components under `MIT OR Apache-2.0`; each carries its own license files, and they are intentionally excluded from the third-party appendices.
