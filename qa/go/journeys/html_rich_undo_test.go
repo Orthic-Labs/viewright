@@ -241,7 +241,7 @@ func TestHTMLBlockDraftCopyStillCopies(t *testing.T) {
 		})
 
 		// Triple-click selects the whole paragraph inside the draft.
-		s.ClickTimes(vr.Locator{Selector: ".ProseMirror p", Frame: vr.SafeFrame}, 3)
+		s.ClickTimes(htmlRichUndoPlace(s, ".ProseMirror p"), 3)
 		s.Key(vr.Mod() + "+c")
 
 		clip := ""
