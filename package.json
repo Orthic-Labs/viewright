@@ -10,7 +10,7 @@
   "type": "module",
   "scripts": {
     "build": "gate build . --workspace src-tauri",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p workers/waitlist/tsconfig.json --noEmit",
     "test": "vitest run --root src",
     "release:truth": "node scripts/check-release-truth.mjs",
     "package": "right-release package --platform win",

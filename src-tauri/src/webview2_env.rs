@@ -5,16 +5,35 @@
 
 use rightkit_tauri_shell::webview2_env::{self, ProfileEnv};
 
-/// ViewRight's paper colour (`#F7F3EC`, `[r, g, b, a]`), so the first paint is not white.
-/// `ProfileEnv::default_background_color` formats `[r, g, b, a]` as `AARRGGBB`; WebView2 rejects
-/// any alpha other than `00` or `FF`.
-const DEFAULT_BACKGROUND: [u8; 4] = [0xF7, 0xF3, 0xEC, 0xFF];
+/// Opaque RGB colour whose alpha channel is fixed to `0xFF` at compile time.
+/// `ProfileEnv::default_background_color` expects `[r, g, b, a]` and formats `AARRGGBB`;
+/// WebView2 rejects any alpha other than `00` or `FF`, so making alpha non-configurable
+/// prevents ARGB/RGBA channel-order bugs at the type level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct OpaqueRgb {
+    r: u8,
+    g: u8,
+    b: u8,
+}
+
+impl OpaqueRgb {
+    const fn to_rgba(self) -> [u8; 4] {
+        [self.r, self.g, self.b, 0xFF]
+    }
+}
+
+/// ViewRight's paper colour (`#F7F3EC`), so the first paint is not white.
+const DEFAULT_BACKGROUND: OpaqueRgb = OpaqueRgb {
+    r: 0xF7,
+    g: 0xF3,
+    b: 0xEC,
+};
 
 /// The first-paint colour, and a per-app WebView2 folder under the local app-data directory unless
 /// the launcher already chose one.
 pub(crate) fn configure_profile() {
     let mut profile = ProfileEnv::new()
-        .default_background_color(Some(DEFAULT_BACKGROUND))
+        .default_background_color(Some(DEFAULT_BACKGROUND.to_rgba()))
         .keep_existing_user_data_folder(true);
     if let Some(root) = crate::app_paths::root_path() {
         profile = profile.user_data_folder(root.join("webview2"));
@@ -30,7 +49,8 @@ mod tests {
 
     #[test]
     fn default_background_formats_opaque_paper_aarrggbb() {
-        let profile = ProfileEnv::new().default_background_color(Some(DEFAULT_BACKGROUND));
+        let profile =
+            ProfileEnv::new().default_background_color(Some(DEFAULT_BACKGROUND.to_rgba()));
         let planned = webview2_env::plan(&profile).expect("valid WebView2 profile");
         assert!(
             planned.iter().any(|(name, value)| {

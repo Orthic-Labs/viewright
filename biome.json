@@ -61,6 +61,16 @@
           }
         }
       }
+    },
+    {
+      "includes": ["scripts/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
     }
   ],
   "linter": {
@@ -72,6 +82,7 @@
         "useAriaPropsForRole": "error",
         "useAriaPropsSupportedByRole": "error",
         "useButtonType": "error",
+        "useFocusableInteractive": "error",
         "noSvgWithoutTitle": "error",
         "useKeyWithClickEvents": "off",
         "useSemanticElements": "off"
@@ -79,12 +90,14 @@
       "complexity": {
         "noForEach": "off",
         "noImportantStyles": "off",
-        "noUselessEscapeInRegex": "off",
+        "noUselessEscapeInRegex": "error",
         "useArrowFunction": "off",
-        "useOptionalChain": "off"
+        "useOptionalChain": "error"
       },
       "correctness": {
-        "noInnerDeclarations": "off",
+        "noInnerDeclarations": "error",
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
         "useExhaustiveDependencies": {
           "level": "error",
           "options": { "hooks": [{ "name": "useLatest", "stableResult": true }] }
@@ -92,13 +105,18 @@
       },
       "style": {
         "noDescendingSpecificity": "off",
+        "noNonNullAssertion": "error",
         "useTemplate": "off"
       },
       "suspicious": {
         "noArrayIndexKey": "off",
-        "noFocusedTests": "off",
-        "noTemplateCurlyInString": "off",
-        "useIterableCallbackReturn": "off"
+        "noConsole": "error",
+        "noDoubleEquals": "error",
+        "noExplicitAny": "error",
+        "noFocusedTests": "error",
+        "noSkippedTests": "error",
+        "noTemplateCurlyInString": "error",
+        "useIterableCallbackReturn": "error"
       }
     }
   }

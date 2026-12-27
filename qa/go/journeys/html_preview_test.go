@@ -255,6 +255,7 @@ func TestHTMLFindWorksInBothModes(t *testing.T) {
 // TestHTMLLocalLinkOpensInApp: a click on a link to another local HTML file, in Safe mode, shows that page.
 func TestHTMLLocalLinkOpensInApp(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
+		initialTabs := s.Count("[data-vr-tab-path]")
 		htmlPreviewOpen(s, htmlPreviewSamplePages)
 
 		htmlPreviewSetInteractive(s, false)
@@ -274,7 +275,8 @@ func TestHTMLLocalLinkOpensInApp(t *testing.T) {
 			tabs = append(tabs, strings.ReplaceAll(m.Attrs["data-vr-tab-path"], `\`, "/"))
 		}
 		// The link opens inside the same tab, which keeps the path of the file it was opened for.
-		s.Require(len(tabs) == 1 && strings.HasSuffix(tabs[0], "/docs/page.html"), "tabs after the link opens: got %q, want only page.html", tabs)
+		s.Require(len(tabs) == initialTabs+1 && strings.HasSuffix(tabs[len(tabs)-1], "/docs/page.html"),
+			"tabs after the link opens: got %q, want %d initial + page.html", tabs, initialTabs)
 	})
 }
 

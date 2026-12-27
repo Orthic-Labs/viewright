@@ -73,6 +73,27 @@ impl QaApp for ViewRight {
     }
 }
 
+/// Product commands exposed by `viewright-dev` through `rightkit-control`.
+/// Every `viewright.*` entry must also appear in `right-release.config.mjs` `releaseSwitches.forbid`.
+const CMD_OPEN: &str = "open";
+const CMD_WINDOW_BUTTONS: &str = "viewright.window_buttons";
+const CMD_WINDOW_COMMANDS: &str = "viewright.window_commands";
+const CMD_DRAFTS: &str = "viewright.drafts";
+const CMD_READ_STAGED_BOARD: &str = "viewright.read_staged_board";
+const CMD_STAGE_BOARD: &str = "viewright.stage_board";
+const CMD_FORGET_SETTINGS: &str = "viewright.forget_settings";
+
+#[cfg(test)]
+const REGISTERED_COMMANDS: &[&str] = &[
+    CMD_OPEN,
+    CMD_WINDOW_BUTTONS,
+    CMD_WINDOW_COMMANDS,
+    CMD_DRAFTS,
+    CMD_READ_STAGED_BOARD,
+    CMD_STAGE_BOARD,
+    CMD_FORGET_SETTINGS,
+];
+
 struct DevEntry {
     session: Option<OwnerSession>,
 }
@@ -83,23 +104,19 @@ impl StartupExtension for DevEntry {
             Some(_) => builder.plugin(
                 rightkit_control::builder("viewright")
                     .readable_storage_keys(&["vr.settings.v1"])
-                    .product_command("open", |app, args| door_checks::open_file(app, &args))
-                    .product_command("viewright.window_buttons", |app, _args| {
-                        window_checks::buttons(app)
-                    })
-                    .product_command("viewright.window_commands", |app, _args| {
+                    .product_command(CMD_OPEN, |app, args| door_checks::open_file(app, &args))
+                    .product_command(CMD_WINDOW_BUTTONS, |app, _args| window_checks::buttons(app))
+                    .product_command(CMD_WINDOW_COMMANDS, |app, _args| {
                         window_checks::commands(app)
                     })
-                    .product_command("viewright.drafts", |app, args| {
-                        door_checks::drafts(app, &args)
-                    })
-                    .product_command("viewright.read_staged_board", |app, args| {
+                    .product_command(CMD_DRAFTS, |app, args| door_checks::drafts(app, &args))
+                    .product_command(CMD_READ_STAGED_BOARD, |app, args| {
                         door_checks::paste_from_board(app, &args)
                     })
-                    .product_command("viewright.stage_board", |_app, args| {
+                    .product_command(CMD_STAGE_BOARD, |_app, args| {
                         door_checks::stage_board(&args)
                     })
-                    .product_command("viewright.forget_settings", |_app, _args| {
+                    .product_command(CMD_FORGET_SETTINGS, |_app, _args| {
                         door_checks::forget_settings()
                     })
                     .build(),
@@ -126,4 +143,33 @@ fn main() {
         Launch::Plain => None,
     };
     startup::start(&DevEntry { session });
+}
+
+#[cfg(test)]
+mod command_contract_tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    /// Tokens refused by `right-ctl`'s exposure policy (e.g. `viewright.paste_from_board`).
+    const FORBIDDEN_EXPOSURE_TOKENS: &[&str] =
+        &["paste", "clipboard", "eval", "exec", "shell", "script"];
+
+    #[test]
+    fn open_command_is_registered_and_names_are_unique_and_exposable() {
+        assert!(
+            REGISTERED_COMMANDS.contains(&CMD_OPEN),
+            "viewright-dev must expose the 'open' product command for QA sessions"
+        );
+        let mut seen = HashSet::new();
+        for &cmd in REGISTERED_COMMANDS {
+            assert!(seen.insert(cmd), "duplicate product command: {cmd}");
+            let lower = cmd.to_ascii_lowercase();
+            for &token in FORBIDDEN_EXPOSURE_TOKENS {
+                assert!(
+                    !lower.contains(token),
+                    "product command '{cmd}' contains right-ctl forbidden exposure token '{token}'"
+                );
+            }
+        }
+    }
 }

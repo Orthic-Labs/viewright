@@ -18,7 +18,7 @@ export default {
   distribution: { provider: "r2-rightapps" },
   packageManager: "pnpm",
   deps: { workdirs: [".", "workers/waitlist"] },
-  checks: ["release:truth", "typecheck"],
+  checks: ["release:truth", "typecheck", "test"],
   // ViewRight alone may inspect the HTML content it opens, never its own UI or shell
   // (devtools-policy.json `contentOnlyApps`; Cargo.toml selects rightkit-tauri-shell/content-devtools).
   devtools: "content-only",
