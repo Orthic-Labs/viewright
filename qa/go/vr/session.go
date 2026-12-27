@@ -183,20 +183,30 @@ func (s *Session) SetViewport(width, height int) {
 	}
 	var raw json.RawMessage
 	var lastErr error
+	retries := 0
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		raw, lastErr = s.Try("set_viewport", map[string]any{"width": width, "height": height})
 		if lastErr == nil {
-			break
-		}
-		if time.Now().After(deadline) {
+			got = struct {
+				OK     bool    `json:"ok"`
+				Error  string  `json:"error"`
+				Width  float64 `json:"innerWidth"`
+				Height float64 `json:"innerHeight"`
+			}{}
+			s.decode("set_viewport", raw, &got)
+			if got.OK {
+				break
+			}
+			if time.Now().After(deadline) {
+				s.T.Fatalf("set_viewport %dx%d: %s", width, height, got.Error)
+			}
+			retries++
+			s.T.Logf("set_viewport %dx%d retry #%d: %s", width, height, retries, got.Error)
+		} else if time.Now().After(deadline) {
 			s.T.Fatalf("set_viewport %dx%d: %v", width, height, lastErr)
 		}
 		time.Sleep(250 * time.Millisecond)
-	}
-	s.decode("set_viewport", raw, &got)
-	if !got.OK {
-		s.T.Fatalf("set_viewport %dx%d: %s", width, height, got.Error)
 	}
 	s.Width, s.Height = got.Width, got.Height
 }
