@@ -8,7 +8,7 @@ English · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/RE
 
 [Website](https://viewright.cc) · [Download](https://viewright.cc/downloads/) · [Features in detail](docs/FEATURES.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-> **The downloads are older than this source and do less.** For example, the [download page](https://viewright.cc/downloads/) lists PDF as read-only. The table below describes the source here, version 0.1.169.
+The table below describes version 0.1.169.
 
 ## What it opens
 
@@ -51,8 +51,8 @@ The app uses the network only for:
 
 Download from [viewright.cc/downloads](https://viewright.cc/downloads/). The page gives each installer's version and SHA-256.
 
-- **Windows:** x64 installer for Windows 10 and 11, signed.
-- **macOS:** DMG, signed and notarized.
+- **Windows:** x64 installer for Windows 10 and 11, Authenticode-signed.
+- **macOS:** Apple silicon (`aarch64`) DMG, Developer ID signed and notarized (Intel macOS builds are currently deferred).
 
 ## Free and open source
 
@@ -60,16 +60,14 @@ The app is free with every feature, and every update is free: no licence, trial,
 
 ## Building from source
 
-**A clean clone does not build yet:** some of the [RightKit](https://github.com/bogusyogi/rightkit) versions it pins are not published. [state.md](state.md) says what is left.
-
 You need Node.js, pnpm 12.29 or newer, the Rust toolchain named in `rust-toolchain.toml`, the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system, and `gate`, the build tool from [RustRight](https://github.com/bogusyogi/rustright).
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm exec tsc --noEmit                 # types
-pnpm exec biome lint <changed files>   # lint
-gate preflight .                       # repository rules, formatting, lockfiles
-gate build . --workspace src-tauri     # Rust and frontend build
+pnpm exec tsc --noEmit                                # types
+pnpm exec biome lint <changed files>                  # lint
+gate preflight . --workspace src-tauri                # repository rules, formatting, lockfiles
+gate build . --workspace src-tauri                    # Rust and frontend build
 ```
 
 Behaviour is tested by journeys that drive the real app; see [docs/TESTING.md](docs/TESTING.md).
