@@ -4176,9 +4176,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-docs"
-version = "0.1.10"
+version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74658a313300117e8de39c9526563415f99ff84a1966251631ab0a59c3906217"
+checksum = "cf8e17e95764be6ead64a176a3c1b386db029742941f8f1c74f483c331779412"
 dependencies = [
  "base64 0.23.1",
  "calamine",
@@ -4187,7 +4187,7 @@ dependencies = [
  "lopdf 0.47.0",
  "quick-xml",
  "rightkit-fs",
- "rightkit-pdf 0.3.11",
+ "rightkit-pdf",
  "rust_xlsxwriter",
  "serde",
  "sha2 0.11.1",
@@ -4197,9 +4197,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-document-workspace"
-version = "0.4.1"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54c6db0dbee8072eaf5fe81088851a897027d5d26bd37d1983aef32966073100"
+checksum = "fdb4db4a72d180aecfb5ec041e612425b2798bf39af2d6e050e6e038c985cd33"
 dependencies = [
  "base64 0.23.1",
  "dirs",
@@ -4219,7 +4219,7 @@ dependencies = [
  "rightkit-http",
  "rightkit-logs",
  "rightkit-ocr",
- "rightkit-pdf 0.3.11",
+ "rightkit-pdf",
  "rightkit-roots",
  "rightkit-tauri-shell",
  "serde",
@@ -4370,9 +4370,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-pdf"
-version = "0.3.11"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "282941e760774826426be052df440a5f0491cabaeae53e1763653db7772542b2"
+checksum = "49fbadb46af0dbbd9fd7f2bcac53f1bc2dba0b5bb3c5453e28a0d7346a11ce45"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -4394,24 +4394,6 @@ dependencies = [
  "ttf-parser",
  "windows-sys 0.61.2",
  "wuff",
-]
-
-[[package]]
-name = "rightkit-pdf"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "49fbadb46af0dbbd9fd7f2bcac53f1bc2dba0b5bb3c5453e28a0d7346a11ce45"
-dependencies = [
- "block2",
- "lopdf 0.47.0",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "objc2-pdf-kit",
- "serde",
- "sha2 0.11.1",
- "thiserror 2.0.21",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4504,7 +4486,7 @@ dependencies = [
  "rightkit-license",
  "rightkit-logs",
  "rightkit-notifications",
- "rightkit-pdf 0.4.0",
+ "rightkit-pdf",
  "rightkit-presence",
  "rightkit-signal",
  "rustls",
@@ -6272,7 +6254,7 @@ dependencies = [
  "rightkit-docs",
  "rightkit-document-workspace",
  "rightkit-logs",
- "rightkit-pdf 0.3.11",
+ "rightkit-pdf",
  "rightkit-roots",
  "rightkit-tauri-shell",
  "serde",
