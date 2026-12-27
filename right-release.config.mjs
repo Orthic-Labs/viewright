@@ -1,5 +1,5 @@
 // Kept equal to package.json by scripts/check-release-truth.mjs.
-const version = "0.1.168";
+const version = "0.1.169";
 // Apple silicon only until ViewRight goes live (Adrian, 2026-12-23). To serve Intel Macs again, drop
 // macPackage.triple, restore the universal-apple-darwin paths and add the darwin-x86_64 updater entry.
 const macTriple = "aarch64-apple-darwin";

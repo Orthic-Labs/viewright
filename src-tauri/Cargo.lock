@@ -4463,9 +4463,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.9.6"
+version = "0.9.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8696e58daa7c7e00637b5fd1353c5d0107a1453b91f508432ab1fa23a8fb76a3"
+checksum = "62dd25d971e35b5e5359dff823e6c75115b9ea67f5ecdc9017e65c70473aa298"
 dependencies = [
  "block2",
  "libc",
@@ -6243,7 +6243,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "viewright"
-version = "0.1.168"
+version = "0.1.169"
 dependencies = [
  "dirs",
  "rightkit-agent-tools",
@@ -6269,7 +6269,7 @@ dependencies = [
 
 [[package]]
 name = "viewright-cli"
-version = "0.1.168"
+version = "0.1.169"
 dependencies = [
  "rightkit-agent-tools",
  "serde_json",

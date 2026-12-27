@@ -8,7 +8,7 @@ English · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/RE
 
 [Website](https://viewright.cc) · [Download](https://viewright.cc/downloads/) · [Features in detail](docs/FEATURES.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-> **The downloads are older than this source and do less.** For example, the [download page](https://viewright.cc/downloads/) lists PDF as read-only. The table below describes the source here, version 0.1.168.
+> **The downloads are older than this source and do less.** For example, the [download page](https://viewright.cc/downloads/) lists PDF as read-only. The table below describes the source here, version 0.1.169.
 
 ## What it opens
 

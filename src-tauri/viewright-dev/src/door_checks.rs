@@ -125,6 +125,16 @@ pub fn reset_workspace(app: &AppHandle) -> Result<Value, CommandError> {
   document.documentElement.setAttribute('data-vr-resetting', '1');
   window.onbeforeunload = null;
   window.addEventListener('beforeunload', (e) => { e.stopImmediatePropagation(); }, { capture: true });
+  try {
+    Event.prototype.preventDefault = () => {};
+    if (typeof BeforeUnloadEvent !== 'undefined') {
+      Object.defineProperty(BeforeUnloadEvent.prototype, 'returnValue', {
+        get() { return ''; },
+        set() {},
+        configurable: true,
+      });
+    }
+  } catch {}
   for (const frame of document.querySelectorAll('iframe')) {
     try { frame.remove(); } catch {}
   }
@@ -133,7 +143,7 @@ pub fn reset_workspace(app: &AppHandle) -> Result<Value, CommandError> {
     window.sessionStorage.clear();
     window.Storage.prototype.setItem = () => {};
   } catch {}
-  window.setTimeout(() => { window.location.replace(window.location.origin + '/?vr_reset=' + Date.now()); }, 0);
+  window.setTimeout(() => { window.location.reload(); }, 0);
   return true;
 })()"#;
     let (send, answer) = mpsc::channel();

@@ -320,6 +320,9 @@ func (s *Session) Screenshot(name string) []byte {
 }
 
 func (s *Session) tryScreenshot(name string) {
+	if s.app == nil {
+		return
+	}
 	if _, err := s.screenshot(name); err != nil {
 		s.T.Logf("no %s screenshot: %v", name, err)
 	}
