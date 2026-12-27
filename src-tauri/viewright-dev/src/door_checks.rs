@@ -123,13 +123,17 @@ pub fn reset_workspace(app: &AppHandle) -> Result<Value, CommandError> {
     remove_data_files(&EXPLORER_FILES)?;
     let script = r#"(() => {
   document.documentElement.setAttribute('data-vr-resetting', '1');
+  window.onbeforeunload = null;
   window.addEventListener('beforeunload', (e) => { e.stopImmediatePropagation(); }, { capture: true });
+  for (const frame of document.querySelectorAll('iframe')) {
+    try { frame.remove(); } catch {}
+  }
   try {
     window.localStorage.clear();
     window.sessionStorage.clear();
     window.Storage.prototype.setItem = () => {};
   } catch {}
-  window.setTimeout(() => { window.location.replace(window.location.origin + '/'); }, 0);
+  window.setTimeout(() => { window.location.replace(window.location.origin + '/?vr_reset=' + Date.now()); }, 0);
   return true;
 })()"#;
     let (send, answer) = mpsc::channel();

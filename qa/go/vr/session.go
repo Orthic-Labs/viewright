@@ -111,6 +111,11 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 		t.Fatal(err)
 	}
 	s := &Session{T: t, Dir: dir, Evidence: filepath.Join(config.EvidenceRoot, t.Name()), options: options}
+	t.Cleanup(func() {
+		if t.Failed() {
+			s.tryScreenshot("failure")
+		}
+	})
 	fresh := true
 	if sharedSuite != nil && !options.Visible {
 		s.app, fresh = sharedSuite.Session(t, t.Name())
@@ -124,11 +129,6 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 	} else {
 		s.app = rightctl.Open(t, config, t.Name())
 	}
-	t.Cleanup(func() {
-		if t.Failed() {
-			s.tryScreenshot("failure")
-		}
-	})
 	// On a fresh process launch, reset the owner's copied SQLite tabs/recents/pins/view_state,
 	// saved settings and browser storage in place (keeping legal-receipt.json). On a reused suite
 	// session (fresh == false), the previous passing journey's cleanup already reset the workspace.

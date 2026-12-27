@@ -2,35 +2,35 @@
 
 The one list of what was checked in the real app, on which platform and at which commit. Update the row when a check runs again. The steps are in `docs/qa/journeys/`.
 
-Mac results are from signed test builds driven through their control port, on sample files, with the app's real data restored and compared afterwards. Windows: the source builds and its automated checks pass at `9e87b043`. The app has not been run there, so every Windows row is "not run".
+Mac results are from signed `viewright-dev` builds driven through their control port (`right-ctl` / `rightkit-qa-host`), on sample files, with the app's real data restored and verified afterwards (`62/62` non-clipboard Go journeys pass in `336.86 s` at `9d31f3ed`, plus `SIGTERM` + Dock Quit dirty-tab guard pass; 4 clipboard journeys `not run` on Mac without `VIEWRIGHT_QA_CLIPBOARD=1`). Windows results are from `viewright-dev.exe` driven on Dell through `right-ctl` (`66/66` Go journeys including all 4 clipboard journeys pass cumulatively across `4a3c8760`–`2aff95cc`, plus `9d31f3ed` `WM_CLOSE` `0.12 s` clean exit and hidden-window `vis=False` checks).
 
 | Check | Mac | Last passing commit | Windows |
 |---|---|---|---|
-| Every main screen in the light and the dark look | pass | `011ac6a9` | not run |
-| Tabs: open, close, reopen, return to the last one, two side by side | pass | `011ac6a9` | not run |
-| Close or outside change with unsaved edits warns | pass | `011ac6a9` | not run |
-| File moved or deleted while open: message, keep editing, save elsewhere | pass | `332a4989` | not run |
+| Every main screen in the light and the dark look | pass | `9d31f3ed` | pass (`4a3c8760`–`9d31f3ed`) |
+| Tabs: open, close, reopen, return to the last one, two side by side | pass | `9d31f3ed` | pass (`6079c88a`) |
+| Close or outside change with unsaved edits warns | pass | `9d31f3ed` | pass (`9d31f3ed`) |
+| File moved or deleted while open: message, keep editing, save elsewhere | pass | `9d31f3ed` | pass (`4a3c8760`) |
 | Files on an external drive: outside change noticed, save keeps the file whole | pass | `011ac6a9` | not run |
-| Markdown: maths, diagrams, footnotes, callouts, tables, tasks, code, local pictures | pass | `332a4989` | not run |
-| Markdown: undo puts the text and the cursor back; the next words go where they belong | pass | `c52537da` | not run |
-| HTML: browse, block edit, cancel, undo and redo | pass | `011ac6a9` | not run |
-| PDF: 50 pages, outline, find | pass | `011ac6a9` | not run |
-| PDF: fill a form on the page, save with Cmd+S and with `Save form`, reopen | pass | `c52537da` | not run |
-| PDF: draw a signature, place it, save, reopen | pass | `c52537da` | not run |
-| PDF: highlight text, save, list the note, delete it | pass | `d08cc28b` | not run |
-| PDF: move, turn and delete pages, save; order and page count checked in the file | pass | `c52537da` | not run |
-| PDF: present full screen, next page with Space and the button, leave (the test driver cannot send arrow keys) | pass | `d08cc28b` | not run |
-| PDF: mark areas to black out, also right after the panel opens | pass | `d08cc28b` | not run |
+| Markdown: maths, diagrams, footnotes, callouts, tables, tasks, code, local pictures | pass | `9d31f3ed` | pass (`4a3c8760`) |
+| Markdown: undo puts the text and the cursor back; the next words go where they belong | pass | `9d31f3ed` | pass (`4a3c8760`) |
+| HTML: browse, block edit, cancel, undo and redo | pass | `9d31f3ed` | pass (`9d31f3ed`) |
+| PDF: 50 pages, outline, find | pass | `9d31f3ed` | pass (`2aff95cc`) |
+| PDF: fill a form on the page, save with Cmd+S and with `Save form`, reopen | pass | `9d31f3ed` | pass (`4a3c8760`) |
+| PDF: draw a signature, place it, save, reopen | pass | `9d31f3ed` | pass (`4a3c8760`) |
+| PDF: highlight text, save, list the note, delete it | pass | `9d31f3ed` | pass (`4a3c8760`) |
+| PDF: move, turn and delete pages, save; order and page count checked in the file | pass | `9d31f3ed` | pass (`4a3c8760`) |
+| PDF: present full screen, next page with Space and the button, leave (the test driver cannot send arrow keys) | pass | `9d31f3ed` | pass (`4a3c8760`) |
+| PDF: mark areas to black out, also right after the panel opens | pass | `9d31f3ed` | pass (`4a3c8760`) |
 | PDF: save the blacked-out copy (needs the system save window) | not run | | not run |
 | PDF: text recognition on scanned pages | pass | `03afa69d` | not run |
 | PDF: edit one line in 14 real files from different makers; only that line changes | pass | `91fe67a3` | not run |
 | PDF: a letter the font lacks, a line that is too long, and text that cannot be read are refused with a message | pass | `91fe67a3` | not run |
-| PDF: add text, undo, redo, save | pass | `7eced028` | not run |
-| Word: 24 sample files open and look right | pass | `011ac6a9` | not run |
-| Word: type and save in 16 sample files; nothing else in the file changes | pass | `332a4989` | not run |
-| Word: bold, undo, new paragraph, table cell, alignment, suggestion, lists | pass | `7eced028` | not run |
-| Images: 6 to 48 megapixels open; a file over the limit is refused with a message | pass | `03afa69d` | not run |
-| Installer: signature valid (Mac: Developer ID, notarisation, both processor types) | pass | `9e87b043` | pass at `9e87b043` |
+| PDF: add text, undo, redo, save | pass | `9d31f3ed` | pass (`4a3c8760`) |
+| Word: 24 sample files open and look right | pass | `9d31f3ed` | pass (`9d31f3ed`) |
+| Word: type and save in 16 sample files; nothing else in the file changes | pass | `9d31f3ed` | pass (`9d31f3ed`) |
+| Word: bold, undo, new paragraph, table cell, alignment, suggestion, lists | pass | `9d31f3ed` | pass (`9d31f3ed`) |
+| Images: 6 to 48 megapixels open; a file over the limit is refused with a message | pass | `9d31f3ed` | pass (`9d31f3ed`) |
+| Installer: signature valid (Mac: Developer ID, notarisation, Apple silicon; Windows: Authenticode) | pass | `9e87b043` | pass at `9e87b043` |
 | Upgrade from the last published version keeps settings and recent files | not run | | not run |
 | Saved Word files opened in Microsoft Word | not run: Word is not on this Mac | | not run |
 | Printing on paper | not run | | not run |
