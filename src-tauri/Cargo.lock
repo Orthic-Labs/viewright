@@ -4046,9 +4046,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-control"
-version = "0.6.14"
+version = "0.6.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd93e1d87d04308b10a0898f646eb25140cd77bb488efe7986a2dbe3231bef58"
+checksum = "c44a59a14a10dbbbd2fcebb9f071e79af1f7761152b5e5be955f69dbe9542cf4"
 dependencies = [
  "cairo-rs",
  "gdk-sys",
