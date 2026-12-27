@@ -114,6 +114,10 @@ func TestPDFLastPageIsRestoredAfterReopen(t *testing.T) {
 		s.Key("enter")
 		s.Eventually("page 7 shown before closing", 30*time.Second, func() bool { return pdfReadingPage(s) == "7" })
 
+		// Let useViewState.js's 400 ms saveViewState debounce commit to SQLite before an immediate
+		// 0.28 s right-ctl restart terminates the process.
+		time.Sleep(800 * time.Millisecond)
+
 		s.Restart()
 		s.OpenFile(doc)
 		shown := ""

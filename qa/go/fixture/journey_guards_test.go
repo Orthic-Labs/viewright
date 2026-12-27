@@ -165,7 +165,7 @@ func TestJourneyStaticGuardrails(t *testing.T) {
 
 			// 6. Disallow arbitrary time.Sleep in journeys except documented probe/debounce sleeps.
 			if ident, ok := sel.X.(*ast.Ident); ok && ident.Name == "time" && sel.Sel.Name == "Sleep" {
-				if name != "shell_test.go" && name != "markdown_caret_test.go" {
+				if name != "shell_test.go" && name != "markdown_caret_test.go" && name != "pdf_reading_test.go" {
 					t.Errorf("%s:%d: time.Sleep in journey; wait on a named condition with s.Eventually instead", name, pos.Line)
 				}
 			}
