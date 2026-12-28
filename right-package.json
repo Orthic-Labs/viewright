@@ -1,6 +1,7 @@
 {
   "app": "viewright",
-  "provider": "r2-rightapps",
+  "provider": "github-releases",
+  "repository": "Orthic-Labs/viewright",
   "mac": {
     "installer": "ViewRight_universal.dmg",
     "updater": "ViewRight.app.tar.gz",

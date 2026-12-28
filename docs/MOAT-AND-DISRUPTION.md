@@ -96,7 +96,7 @@ Bet 5: The Right Suite can eventually bundle local-first tools under one trust a
 | DOCX quality disappoints | issues cluster around Word fidelity | prioritize round-trip fidelity or narrow public DOCX claims |
 | PDF annotation becomes table stakes | requests cluster around highlight/comment/form workflows | highlight, ink, FreeText and stamp annotations and form filling already ship (`docs/qa/ACCEPTANCE.md`); reflow is not built; do not chase Acrobat prematurely |
 | AI document chat resets expectations | users expect BYOK or local AI over files | consider BYOK/local-first AI only after core app trust is earned |
-| SmartScreen/signing hurts trust | install drop-off or support messages | Windows builds are already signed in the release pipeline (`right-release.config.mjs`); keep signing evidence current |
+| SmartScreen/signing hurts trust | install drop-off or support messages | Windows builds are already signed in the release pipeline (`right-package.json`); keep signing evidence current |
 
 ## Rules For The Moat
 

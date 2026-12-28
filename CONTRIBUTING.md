@@ -27,7 +27,7 @@ The scripts in `package.json`:
 - `pnpm run build` runs `gate build . --workspace src-tauri`.
 - `pnpm run typecheck` runs `tsc --noEmit`.
 - `pnpm run release:truth` runs `scripts/check-release-truth.mjs`.
-- `pnpm run package` runs `right-release package --platform win`; `pnpm run package:mac` runs `right-release package --platform mac`. Use these only for release work.
+- Release packaging is in [docs/SIGNING.md](docs/SIGNING.md).
 
 For a change, run the checks in [README.md](README.md#checks): `pnpm exec tsc --noEmit`, `pnpm exec biome lint <changed files>`, `gate preflight .`, then `gate build . --workspace src-tauri`.
 

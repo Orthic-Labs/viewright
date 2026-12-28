@@ -1,4 +1,4 @@
-//! ViewRight's update host: its product values for the suite's free update service
+//! ViewRight's update host: updates come from the GitHub releases of its public repository
 //! (`rightkit-tauri-shell`, feature `update-free`). Every release is for everyone and no key is sent.
 //! The items earlier licensed builds stored are listed here so that they are removed once.
 
@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rightkit_tauri_shell::host::HostServicesBuilder;
-use rightkit_tauri_shell::update::free::FreeUpdates;
+use rightkit_tauri_shell::update::github::GitHubUpdates;
 
-const UPDATES: FreeUpdates = FreeUpdates {
-    app_key: "viewright",
+const UPDATES: GitHubUpdates = GitHubUpdates {
+    repository: "Orthic-Labs/viewright",
     update_timeout: Duration::from_secs(30),
     retired: &[
         ("cc.viewright.updates", "activation"),
