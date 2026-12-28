@@ -1,0 +1,13 @@
+{
+  "app": "viewright",
+  "provider": "r2-rightapps",
+  "mac": {
+    "installer": "ViewRight_universal.dmg",
+    "updater": "ViewRight.app.tar.gz",
+    "background": "src-tauri/dmg/background.tiff"
+  },
+  "windows": {
+    "installer": "ViewRight_x64-setup.exe",
+    "project": "."
+  }
+}

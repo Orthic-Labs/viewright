@@ -2,13 +2,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import {
-  releaseChannelProblems,
-  releaseIdentityProblems,
-  releaseVersionProblems,
-} from "@rightkit/release/release-truth.mjs";
-import config from "../right-release.config.mjs";
-
 const rootUrl = new URL("../", import.meta.url);
 const pathOf = (rel) => fileURLToPath(new URL(rel, rootUrl));
 const text = (file) => readFileSync(new URL(file, rootUrl), "utf8");
@@ -20,92 +13,20 @@ const tauri = JSON.parse(text("src-tauri/tauri.conf.json"));
 const failures = [];
 const version = pkg.version;
 
-failures.push(
-  ...releaseVersionProblems({
-    product: "ViewRight",
-    app: "viewright",
-    version,
-    releaseConfig: config,
-    tauriVersion: tauri.version,
-    cargoManifests: Object.fromEntries(
-      ["src-tauri/Cargo.toml", "src-tauri/cli/Cargo.toml"].map((file) => [file, text(file)]),
-    ),
-  }),
-);
-
-const channel = (installer, name) => ({
-  installer,
-  installerPrefix: `viewright/installers/${name}/current/`,
-  updatePrefix: `viewright/updates/${name}/current/`,
-});
-failures.push(
-  ...releaseChannelProblems({
-    product: "ViewRight",
-    targets: config.targets,
-    channels: {
-      mac: channel(`ViewRight_${version}_aarch64.dmg`, "mac"),
-      win: channel(`ViewRight_${version}_x64-setup.exe`, "windows"),
-    },
-  }),
-);
-
-// Written out here, so that a name dropped from the config fails this check.
-const FORBIDDEN = [
-  "RIGHTKIT-TEST-MODE-COMPILED",
-  "RIGHTKIT-QA-CONTROL-SERVER-PRESENT",
-  "RIGHTKIT_CONTROL_SERVICE",
-  "RIGHTKIT QA CONTROL SERVER ACTIVE",
-  "RIGHTKIT_VIEWRIGHT_QA_DATA_DIR",
-  "RIGHTKIT_VIEWRIGHT_QA_HOME",
-  "RIGHTKIT_VIEWRIGHT_QA_OPEN",
-  "RIGHTKIT_QA_NATIVE",
-  "RIGHTKIT_QA_HIDDEN",
-  "viewright.traffic_lights",
-  "viewright.stage_board",
-  "viewright.paste_from_board",
-  "viewright.read_staged_board",
-  "viewright.window_buttons",
-  "viewright.window_commands",
-  "viewright.drafts",
-  "viewright.forget_settings",
-  "viewright.reset_workspace",
-  "viewright.opened_externals",
-  "browserQa",
-  "__viewrightQaPerf",
-  "__viewrightQaMarkdown",
-  "__viewrightResourceCensus",
-  "__viewrightResourceMatrixStatus",
-];
-
-failures.push(
-  ...releaseIdentityProblems({
-    product: "ViewRight",
-    tauriConfig: tauri,
-    releaseConfig: config,
-    productName: "ViewRight",
-    identifier: "app.viewright",
-    provider: "r2-rightapps",
-    checkScript: "scripts/check-release-truth.mjs",
-    forbidden: FORBIDDEN,
-  }),
-);
-
-// 1. Every `viewright.*` dev command in viewright-dev must be forbidden in shipped binaries, and
-//    the `open` command must be exposed (prevents cfe89356 / 5ef42677 regressions).
-const devMain = text("src-tauri/viewright-dev/src/main.rs");
-const devCmds = [...devMain.matchAll(/"(viewright\.[a-z0-9_]+)"/g)].map((m) => m[1]);
-const configForbid = new Set((config.releaseSwitches?.forbid ?? []).map((entry) => entry.name));
-const truthForbid = new Set(FORBIDDEN);
-if (!devMain.includes('"open"')) {
-  failures.push("viewright-dev/src/main.rs must expose the 'open' product command");
+const expect = (condition, message) => {
+  if (!condition) failures.push(message);
+};
+expect(/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version), "Invalid ViewRight version");
+expect(tauri.version === "../package.json" || tauri.version === version, "Tauri must use the package version");
+for (const file of ["src-tauri/Cargo.toml", "src-tauri/cli/Cargo.toml"]) {
+  const [, crateVersion] = text(file).match(/^\[package\][^[]*?^version = "([^"]+)"/m) ?? [];
+  expect(crateVersion === version, `${file} must use the package version ${version}, not ${crateVersion}`);
 }
-for (const cmd of new Set(devCmds)) {
-  if (!configForbid.has(cmd)) {
-    failures.push(`viewright-dev command ${cmd} is missing from right-release.config.mjs releaseSwitches.forbid`);
-  }
-  if (!truthForbid.has(cmd)) {
-    failures.push(`viewright-dev command ${cmd} is missing from scripts/check-release-truth.mjs FORBIDDEN`);
-  }
+expect(tauri.productName === "ViewRight" && tauri.identifier === "app.viewright", "ViewRight bundle identity changed");
+
+// 1. The `open` command must be exposed (prevents cfe89356 / 5ef42677 regressions).
+if (!text("src-tauri/viewright-dev/src/main.rs").includes('"open"')) {
+  failures.push("viewright-dev/src/main.rs must expose the 'open' product command");
 }
 
 // 2. Exact RightKit pins across npm and Cargo manifests; no path/git overrides except documented

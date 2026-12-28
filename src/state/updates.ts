@@ -3,7 +3,7 @@ import { createUpdateFlow } from "@rightkit/app-update/native";
 import { isMac } from "@rightkit/document-core/platform";
 import { logError } from "@rightkit/document-core/state/diagnostics";
 
-/** Where the manual download finds the installers: the keys right-release.config.mjs publishes them under. */
+/** Where the manual download finds the installers: the names right-package.json publishes them under. */
 export const INSTALLER_PATHS = {
   macos: "mac/current/ViewRight_universal.dmg",
   windows: "windows/current/ViewRight_x64-setup.exe",

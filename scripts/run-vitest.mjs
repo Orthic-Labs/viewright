@@ -1,4 +1,4 @@
-// Run Vitest with NODE_ENV=test even when invoked from `right-release build-app` (which sets
+// Run Vitest with NODE_ENV=test even when the caller is a release build (which sets
 // NODE_ENV=production, stripping React.act from react/cjs/react.production.js).
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";

@@ -75,7 +75,6 @@ impl QaApp for ViewRight {
 }
 
 /// Product commands exposed by `viewright-dev` through `rightkit-control`.
-/// Every `viewright.*` entry must also appear in `right-release.config.mjs` `releaseSwitches.forbid`.
 const CMD_OPEN: &str = "open";
 const CMD_WINDOW_BUTTONS: &str = "viewright.window_buttons";
 const CMD_WINDOW_COMMANDS: &str = "viewright.window_commands";
