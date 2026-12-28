@@ -28,17 +28,17 @@ Resolve workspace paths from `/Volumes/D/claude` or `D:\claude`. Read matching r
 
 ## Builds and release
 - Run Rust/Go locks, fetches, preflight, compiles & tests only via Go `gate` (`gate lock|fetch|preflight|build|ci|remote`), never raw `cargo` or retired wrappers.
-- Keep `gate standard` green via native discovery & minimal `.gate.toml` overrides (`gate.json` is retired).
+- Keep `gate standard` green via native discovery & minimal `.gate.toml` overrides & run the app's own checks in preflight as `[[check]]` (OD-48).
 - Keep signing, notarization, SBOM, provenance, manifests & installers in `@rightkit/release` (`github-releases` public, `r2` private), never in apps.
 - Install Legion & Gate only from published releases (L12); sign every locally installed binary with a stable identity (`6KLGD3LLKF` on Mac, `right-release sign-windows` on Windows) & verify its signature; the Windows `<app>-dev` runs unsigned in place.
 - Build requested shared capabilities in `rightkit/` while keeping app-specific copy, theme, screens & composition in the app; never widen a local task into a shared migration.
 - Execute needed `rightkit/` edits, tool enrollments, PRs & publishes directly unless an assigned RightKit coordinator on Pulse serializes concurrent `main` work.
-- Build, test & publish apps locally on the Mac or Dell; run CI for an app only when Adrian requests it, after a local compile unless the machine is busy with other builds.
-- Build & test RightKit locally when the machine is free, where the cache is warm; when it is busy with app builds use RightKit CI or a cloud chat on Linux, whichever is faster, & never wait in line behind apps (OD-35).
+- Build, test & publish apps locally on the Mac or Dell, Linux parts in Dell WSL & the Mac VM (OD-46); run CI for an app only when Adrian requests it, after a local compile unless the machine is busy with builds.
+- Build & test RightKit locally when the machine is free; when it is busy with app builds use RightKit CI or a cloud chat on Linux, whichever is faster, & never wait behind apps (OD-35).
 - Build, test & publish only the packages named.
 - Publish a named RightKit package under Adrian's standing approval (K1, O23); release an app only when Adrian asks for that release.
 - Test what changed once, then run the full gate once before delivery; never re-run a passing check on unchanged code, run full builds per edit, or benchmark outside performance work.
-- Write each regression test at the lowest layer that can reproduce the bug, run it first on the warm local cache & add an in-app journey when the bug depends on wiring, packaging, OS behavior or what the user sees: unit tests for rules, integration tests for pieces that must agree, a few critical journeys on the real app with real data; test no mocks or implementation details, use made-up data only below journeys, never call a feature working on unit tests alone & delete a test only if it protects no distinct behavior (OD-44; `rightkit/docs/E2E-TESTING-STANDARD.md` D7-D9).
+- Write each regression test at the lowest layer that can reproduce the bug, run it first on the warm local cache & add an in-app journey when the bug depends on wiring, packaging, OS behavior or what the user sees: unit tests for rules, integration tests for pieces that must agree, a few critical journeys on the real app with real data; test no mocks or implementation details, use made-up data only below journeys (no check refuses it, OD-47), never call a feature working on unit tests alone & delete a test only if it protects no distinct behavior (OD-44; `rightkit/docs/E2E-TESTING-STANDARD.md` D7-D9).
 - Trace failures to root cause without mocks or test weakening; fix every in-scope error a build lists before building again, record unrelated failures without repo sweeps & send gate bugs to the gate owner with the log.
 
 ## QA
@@ -59,7 +59,7 @@ Resolve workspace paths from `/Volumes/D/claude` or `D:\claude`. Read matching r
 - Use worktrees only for a swarm, never to build; whoever merges its branches builds there & removes the worktrees in that same piece of work, once they hold nothing unmerged (OD-21).
 - Write code & do routine work yourself; use lower-cost agents only for independent slices whose result you can check, never where a mistake could pass the checks.
 - Treat another agent's objection as a claim to check: fix it if it holds, or cite the line that disproves it & finish.
-- Read files and repo state before asking; message chats only through Pulse chat (`/Applications/Pulse.app/Contents/Helpers/pulse chat peers|send|reply`), never native agent lists.
+- Read files & repo state before asking; message chats only through Pulse chat (`/Applications/Pulse.app/Contents/Helpers/pulse chat peers|send|reply`), never native agent lists.
 - Create chats or GitHub issues only when the request needs them.
 - Give each commit a body with the problem, change & checks (typo fixes excepted) & any plan, ADR, contract or decision it follows.
 - ETA: agentic critical-path wall clock only; forbid human/engineer days, ranges, & serial lane sums.
@@ -71,11 +71,11 @@ Resolve workspace paths from `/Volumes/D/claude` or `D:\claude`. Read matching r
 - Keep chat output to one or two short lines; details go to the watchdog by Pulse & to status files. When Adrian writes in that chat, answer Adrian there: answer first, brief, include exact evidence & the next step, times as `HH:MM IST`; deliver reports as Markdown.
 
 ## Machines and access
-- Develop under `/Volumes/D/claude` or `D:\claude` with no symlinks, write scratch output under `/Volumes/D/scratch` or `D:\scratch`, and keep `/Volumes/E` off limits.
+- Develop in the workspace with no symlinks, write scratch under `/Volumes/D/scratch` or `D:\scratch` & keep `/Volumes/E` off limits.
 - In a cloud container, work in the checkout you were given & report steps that need Pulse, signing, the Mac or the Dell as not run.
-- Use `pnpm exec` in pnpm repositories (never `npm` or `npx`), `gate doctor` for machine health, `win "<cmd>"` from Mac, and `ssh mac "<cmd>"` from Windows without visible consoles.
+- Use `pnpm exec` in pnpm repositories (never `npm` or `npx`), `gate doctor` for machine health, `win "<cmd>"` from Mac & `ssh mac "<cmd>"` from Windows without visible consoles.
 - Never print or inspect credentials.
-- Edit shared rules in `docs/agent-rules/` & overlays in `<repo>/docs/agent-rules.md`, then run `python3 tools/agent-rules/manage.py sync && python3 tools/agent-rules/manage.py check` from workspace root.
+- Edit shared rules in `docs/agent-rules/` & overlays in `<repo>/docs/agent-rules.md`, then run `python3 tools/agent-rules/manage.py sync` then `check` from workspace root.
 
 # ViewRight Rules
 
@@ -94,10 +94,9 @@ Keep product scope, release state, and open fidelity gaps explicit.
 ## Commands
 - Run `pnpm exec tsc --noEmit` & `pnpm exec biome lint <changed files>` for frontend changes; fix the errors your change adds & report older ones.
 - Run `gate preflight .`, then `gate build . --workspace src-tauri` for broad verification; it also builds the frontend.
-- The `pnpm` build script calls Go `gate`; the package scripts call `right-release package`. Publishing has no script.
+- The `pnpm` build script calls Go `gate`; `gate build . --to package --workspace src-tauri` stores the unsigned app, which RightKit's `right-package` signs & packs from `right-package.json`. Publishing has no script.
 - Run UI QA as the Go journeys in `qa/go/journeys` against `viewright-dev` (`docs/TESTING.md`, "Journeys"); QA code is written in Go only.
 - Run the `formats` & `docx_ink` journeys for DOCX work.
-- Run `pnpm exec right-release doctor --platform win` before Windows release work.
 
 ## Locked invariants
 - Keep the product view-first and let feature docs own exact format capabilities.
@@ -106,8 +105,7 @@ Keep product scope, release state, and open fidelity gaps explicit.
 - Keep Source Serif 4 as a user-selectable font even when it is not default.
 - Keep the production marketing site in RightSites rather than this repository.
 - Keep standalone Cloudflare functions thin and grant them no new licensing authority.
-- Keep `distribution.provider: "r2-rightapps"`; publish ViewRight only to stable R2 objects plus RightApps through configured `right-release publish-update`; never use `right-release upload`, GitHub Releases, or Git-origin destination inference.
-- Before ViewRight publication, require configured publisher input hashes to match requested seal, then verify live R2 bytes and RightApps version/tier after publication.
+- Publish ViewRight only to the GitHub Releases of `Orthic-Labs/viewright` with RightKit's `right-upload`, & verify the release's files after publication (Adrian, 2026-12-27).
 - Keep routine UI QA hidden.
 - Separate source verification from installed native and document-fidelity acceptance.
 

@@ -49,7 +49,7 @@ dirs = "7.0.0"
 # Panic capture: the shared hook hands each redacted report to ViewRight's diagnostics log.
 rightkit-crash = { version = "=0.4.7", default-features = false, features = ["window-errors"] }
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
-rightkit-tauri-shell = { version = "=0.9.8", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "update", "update-free"] }
+rightkit-tauri-shell = { version = "=0.9.9", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "update", "update-free"] }
 rightkit-logs = "=0.4.9"
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
 # local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).

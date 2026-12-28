@@ -6,8 +6,8 @@
 !define RK_TEXT_PRESERVE_FAILED "ViewRight could not preserve its open documents, so setup stopped without replacing the installed app."
 !define RK_TEXT_CLOSE_APP "Close ViewRight, then click Retry. Cancel leaves the installed app unchanged."
 !define RK_TEXT_FILE_IN_USE "Windows still has ViewRight's program file in use. Wait a moment, then click Retry."
-!include "${__FILEDIR__}\..\..\node_modules\@rightkit\release\templates\nsis-preserve-documents.nsh"
-!include "${__FILEDIR__}\..\..\node_modules\@rightkit\release\templates\nsis-file-type-icons.nsh"
+!include "$%RIGHT_PACKAGE_TEMPLATES%\nsis-preserve-documents.nsh"
+!include "$%RIGHT_PACKAGE_TEMPLATES%\nsis-file-type-icons.nsh"
 
 !macro RK_APP_POSTINSTALL
   !insertmacro RK_FILE_TYPE_ICON "ViewRight Markdown Document" "viewright-markdown.ico"

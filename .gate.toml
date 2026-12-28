@@ -1,8 +1,24 @@
 # ViewRight: exceptions to the gate's native discovery.
 
 [workspace.src-tauri]
-# tauri.conf.json bundles `viewright-cli`, which the release tool builds and stages first.
+# tauri.conf.json bundles `viewright-cli`, so the package steps build it first.
 clear_tauri_bundle = true
+# The unsigned app. right-package (RightKit) signs and packs what Gate stores here; right-package.json is its settings.
+# 10.13 is Tauri's own oldest macOS: with another value Cargo would compile the shared C code twice.
+package = [
+  { systems = ["macos"], outputs = ["app/ViewRight.app"], cmd = """
+set -e
+T=aarch64-apple-darwin
+pnpm --dir .. exec tsc
+pnpm --dir .. exec vite build
+MACOSX_DEPLOYMENT_TARGET=10.13 cargo build --release --locked -p viewright-cli --target $T
+mkdir -p binaries "$GATE_TARGET_DIR/app"
+cp "$CARGO_TARGET_DIR/$T/release/viewright-cli" binaries/viewright-cli-$T
+pnpm --dir .. exec tauri build --target $T --bundles app --no-sign --config '{"bundle":{"createUpdaterArtifacts":false,"macOS":{"signingIdentity":null}}}' -- --locked
+ditto "$CARGO_TARGET_DIR/$T/release/bundle/macos/ViewRight.app" "$GATE_TARGET_DIR/app/ViewRight.app"
+""" },
+  { systems = ["windows"], outputs = ["app/viewright.exe", "app/viewright-cli.exe"], cmd = "pnpm --dir .. exec tsc && pnpm --dir .. exec vite build && cargo build --release --locked -p viewright-cli --target x86_64-pc-windows-msvc && (if not exist binaries mkdir binaries) && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\viewright-cli.exe\" binaries\\viewright-cli-x86_64-pc-windows-msvc.exe && pnpm --dir .. exec tauri build --no-bundle --target x86_64-pc-windows-msvc -- --locked && (if not exist \"%GATE_TARGET_DIR%\\app\" mkdir \"%GATE_TARGET_DIR%\\app\") && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\viewright.exe\" \"%GATE_TARGET_DIR%\\app\" && copy /y \"%CARGO_TARGET_DIR%\\x86_64-pc-windows-msvc\\release\\viewright-cli.exe\" \"%GATE_TARGET_DIR%\\app\"" },
+]
 
 [workspace.viewright-dev]
 clear_tauri_bundle = true

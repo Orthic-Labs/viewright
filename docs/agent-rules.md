@@ -15,10 +15,9 @@ Keep product scope, release state, and open fidelity gaps explicit.
 ## Commands
 - Run `pnpm exec tsc --noEmit` & `pnpm exec biome lint <changed files>` for frontend changes; fix the errors your change adds & report older ones.
 - Run `gate preflight .`, then `gate build . --workspace src-tauri` for broad verification; it also builds the frontend.
-- The `pnpm` build script calls Go `gate`; the package scripts call `right-release package`. Publishing has no script.
+- The `pnpm` build script calls Go `gate`; `gate build . --to package --workspace src-tauri` stores the unsigned app, which RightKit's `right-package` signs & packs from `right-package.json`. Publishing has no script.
 - Run UI QA as the Go journeys in `qa/go/journeys` against `viewright-dev` (`docs/TESTING.md`, "Journeys"); QA code is written in Go only.
 - Run the `formats` & `docx_ink` journeys for DOCX work.
-- Run `pnpm exec right-release doctor --platform win` before Windows release work.
 
 ## Locked invariants
 - Keep the product view-first and let feature docs own exact format capabilities.
@@ -27,8 +26,7 @@ Keep product scope, release state, and open fidelity gaps explicit.
 - Keep Source Serif 4 as a user-selectable font even when it is not default.
 - Keep the production marketing site in RightSites rather than this repository.
 - Keep standalone Cloudflare functions thin and grant them no new licensing authority.
-- Keep `distribution.provider: "r2-rightapps"`; publish ViewRight only to stable R2 objects plus RightApps through configured `right-release publish-update`; never use `right-release upload`, GitHub Releases, or Git-origin destination inference.
-- Before ViewRight publication, require configured publisher input hashes to match requested seal, then verify live R2 bytes and RightApps version/tier after publication.
+- Publish ViewRight only to the GitHub Releases of `Orthic-Labs/viewright` with RightKit's `right-upload`, & verify the release's files after publication (Adrian, 2026-12-27).
 - Keep routine UI QA hidden.
 - Separate source verification from installed native and document-fidelity acceptance.
 
