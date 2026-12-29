@@ -6,9 +6,9 @@ English · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/RE
 
 ![ViewRight: one window, every document](docs/launch/assets/viewright-banner.png)
 
-[Website](https://viewright.cc) · [Download](https://viewright.cc/downloads/) · [Features in detail](docs/FEATURES.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[Website](https://viewright.cc) · [Download](https://viewright.cc/downloads/) · [GitHub Releases](https://github.com/Orthic-Labs/viewright/releases/latest) · [Features in detail](docs/FEATURES.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-The table below describes version 0.1.169.
+The table below describes version 0.1.170.
 
 ## What it opens
 
@@ -49,10 +49,17 @@ The app uses the network only for:
 
 ## Install
 
-Download from [viewright.cc/downloads](https://viewright.cc/downloads/). The page gives each installer's version and SHA-256.
+Download installers from [GitHub Releases](https://github.com/Orthic-Labs/viewright/releases/latest) or [viewright.cc/downloads](https://viewright.cc/downloads/). Each release publishes signed installers and SHA-256 checksums.
 
-- **Windows:** x64 installer for Windows 10 and 11, Authenticode-signed.
-- **macOS:** Apple silicon (`aarch64`) DMG, Developer ID signed and notarized (Intel macOS builds are currently deferred).
+- **macOS (Homebrew):**
+
+  ```bash
+  brew install --cask orthic-labs/tap/viewright
+  ```
+
+  Installs `ViewRight.app` and links `viewright-cli` onto your `PATH`. Upgrade with `brew upgrade --cask viewright`.
+- **macOS (DMG):** Apple silicon (`aarch64`) DMG (`ViewRight_aarch64.dmg`), Developer ID signed and notarized (Intel macOS builds are currently deferred).
+- **Windows:** x64 NSIS installer (`ViewRight_x64-setup.exe`) for Windows 10 and 11, Authenticode-signed. Adds `viewright-cli` to your user `PATH` on install and removes it on uninstall.
 
 ## Free and open source
 
