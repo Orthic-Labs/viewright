@@ -1,22 +1,27 @@
 # ViewRight state
 
-Updated 27 December 2026. This page says what is true today. Open work lives in [GitHub issues](https://github.com/Orthic-Labs/viewright/issues). Older entries are in git: `git show 6d6e9262:state.md`.
+Updated 29 December 2026. This page says what is true today. Open work lives in [GitHub issues](https://github.com/Orthic-Labs/viewright/issues). Older entries are in git: `git show 6d6e9262:state.md`.
 
 ## Now
 
-- Source and live release are `0.1.169` (`0ae03682`) on `Orthic-Labs/viewright` `main` (Apache-2.0 open source, free, updates included; legacy licensing removed).
-- Customers receive macOS Apple silicon `0.1.169` and Windows x64 `0.1.169` via R2 + RightApps (`--tier patch`, verified live 27 December 2026).
-- The document workspace and most native logic now live in published RightKit packages (`rightkit-tauri-shell@0.9.8`, `@rightkit/document-workspace@0.4.5`, `@rightkit/html-editor@0.3.8`, `rightkit-control@0.6.15`, `rightkit-qa-host@0.1.5`, `@rightkit/release@0.6.120-rc.56`, `rightkit-pdf@0.4.0`, `rightkit-docs@0.1.11`, `rightkit-document-workspace@0.4.2`). This repository keeps what makes the app ViewRight: startup, settings pages, update wiring, file grants, native windows, installers and legal text. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- **All 5 workspaces build and pass checks on Mac and Windows (`0ae03682`)**, `pnpm audit --prod` passes (0 vulns), `cargo-audit` passes (0 vulns, 11 allowed warnings), and `right-release doctor` passes on both Mac and Windows.
-- **Journeys (`qa/go/journeys` via `rightctl.Suite` + `viewright-dev`, 67 total):**
-  - **Mac (`0ae03682`):** `63/63` non-clipboard journeys **pass** in one `Suite` run (`395 s`, `0` failures; 4 clipboard journeys `not run` without `VIEWRIGHT_QA_CLIPBOARD=1`), plus `30/30` `TestHTMLWebLinkDoesNotNavigateAppWindow` **pass**.
-  - **Windows (`b603b1a7`–`0ae03682`, `rkqa` hidden desktop):** `63/63` non-clipboard journeys **pass** (`529.45 s`, `b603b1a7`) and `7/7` smoke (`83.74 s`, `0ae03682`) with `new on the user's desktop: none`; dark & light first-run legal-gate controls visually verified; 4 clipboard journeys `not run` on `0.1.169`.
+- Source and live release are `0.1.170` (`5700c759`, PR `#411`) on `Orthic-Labs/viewright` `main` (Apache-2.0 open source, free, updates included; legacy licensing removed).
+- Public installers and updater manifest live on [GitHub Releases (`v0.1.170`)](https://github.com/Orthic-Labs/viewright/releases/tag/v0.1.170) (`ViewRight_aarch64.dmg`, `ViewRight.app.tar.gz`, `ViewRight_x64-setup.exe`, `latest.json` with `darwin-aarch64` and `windows-x86_64` minisign signatures) and on Homebrew (`brew install --cask orthic-labs/tap/viewright`, `Orthic-Labs/homebrew-tap`).
+- **Two CI workflows are live on `Orthic-Labs/viewright`:**
+  - `.github/workflows/dev-qa.yml` (`pull_request` / `workflow_dispatch`): builds unsigned `viewright-dev` + `right-ctl` + Go journeys on `macos-26` and `windows-2025`, runs frontend checks/tests, `go vet`, `go test ./functions ./fixture`, all E2E journeys + RSS memory soak (`TestMemorySoakDoesNotLeakAcrossDocumentCycles`), and uploads workflow artifacts only (never Releases).
+  - `.github/workflows/build-release.yml` (`workflow_dispatch` on `main`): builds shipped `viewright` + `viewright-cli` without the QA harness, scans binaries for QA markers, and uploads `built-mac.tar.gz` / `built-windows.tar.gz` to draft release `built-<full-sha>` for `bogusyogi/rightkit/.github/workflows/release-app.yml`.
+- **CI & release verification (`v0.1.170`, `5700c759`):**
+  - `Dev QA` CI run `52454324334`: `mac` `66/66` pass (`2` AppKit non-key-window `Cmd+C/V` clipboard tests reported `not run` on headless `macos-26`), `windows` `68/68` pass.
+  - Memory soak receipts (`Dev QA` run `52438006645` / `498b3ec3`): Mac peak PDF RSS `134.0 MiB` (`-1.1 MiB` growth); Windows peak PDF RSS `747.0 MiB` (host `+0.1 MiB`, tree `+18.6 MiB`); both under the `1 GiB` ceiling.
+  - `Build Clean Release` run `52461600107`: pass (`mac` + `windows`). RightKit macOS sign/notarize/upload run `52465124181`: pass; Windows signed and uploaded on Dell.
+  - **Installed end-to-end verification (`v0.1.169 -> v0.1.170`):**
+    - **macOS:** clean remove, direct DMG install (`0.1.169`), `brew install --cask orthic-labs/tap/viewright`, `brew upgrade --cask viewright` (`0.1.170`), `codesign` / `spctl` (`Notarized Developer ID`, `6KLGD3LLKF`), `viewright-cli --version` (`0.1.170`) all pass. Automated UI click of `Install & relaunch` inside shipped macOS app was blocked by macOS Accessibility TCC (`AXIsProcessTrusted: false`).
+    - **Windows (Dell):** clean remove, fresh `v0.1.169` install, live in-app update (`0.1.169 -> 0.1.170` via GitHub Releases `latest.json`, `18s`), `Authenticode: Valid`, `viewright-cli --version` (`0.1.170`) on user `PATH` in fresh `cmd`/PowerShell, clean uninstall removing both binaries and `%LOCALAPPDATA%\ViewRight` from user `PATH`, clean reinstall from public `ViewRight_x64-setup.exe`, and `winget validate` on `OrthicLabs.ViewRight` `0.1.170` manifests all pass (`winget-pkgs` submission blocked on Microsoft CLA).
 
 ## Next, in this order
 
-1. Run installed-app QA on the published `0.1.169` Mac DMG and Windows NSIS installer and verify the 4 clipboard journeys when machines are idle.
-2. Update `viewright.cc` in RightSites to link to `Orthic-Labs/viewright` and remove retired checkout links.
-3. Track one-command install (`#386`: Homebrew / `irm | iex` / `curl | sh`) once `@rightkit/release` ships channel generation.
+1. Complete RightKit suite-QA migration (Slice S12, coordinated with `qaboss`) and shared RightKit pin refresh (`rightkit-tauri-shell 0.10.0`, `rightkit-qa-host 0.2.0`).
+2. Fix `#410` (Windows `<5s` `localStorage` draft flush loss on hard stop) and `#412` (PDF restored page drift `7 -> 4` across startup resize) in `@rightkit/document-workspace`.
+3. Submit validated `OrthicLabs.ViewRight` winget manifests after Adrian signs Microsoft's `winget-pkgs` CLA (`#386`).
 
 ## Rules for the next release
 
@@ -24,22 +29,24 @@ Updated 27 December 2026. This page says what is true today. Open work lives in 
 - Do not open 0.1.166 on a computer whose `%APPDATA%\ViewRight` holds a signing key, such as the Dell: its first launch copies that whole folder. Keep updater keys outside `%APPDATA%\ViewRight`.
 - An app version is sealed to one commit once it is packaged. 0.1.166 is used up.
 - **Packaging scope (27 Dec 2026):** Apple silicon (`aarch64-apple-darwin`) only for this macOS release (Intel macOS deferred per Adrian's decision); Windows `x86_64-pc-windows-msvc` NSIS installer.
-- **Journeys:** 66 Go tests in `qa/go/journeys` drive signed release-profile `viewright-dev` through `rightctl.Suite` (`docs/TESTING.md`).
+- **Journeys:** 68 Go tests in `qa/go/journeys` (including `TestMemorySoakDoesNotLeakAcrossDocumentCycles`) drive `viewright-dev` through `rightctl.Suite` (`docs/TESTING.md`).
 
 ## Known limits
 
 - The 18 audit findings kept on purpose, with reasons: [docs/audit/2026-12-23-release-audit-leftovers.md](docs/audit/2026-12-23-release-audit-leftovers.md).
 - What each format can and cannot do: [docs/FEATURES.md](docs/FEATURES.md).
 - ViewRight is free, updates included (25 December 2026); legacy licensing code is removed on `main`.
-- Installed PDF memory is not proven to stay below 1 GiB (#62).
+- Installed PDF memory is not yet re-measured on the signed release binary with heavy real PDFs + accurate Vision OCR (`#62`; CI dev-build 50-page soak peaks at `134.0 MiB` Mac / `747.0 MiB` Windows).
 - Files saved by the current Word editor have not been opened in Microsoft Word.
 
 ## Release records
 
 | Version | Platform | Date | Commit | SHA-256 | Published |
 |---|---|---|---|---|---|
-| 0.1.169 | macOS DMG (`aarch64`) | 27 Dec 2026 | `0ae03682` | `aa1c0edd1e1501478d9bcfe675d8d7f865ad33751f835361bb65f9814097349a` | Yes, live now |
-| 0.1.169 | Windows installer (`x64`) | 27 Dec 2026 | `0ae03682` | `9f679e37a15fcaccb13708e726fe44b9d69db6ac2e6cc631fb30b97b5f73c7f8` | Yes, live now |
+| 0.1.170 | macOS DMG (`aarch64`) | 29 Dec 2026 | `5700c759` | `5e5f7ef7fd632de1f738f7469fe8748a17a8662d77e33a3f764a0dc177c5556f` | Yes, live now (GitHub Releases + Homebrew) |
+| 0.1.170 | Windows installer (`x64`) | 29 Dec 2026 | `5700c759` | `0246d16ef3c0abe930f48af44f319e5faeef219fc733f1641bc1550f0c45b9b8` | Yes, live now (GitHub Releases) |
+| 0.1.169 | macOS DMG (`aarch64`) | 29 Dec 2026 | `8334d7f3` | GitHub Releases `v0.1.169` | Yes, replaced by `0.1.170` |
+| 0.1.169 | Windows installer (`x64`) | 29 Dec 2026 | `8334d7f3` | GitHub Releases `v0.1.169` | Yes, replaced by `0.1.170` |
 | 0.1.166 | macOS DMG | 23 Dec 2026 | `9e87b043` | `93ae483d3b4ce7ee3ddd7df215fa8bca3ce8f9f9c252257af915a9f457e563df` | No |
 | 0.1.166 | Windows installer | 23 Dec 2026 | `9e87b043` | `941d8f552c229ec43a68f3b269675cc0bcf60f74b838947b7edc18b856b179ef` | No |
 | 0.1.123 | macOS | 19 Sep 2026 | `c9034ccb` | not recorded here | Yes, live now |
