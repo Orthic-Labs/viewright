@@ -3,7 +3,7 @@
   "provider": "github-releases",
   "repository": "Orthic-Labs/viewright",
   "mac": {
-    "installer": "ViewRight_universal.dmg",
+    "installer": "ViewRight_aarch64.dmg",
     "updater": "ViewRight.app.tar.gz",
     "background": "src-tauri/dmg/background.tiff"
   },

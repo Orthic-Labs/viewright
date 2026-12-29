@@ -124,28 +124,33 @@ jobs:
             --root "$RUNNER_TEMP/tools"
 
       - name: Build unsigned viewright-dev (QA harness)
+        env:
+          TAURI_CONFIG: '{"bundle":{"externalBin":null,"resources":null}}'
         run: |
           set -euo pipefail
           if [ "$SYSTEM" = "mac" ]; then
             MACOSX_DEPLOYMENT_TARGET=10.13 cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p viewright-dev
             DEV_BIN="$CARGO_TARGET_DIR/release/viewright-dev"
             CTL_BIN="$RUNNER_TEMP/tools/bin/right-ctl"
-            EVIDENCE_DIR="$(cd "$GITHUB_WORKSPACE/.." && pwd)/vr-qa-evidence-$SYSTEM"
+            EVIDENCE_DIR="$RUNNER_TEMP/vr-qa-evidence-$SYSTEM"
+            EVIDENCE_POSIX="$EVIDENCE_DIR"
             JOURNEYS_BIN="$RUNNER_TEMP/viewright-journeys"
           else
             cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p viewright-dev
             DEV_BIN="$(cygpath -w "$CARGO_TARGET_DIR/release/viewright-dev.exe")"
             CTL_BIN="$(cygpath -w "$RUNNER_TEMP/tools/bin/right-ctl.exe")"
-            EVIDENCE_DIR="$(cygpath -w "$GITHUB_WORKSPACE/../vr-qa-evidence-$SYSTEM")"
-            JOURNEYS_BIN="$RUNNER_TEMP/viewright-journeys.exe"
+            EVIDENCE_POSIX="$(cygpath -u "$RUNNER_TEMP")/vr-qa-evidence-$SYSTEM"
+            EVIDENCE_DIR="$(cygpath -w "$EVIDENCE_POSIX")"
+            JOURNEYS_BIN="$(cygpath -m "$RUNNER_TEMP/viewright-journeys.exe")"
           fi
-          mkdir -p "$GITHUB_WORKSPACE/../vr-qa-evidence-$SYSTEM"
+          mkdir -p "$EVIDENCE_POSIX"
           test -f "$DEV_BIN"
           test -f "$CTL_BIN"
           {
             echo "VIEWRIGHT_QA_BIN=$DEV_BIN"
             echo "VIEWRIGHT_QA_RIGHT_CTL=$CTL_BIN"
             echo "VIEWRIGHT_QA_EVIDENCE=$EVIDENCE_DIR"
+            echo "EVIDENCE_POSIX=$EVIDENCE_POSIX"
             echo "JOURNEYS_BIN=$JOURNEYS_BIN"
           } >> "$GITHUB_ENV"
 
@@ -184,7 +189,6 @@ jobs:
           JOURNEYS_FILTER: ${{ inputs.journeys_filter || '' }}
         run: |
           set -euo pipefail
-          EVIDENCE_POSIX="$GITHUB_WORKSPACE/../vr-qa-evidence-$SYSTEM"
           args=(-test.v -test.timeout 0)
           if [ -n "$JOURNEYS_FILTER" ]; then
             args+=(-test.run "$JOURNEYS_FILTER")
@@ -204,7 +208,6 @@ jobs:
           VIEWRIGHT_QA_SOAK_CYCLES: ${{ inputs.soak_cycles || '5' }}
         run: |
           set -euo pipefail
-          EVIDENCE_POSIX="$GITHUB_WORKSPACE/../vr-qa-evidence-$SYSTEM"
           set +e
           "$JOURNEYS_BIN" -test.v -test.timeout 0 -test.run '^TestMemorySoakDoesNotLeakAcrossDocumentCycles$' \
             2>&1 | tee "$EVIDENCE_POSIX/memory-soak.log"
@@ -217,7 +220,6 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          EVIDENCE_POSIX="$GITHUB_WORKSPACE/../vr-qa-evidence-$SYSTEM"
           {
             echo "## ViewRight Dev QA ($SYSTEM)"
             echo ""
@@ -230,15 +232,15 @@ jobs:
             echo "- Real hardware GPU/Metal/Direct3D compositing: **NOT RUN** (verified on Mac & Dell)"
             echo "- Paste to external apps & printing on paper: **NOT RUN** (verified on Mac & Dell)"
             echo ""
-            SOAK_MD="$EVIDENCE_POSIX/TestMemorySoakDoesNotLeakAcrossDocumentCycles/memory-soak.md"
-            if [ -f "$SOAK_MD" ]; then
+            SOAK_MD="${EVIDENCE_POSIX:-}/TestMemorySoakDoesNotLeakAcrossDocumentCycles/memory-soak.md"
+            if [ -n "${EVIDENCE_POSIX:-}" ] && [ -f "$SOAK_MD" ]; then
               cat "$SOAK_MD"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload downloadable unsigned viewright-dev artifact
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: viewright-dev-${{ matrix.system }}
           path: ${{ runner.temp }}/dev-bundle
@@ -247,9 +249,9 @@ jobs:
 
       - name: Upload QA logs, memory report, and failure screenshots
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: viewright-qa-evidence-${{ matrix.system }}
-          path: ${{ github.workspace }}/../vr-qa-evidence-${{ matrix.system }}
+          path: ${{ runner.temp }}/vr-qa-evidence-${{ matrix.system }}
           retention-days: 5
           if-no-files-found: ignore

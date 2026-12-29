@@ -52,7 +52,6 @@ jobs:
           set -euo pipefail
           COMMIT="${INPUT_COMMIT:-$FALLBACK_COMMIT}"
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit must be a 40-char lowercase SHA, got '$COMMIT'"; exit 1; }
-          git fetch origin main --depth=0 || true
           if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
             echo "::error::commit $COMMIT is not on origin/main; clean releases build from main only"
             exit 1
@@ -158,24 +157,29 @@ jobs:
         if: ${{ matrix.system == 'windows' }}
         run: |
           set -euo pipefail
+          RUNNER_TEMP_POSIX="$(cygpath -u "$RUNNER_TEMP")"
           T=x86_64-pc-windows-msvc
           cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p viewright-cli --target "$T"
           mkdir -p src-tauri/binaries
           cp "$CARGO_TARGET_DIR/$T/release/viewright-cli.exe" "src-tauri/binaries/viewright-cli-$T.exe"
           pnpm exec tauri build --no-bundle --target "$T" -- --locked
           EXE="$CARGO_TARGET_DIR/$T/release/viewright.exe"
+          CLI="src-tauri/binaries/viewright-cli-$T.exe"
           test -f "$EXE"
-          if grep -aFq "RIGHTKIT-QA-CONTROL-SERVER-PRESENT" "$EXE" || grep -aFq "RIGHTKIT-PRIVATE-DEV-ENTRY-PRESENT" "$EXE"; then
-            echo "::error::QA marker detected in shipped Windows binary"
-            exit 1
-          fi
-          STAGE="$RUNNER_TEMP/stage-windows"
+          test -f "$CLI"
+          for bin in "$EXE" "$CLI"; do
+            if grep -aFq "RIGHTKIT-QA-CONTROL-SERVER-PRESENT" "$bin" || grep -aFq "RIGHTKIT-PRIVATE-DEV-ENTRY-PRESENT" "$bin"; then
+              echo "::error::QA marker detected in shipped Windows binary: $bin"
+              exit 1
+            fi
+          done
+          STAGE="$RUNNER_TEMP_POSIX/stage-windows"
           rm -rf "$STAGE"
           mkdir -p "$STAGE/src-tauri/binaries"
           cp "$EXE" "$STAGE/viewright.exe"
-          cp "src-tauri/binaries/viewright-cli-$T.exe" "$STAGE/src-tauri/binaries/viewright-cli-$T.exe"
-          tar -czf "$RUNNER_TEMP/built-windows.tar.gz" -C "$STAGE" viewright.exe "src-tauri/binaries/viewright-cli-$T.exe"
-          tar -tzf "$RUNNER_TEMP/built-windows.tar.gz"
+          cp "$CLI" "$STAGE/src-tauri/binaries/viewright-cli-$T.exe"
+          tar -czf "$RUNNER_TEMP_POSIX/built-windows.tar.gz" -C "$STAGE" viewright.exe "src-tauri/binaries/viewright-cli-$T.exe"
+          tar -tzf "$RUNNER_TEMP_POSIX/built-windows.tar.gz"
 
       - name: Upload unsigned archive to draft release built-<commit>
         env:
