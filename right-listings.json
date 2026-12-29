@@ -1,0 +1,21 @@
+{
+  "name": "ViewRight",
+  "publisher": "Damned Ventures LLC",
+  "description": "Local-first desktop viewer and editor for Markdown, PDF, DOCX, HTML, and images",
+  "homepage": "https://viewright.cc",
+  "license": "Apache-2.0",
+  "repository": "Orthic-Labs/viewright",
+  "cask": {
+    "token": "viewright",
+    "file": "ViewRight_aarch64.dmg",
+    "app": "ViewRight.app",
+    "processor": "arm64",
+    "macos": "",
+    "programs": ["viewright-cli"]
+  },
+  "winget": {
+    "id": "OrthicLabs.ViewRight",
+    "file": "ViewRight_x64-setup.exe",
+    "processor": "x64"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "viewright",
-  "version": "0.1.169",
+  "version": "0.1.170",
   "private": true,
   "license": "Apache-2.0",
   "engines": {
@@ -34,7 +34,7 @@
     "@rightkit/markdown-editor": "0.4.4",
     "@rightkit/pdf-ui": "0.3.3",
     "@rightkit/platform-ui": "0.4.9",
-    "@rightkit/react-shell": "0.9.5",
+    "@rightkit/react-shell": "0.9.6",
     "@rightkit/settings-ui": "0.9.2",
     "@rightkit/waitlist-worker": "0.1.2",
     "@tauri-apps/plugin-process": "^2.4.0",
