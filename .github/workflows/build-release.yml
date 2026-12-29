@@ -1,0 +1,217 @@
+# Clean release compile pipeline for ViewRight.
+#
+# Compiles ONLY the shipped `viewright` app and `viewright-cli` sidecar (never `viewright-dev`,
+# never any QA harness) for macOS (Apple silicon) and Windows (x64), verifies zero QA markers in
+# the compiled binaries, and uploads `built-mac.tar.gz` and `built-windows.tar.gz` into a DRAFT
+# GitHub Release named `built-<full 40-char commit>`.
+#
+# Signing, notarization, installer creation, QA-code verification, and publishing live GitHub
+# Releases belong exclusively to `bogusyogi/rightkit/.github/workflows/release-app.yml`.
+name: Build Clean Release
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full 40-char lowercase commit on main to build (empty uses workflow ref commit)
+        required: false
+        default: ""
+        type: string
+      systems:
+        description: Which systems to compile
+        required: false
+        default: mac and windows
+        type: choice
+        options: [mac and windows, mac, windows]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-release-${{ inputs.commit || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  prepare-draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.resolve.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate commit on main and ensure draft release exists
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_COMMIT: ${{ inputs.commit }}
+          FALLBACK_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          COMMIT="${INPUT_COMMIT:-$FALLBACK_COMMIT}"
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit must be a 40-char lowercase SHA, got '$COMMIT'"; exit 1; }
+          git fetch origin main --depth=0 || true
+          if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
+            echo "::error::commit $COMMIT is not on origin/main; clean releases build from main only"
+            exit 1
+          fi
+          TAG="built-$COMMIT"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --draft \
+              --target "$COMMIT" \
+              --title "Built $COMMIT (unsigned, for right-package)" \
+              --notes "Unsigned clean ViewRight build from $COMMIT (no QA harness). Consumed by bogusyogi/rightkit release-app.yml."
+          else
+            is_draft="$(gh release view "$TAG" --json isDraft --jq '.isDraft')"
+            if [ "$is_draft" != "true" ]; then
+              echo "::error::release $TAG already exists and is not a draft"
+              exit 1
+            fi
+          fi
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare-draft
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.systems == 'mac' && '["mac"]' || inputs.systems == 'windows' && '["windows"]' || '["mac","windows"]') }}
+    runs-on: ${{ matrix.system == 'mac' && 'macos-26' || 'windows-2025' }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      COMMIT: ${{ needs.prepare-draft.outputs.commit }}
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - name: Configure Cargo target directory
+        run: |
+          set -euo pipefail
+          if [ "$SYSTEM" = "windows" ]; then
+            echo "CARGO_TARGET_DIR=$(cygpath -m "$RUNNER_TEMP/cargo-target")" >> "$GITHUB_ENV"
+          else
+            echo "CARGO_TARGET_DIR=$RUNNER_TEMP/cargo-target" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare-draft.outputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.15.0"
+          package-manager-cache: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.29.0
+
+      - uses: dtolnay/rust-toolchain@f8be11a05b1d4f3fcebe6410cc16743212b999b0
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: src-tauri
+          shared-key: viewright-clean-release-${{ matrix.system }}
+          cache-on-failure: false
+
+      - name: Build frontend and verify release truth
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm release:truth
+          pnpm exec tsc --noEmit
+          pnpm exec vite build
+
+      - name: Build shipped macOS ViewRight.app (no QA harness)
+        if: ${{ matrix.system == 'mac' }}
+        run: |
+          set -euo pipefail
+          T=aarch64-apple-darwin
+          rustup target add "$T"
+          MACOSX_DEPLOYMENT_TARGET=10.13 cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p viewright-cli --target "$T"
+          mkdir -p src-tauri/binaries
+          cp "$CARGO_TARGET_DIR/$T/release/viewright-cli" "src-tauri/binaries/viewright-cli-$T"
+          MACOSX_DEPLOYMENT_TARGET=10.13 pnpm exec tauri build \
+            --target "$T" \
+            --bundles app \
+            --no-sign \
+            --config '{"bundle":{"createUpdaterArtifacts":false,"macOS":{"signingIdentity":null}}}' \
+            -- --locked
+          APP_DIR="$CARGO_TARGET_DIR/$T/release/bundle/macos"
+          test -d "$APP_DIR/ViewRight.app"
+          for bin in "$APP_DIR/ViewRight.app/Contents/MacOS/"*; do
+            if grep -aFq "RIGHTKIT-QA-CONTROL-SERVER-PRESENT" "$bin" || grep -aFq "RIGHTKIT-PRIVATE-DEV-ENTRY-PRESENT" "$bin"; then
+              echo "::error::QA marker detected in shipped macOS binary: $bin"
+              exit 1
+            fi
+          done
+          tar -czf "$RUNNER_TEMP/built-mac.tar.gz" -C "$APP_DIR" ViewRight.app
+          tar -tzf "$RUNNER_TEMP/built-mac.tar.gz" | head -n 20
+
+      - name: Build shipped Windows viewright.exe + viewright-cli (no QA harness)
+        if: ${{ matrix.system == 'windows' }}
+        run: |
+          set -euo pipefail
+          T=x86_64-pc-windows-msvc
+          cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p viewright-cli --target "$T"
+          mkdir -p src-tauri/binaries
+          cp "$CARGO_TARGET_DIR/$T/release/viewright-cli.exe" "src-tauri/binaries/viewright-cli-$T.exe"
+          pnpm exec tauri build --no-bundle --target "$T" -- --locked
+          EXE="$CARGO_TARGET_DIR/$T/release/viewright.exe"
+          test -f "$EXE"
+          if grep -aFq "RIGHTKIT-QA-CONTROL-SERVER-PRESENT" "$EXE" || grep -aFq "RIGHTKIT-PRIVATE-DEV-ENTRY-PRESENT" "$EXE"; then
+            echo "::error::QA marker detected in shipped Windows binary"
+            exit 1
+          fi
+          STAGE="$RUNNER_TEMP/stage-windows"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/src-tauri/binaries"
+          cp "$EXE" "$STAGE/viewright.exe"
+          cp "src-tauri/binaries/viewright-cli-$T.exe" "$STAGE/src-tauri/binaries/viewright-cli-$T.exe"
+          tar -czf "$RUNNER_TEMP/built-windows.tar.gz" -C "$STAGE" viewright.exe "src-tauri/binaries/viewright-cli-$T.exe"
+          tar -tzf "$RUNNER_TEMP/built-windows.tar.gz"
+
+      - name: Upload unsigned archive to draft release built-<commit>
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload "built-$COMMIT" "$RUNNER_TEMP/built-$SYSTEM.tar.gz" --clobber
+
+  summary:
+    needs: [prepare-draft, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify draft release assets and print right-package dispatch commands
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT: ${{ needs.prepare-draft.outputs.commit }}
+          SYSTEMS: ${{ inputs.systems }}
+        run: |
+          set -euo pipefail
+          TAG="built-$COMMIT"
+          gh release view "$TAG" --repo "${{ github.repository }}" --json tagName,isDraft,assets --jq '{tag: .tagName, draft: .isDraft, assets: [.assets[] | {name, size}]}'
+          {
+            echo "## Clean Release Build Ready (Draft Only)"
+            echo ""
+            echo "- **Draft tag:** \`$TAG\`"
+            echo "- **Commit:** \`$COMMIT\`"
+            echo "- **Systems:** \`$SYSTEMS\`"
+            echo ""
+            echo "### Next Step: Dry Run in RightKit (\`upload=false\`)"
+            echo '```bash'
+            echo "gh workflow run release-app.yml -R bogusyogi/rightkit -f app=${{ github.repository }} -f commit=$COMMIT -f systems=\"$SYSTEMS\" -f tier=patch -f upload=false"
+            echo '```'
+            echo ""
+            echo "### Publish to GitHub Releases (ONLY after explicit release approval)"
+            echo '```bash'
+            echo "gh workflow run release-app.yml -R bogusyogi/rightkit -f app=${{ github.repository }} -f commit=$COMMIT -f systems=\"$SYSTEMS\" -f tier=patch -f upload=true"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

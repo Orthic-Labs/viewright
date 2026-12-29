@@ -1,0 +1,255 @@
+# Dev/QA CI pipeline for ViewRight.
+#
+# Builds the unsigned dev test entry point (`viewright-dev`, which embeds the QA control server),
+# runs the Go E2E journeys and multi-cycle RSS memory-leak soak against it, and uploads the
+# downloadable dev binary + scratch test evidence ONLY as GitHub Actions workflow artifacts.
+#
+# Never creates tags, releases, or drafts. Shipped release builds live in `build-release.yml`
+# and are packaged/signed exclusively by `bogusyogi/rightkit/.github/workflows/release-app.yml`.
+name: Dev QA
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      journeys_filter:
+        description: Optional Go -test.run regex (empty runs all journeys)
+        required: false
+        default: ""
+        type: string
+      run_memory_soak:
+        description: Run the multi-cycle RSS memory-leak soak journey
+        required: false
+        default: true
+        type: boolean
+      soak_cycles:
+        description: Number of post-warmup document open/close cycles for the memory soak (2-20)
+        required: false
+        default: "5"
+        type: string
+      systems:
+        description: Which systems to build and test
+        required: false
+        default: mac and windows
+        type: choice
+        options: [mac and windows, mac, windows]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-qa-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dev-qa:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.systems == 'mac' && '["mac"]' || inputs.systems == 'windows' && '["windows"]' || '["mac","windows"]') }}
+    runs-on: ${{ matrix.system == 'mac' && 'macos-26' || 'windows-2025' }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      SYSTEM: ${{ matrix.system }}
+    steps:
+      - name: Configure Cargo target directory
+        run: |
+          set -euo pipefail
+          if [ "$SYSTEM" = "windows" ]; then
+            echo "CARGO_TARGET_DIR=$(cygpath -m "$RUNNER_TEMP/cargo-target")" >> "$GITHUB_ENV"
+          else
+            echo "CARGO_TARGET_DIR=$RUNNER_TEMP/cargo-target" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "26.15.0"
+          package-manager-cache: false
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 12.29.0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: qa/go/go.mod
+          cache: true
+          cache-dependency-path: qa/go/go.sum
+
+      - uses: dtolnay/rust-toolchain@f8be11a05b1d4f3fcebe6410cc16743212b999b0
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: src-tauri
+          shared-key: viewright-dev-qa-${{ matrix.system }}
+          cache-on-failure: false
+
+      - name: Install frontend dependencies and build web bundle
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm release:truth
+          pnpm exec tsc --noEmit
+          pnpm test
+          pnpm exec vite build
+
+      - name: Resolve pinned rightkit-agent-tools version
+        id: tools-ver
+        run: |
+          set -euo pipefail
+          ver="$(grep -E '^rightkit-agent-tools\s*=' src-tauri/Cargo.toml | sed -E 's/.*"=([0-9]+\.[0-9]+\.[0-9]+[^"]*)".*/\1/')"
+          test -n "$ver"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        id: right-ctl-cache
+        with:
+          path: ${{ runner.temp }}/tools
+          key: ${{ runner.os }}-right-ctl-${{ steps.tools-ver.outputs.version }}
+
+      - name: Build right-ctl control driver
+        if: steps.right-ctl-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          cargo install --locked --no-default-features rightkit-agent-tools \
+            --version "${{ steps.tools-ver.outputs.version }}" \
+            --bin right-ctl \
+            --root "$RUNNER_TEMP/tools"
+
+      - name: Build unsigned viewright-dev (QA harness)
+        run: |
+          set -euo pipefail
+          if [ "$SYSTEM" = "mac" ]; then
+            MACOSX_DEPLOYMENT_TARGET=10.13 cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p viewright-dev
+            DEV_BIN="$CARGO_TARGET_DIR/release/viewright-dev"
+            CTL_BIN="$RUNNER_TEMP/tools/bin/right-ctl"
+            EVIDENCE_DIR="$(cd "$GITHUB_WORKSPACE/.." && pwd)/vr-qa-evidence-$SYSTEM"
+            JOURNEYS_BIN="$RUNNER_TEMP/viewright-journeys"
+          else
+            cargo build --release --locked --manifest-path src-tauri/Cargo.toml -p viewright-dev
+            DEV_BIN="$(cygpath -w "$CARGO_TARGET_DIR/release/viewright-dev.exe")"
+            CTL_BIN="$(cygpath -w "$RUNNER_TEMP/tools/bin/right-ctl.exe")"
+            EVIDENCE_DIR="$(cygpath -w "$GITHUB_WORKSPACE/../vr-qa-evidence-$SYSTEM")"
+            JOURNEYS_BIN="$RUNNER_TEMP/viewright-journeys.exe"
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/../vr-qa-evidence-$SYSTEM"
+          test -f "$DEV_BIN"
+          test -f "$CTL_BIN"
+          {
+            echo "VIEWRIGHT_QA_BIN=$DEV_BIN"
+            echo "VIEWRIGHT_QA_RIGHT_CTL=$CTL_BIN"
+            echo "VIEWRIGHT_QA_EVIDENCE=$EVIDENCE_DIR"
+            echo "JOURNEYS_BIN=$JOURNEYS_BIN"
+          } >> "$GITHUB_ENV"
+
+      - name: Vet, unit-test, and compile Go journeys
+        working-directory: qa/go
+        run: |
+          set -euo pipefail
+          go vet ./...
+          go test -count=1 -v ./functions ./fixture
+          go test -c -buildvcs=false -o "$JOURNEYS_BIN" ./journeys
+
+      - name: Stage downloadable unsigned viewright-dev bundle
+        run: |
+          set -euo pipefail
+          BUNDLE="$RUNNER_TEMP/dev-bundle"
+          rm -rf "$BUNDLE"
+          mkdir -p "$BUNDLE"
+          cp "$VIEWRIGHT_QA_BIN" "$BUNDLE/"
+          cp "$VIEWRIGHT_QA_RIGHT_CTL" "$BUNDLE/"
+          cat > "$BUNDLE/README.txt" <<'EOF'
+          ViewRight Dev/QA build (unsigned, contains QA control harness).
+          NOT for production release or redistribution.
+
+          Drive locally with right-ctl:
+            ./right-ctl qa open --app viewright --exe "$(pwd)/viewright-dev" --visible
+            ./right-ctl viewright health
+            ./right-ctl qa close --app viewright
+          EOF
+
+      - name: Run Go E2E journeys and RSS memory soak against viewright-dev
+        id: journeys
+        env:
+          VIEWRIGHT_QA_JOURNEYS: "1"
+          VIEWRIGHT_QA_CLIPBOARD: "1"
+          VIEWRIGHT_QA_SOAK_CYCLES: ${{ inputs.soak_cycles || '5' }}
+          JOURNEYS_FILTER: ${{ inputs.journeys_filter || '' }}
+        run: |
+          set -euo pipefail
+          EVIDENCE_POSIX="$GITHUB_WORKSPACE/../vr-qa-evidence-$SYSTEM"
+          args=(-test.v -test.timeout 0)
+          if [ -n "$JOURNEYS_FILTER" ]; then
+            args+=(-test.run "$JOURNEYS_FILTER")
+          fi
+          set +e
+          "$JOURNEYS_BIN" "${args[@]}" 2>&1 | tee "$EVIDENCE_POSIX/journeys.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+
+      - name: Run dedicated RSS memory-leak soak (when filtered run omitted it)
+        id: soak
+        if: ${{ !cancelled() && inputs.journeys_filter != '' && inputs.run_memory_soak != false }}
+        env:
+          VIEWRIGHT_QA_JOURNEYS: "1"
+          VIEWRIGHT_QA_SOAK_CYCLES: ${{ inputs.soak_cycles || '5' }}
+        run: |
+          set -euo pipefail
+          EVIDENCE_POSIX="$GITHUB_WORKSPACE/../vr-qa-evidence-$SYSTEM"
+          set +e
+          "$JOURNEYS_BIN" -test.v -test.timeout 0 -test.run '^TestMemorySoakDoesNotLeakAcrossDocumentCycles$' \
+            2>&1 | tee "$EVIDENCE_POSIX/memory-soak.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          exit "$rc"
+
+      - name: Publish QA summary and runner limits
+        if: always()
+        run: |
+          set -euo pipefail
+          EVIDENCE_POSIX="$GITHUB_WORKSPACE/../vr-qa-evidence-$SYSTEM"
+          {
+            echo "## ViewRight Dev QA ($SYSTEM)"
+            echo ""
+            echo "- **Journeys exit:** \`${{ steps.journeys.outputs.exit_code || 'not-run' }}\`"
+            echo "- **Memory soak exit:** \`${{ steps.soak.outputs.exit_code || 'not-run' }}\`"
+            echo "- **Downloadable dev binary artifact:** \`viewright-dev-$SYSTEM\` (unsigned, workflow artifact only, never published to Releases)"
+            echo ""
+            echo "### Not Run on GitHub CI Runner"
+            echo "- macOS TCC permission prompts: **NOT RUN** (verified on Mac)"
+            echo "- Real hardware GPU/Metal/Direct3D compositing: **NOT RUN** (verified on Mac & Dell)"
+            echo "- Paste to external apps & printing on paper: **NOT RUN** (verified on Mac & Dell)"
+            echo ""
+            SOAK_MD="$EVIDENCE_POSIX/TestMemorySoakDoesNotLeakAcrossDocumentCycles/memory-soak.md"
+            if [ -f "$SOAK_MD" ]; then
+              cat "$SOAK_MD"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload downloadable unsigned viewright-dev artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: viewright-dev-${{ matrix.system }}
+          path: ${{ runner.temp }}/dev-bundle
+          retention-days: 5
+          if-no-files-found: ignore
+
+      - name: Upload QA logs, memory report, and failure screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: viewright-qa-evidence-${{ matrix.system }}
+          path: ${{ github.workspace }}/../vr-qa-evidence-${{ matrix.system }}
+          retention-days: 5
+          if-no-files-found: ignore
