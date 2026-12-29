@@ -235,6 +235,15 @@ func formatSoakMarkdown(r soakReport) string {
 	return b.String()
 }
 
+func soakAnyPDFCanvasPainted(s *vr.Session) bool {
+	for _, m := range s.All(`[data-vr-pane-state="active"] [data-page] canvas`) {
+		if n, err := strconv.Atoi(m.Attrs["width"]); err == nil && n > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // TestMemorySoakDoesNotLeakAcrossDocumentCycles repeatedly opens Markdown, HTML, DOCX, PNG, and a
 // 50-page PDF in the real viewright-dev app, closes all tabs between cycles without restarting the
 // process, records live OS RSS per cycle, and asserts bounded memory growth plus the 1 GiB PDF ceiling.
@@ -298,12 +307,17 @@ func TestMemorySoakDoesNotLeakAcrossDocumentCycles(t *testing.T) {
 					s.Exists(formatsImage)
 			})
 
-			// 5. 50-page PDF + jump to pages 10 and 25 to exercise page rendering & caches
+			// 5. 50-page PDF + jump across pages 1, 10, and 25 to exercise page rendering & caches.
+			// Reopening restores the last viewed page (25), so wait for any painted page first.
 			s.OpenFile(pdfPath)
-			s.Eventually("soak pdf page 1 painted", 90*time.Second, func() bool {
-				return pdfReadingPainted(s) && pdfReadingPage(s) == "1"
+			s.Eventually("soak pdf painted", 90*time.Second, func() bool {
+				return strings.HasSuffix(formatsNormal(s.Attr(vr.ActiveTab, "data-vr-tab-path")), "/docs/"+pdfReadingDoc) &&
+					soakAnyPDFCanvasPainted(s) && pdfReadingPage(s) != ""
 			})
-			for _, page := range []string{"10", "25"} {
+			for _, page := range []string{"1", "10", "25"} {
+				if pdfReadingPage(s) == page {
+					continue
+				}
 				s.ClickTimes(pdfReadingPageField, 3)
 				s.Type(page)
 				s.Key("enter")
