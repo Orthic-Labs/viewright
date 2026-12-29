@@ -235,7 +235,9 @@ func TestUnsavedTextEditIsRestoredAfterRelaunch(t *testing.T) {
 		s.Eventually("draft stored for note.txt", 30*time.Second, func() bool {
 			return draftsToolbarStored(s, draftsToolbarTXTMarker) > 0
 		})
-		s.Never("the unsaved edit is lost or saved before the app stops", 3*time.Second, func() bool {
+		// Wait past Chromium WebView2's ~5 s localStorage LevelDB flush interval before s.Restart()
+		// stops the app so the persisted draft has reached disk even on slower CI runners.
+		s.Never("the unsaved edit is lost or saved before the app stops", 7*time.Second, func() bool {
 			return !s.Exists(draftsToolbarDirty) || !strings.Contains(draftsToolbarText(s), draftsToolbarTXTMarker)
 		})
 		draftsToolbarAssertDisk(s, "the edit is not written to disk", path, draftsToolbarTXTOrig)
