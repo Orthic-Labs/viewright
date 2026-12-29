@@ -270,11 +270,11 @@ func TestMemorySoakDoesNotLeakAcrossDocumentCycles(t *testing.T) {
 				phase = "warmup"
 			}
 
-			// 1. Markdown
+			// 1. Markdown (view-first Page mode)
 			s.OpenFile(mdPath)
 			s.Eventually("soak markdown active", 30*time.Second, func() bool {
 				return strings.HasSuffix(formatsNormal(s.Attr(vr.ActiveTab, "data-vr-tab-path")), "/docs/soak.md") &&
-					s.Exists(formatsCM)
+					s.Exists(markdownReadingDoc)
 			})
 
 			// 2. HTML
@@ -338,8 +338,7 @@ func TestMemorySoakDoesNotLeakAcrossDocumentCycles(t *testing.T) {
 					break
 				}
 				before := len(s.All(formatsTabs))
-				s.Key(vr.Mod() + "+w")
-				s.Eventually("soak tab closed", 15*time.Second, func() bool {
+				s.ClickUntil("close active soak tab", vr.ActiveTab+` [data-vr-tab-action]`, 15*time.Second, func() bool {
 					return len(s.All(formatsTabs)) < before
 				})
 			}
