@@ -17,9 +17,13 @@
   !insertmacro RK_FILE_TYPE_ICON "ViewRight Word Document" "viewright-docx.ico"
   !insertmacro RK_FILE_TYPE_ICON "ViewRight HTML Document" "viewright-html.ico"
   !insertmacro RK_FILE_TYPE_ICON "ViewRight Image Document" "viewright-image.ico"
+  !insertmacro RK_APPEND_USER_PATH "$INSTDIR"
+  !insertmacro RK_BROADCAST_ENVIRONMENT
   !insertmacro RK_REFRESH_SHELL_ICONS
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
+  !insertmacro RK_REMOVE_USER_PATH_DIR "$INSTDIR"
+  !insertmacro RK_BROADCAST_ENVIRONMENT
   !insertmacro RK_REFRESH_SHELL_ICONS
 !macroend

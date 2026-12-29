@@ -4,7 +4,7 @@ members = ["cli", "env", "viewright-dev"]
 
 [package]
 name = "viewright"
-version = "0.1.169"
+version = "0.1.170"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
@@ -37,7 +37,7 @@ tauri-plugin-process = "2.4.0"
 rightkit-document-workspace = { version = "=0.4.2", features = ["docs-backend", "remote-images", "tauri-host"] }
 rightkit-roots = "=0.3.6"
 # The local service behind `viewright-cli open` (src/document_host.rs).
-rightkit-agent-tools = { version = "=0.4.15", default-features = false }
+rightkit-agent-tools = { version = "=0.4.17", default-features = false }
 # The native legal receipt document (`legal_host.rs`); the shell takes `Document` from it but does not re-export it.
 rightkit-app-settings = { version = "=0.4.8", default-features = false }
 # Document format table and encoding-faithful text IO.

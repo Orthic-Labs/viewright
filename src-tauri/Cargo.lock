@@ -3066,7 +3066,7 @@ version = "0.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "680998035259dcfcafe653688bf2aa6d3e2dc05e98be6ab46afb089dc84f1df8"
 dependencies = [
- "proc-macro-crate 3.5.0",
+ "proc-macro-crate 1.3.1",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -3951,9 +3951,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-agent-tools"
-version = "0.4.15"
+version = "0.4.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0443a4ebec43f07839b9494a22d3fffd12d72a0a6308842ac0dc800feb3b163c"
+checksum = "409d9e9188d958b88c703d5eb1ffa71a8d49b04d01f201c4a3989b4aba0b8d0f"
 dependencies = [
  "getrandom 0.4.3",
  "object",
@@ -3995,20 +3995,21 @@ dependencies = [
 
 [[package]]
 name = "rightkit-automation"
-version = "0.7.15"
+version = "0.7.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "16f46cc726d3f1c44533efd0c46399f29237359736fa344d03b3f6d6717dc967"
+checksum = "57cfad472c0d33623033364feb299128ce62643243612e23d813e501be572fdd"
 dependencies = [
  "rightkit-wait",
  "serde_json",
+ "url",
  "windows 0.62.2",
 ]
 
 [[package]]
 name = "rightkit-autostart"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00345537b000ac3c2fb2eea281f068a2de2ad7e74f10db279f8cfbfba06fa057"
+checksum = "436391a901cb5541364bb28302b04f16b7811d53e44a4c340af8341147b559ba"
 dependencies = [
  "objc2",
  "objc2-foundation",
@@ -4023,9 +4024,9 @@ checksum = "f9ec1eae6f5db07e4756619998ec581ddddf391a2898990195f0a44eba0fc21c"
 
 [[package]]
 name = "rightkit-child-process"
-version = "0.5.22"
+version = "0.5.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8372ffff9ac2f5d0c0234cc346a5f6a582d5c76408f02e361f108f2834a0db2b"
+checksum = "3705f3db93e33881b0892058932463676c665da4eb8e3444aeca92d831c92699"
 dependencies = [
  "libc",
  "windows 0.62.2",
@@ -4034,21 +4035,22 @@ dependencies = [
 
 [[package]]
 name = "rightkit-clipboard"
-version = "0.1.1"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eda011e53891c80b0bdab273f54fe4a8751db0fba40d599d806d7c76d189d2d7"
+checksum = "e2103766cb3101adaa01198e63ec91c66fdb99cbc63f9576fcccc03ac6efeaae"
 dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "windows 0.62.2",
+ "zeroize",
 ]
 
 [[package]]
 name = "rightkit-control"
-version = "0.6.15"
+version = "0.6.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c44a59a14a10dbbbd2fcebb9f071e79af1f7761152b5e5be955f69dbe9542cf4"
+checksum = "801c9ab0932d898df01f233d8c0675d3a46125896e0a40e0aeac4fe791aec622"
 dependencies = [
  "cairo-rs",
  "gdk-sys",
@@ -4091,12 +4093,13 @@ dependencies = [
 
 [[package]]
 name = "rightkit-credentials"
-version = "0.5.16"
+version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32d0fd537427c113f0c9c77389159514ce5350dc65e5c5f4abbd1cc7e02d4093"
+checksum = "e4785c9cf1fe3187b6defcbacba2e5ba1b024b2daed39c0f59ec7e8fe8d9bc5b"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-child-process",
+ "rightkit-crypto",
  "secret-service",
  "serde",
  "serde_json",
@@ -4118,9 +4121,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-daemon"
-version = "0.9.12"
+version = "0.9.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95f5314a0e1c3199b7b1787ce97ef6230aa941c79b3f876582d200451bbca52a"
+checksum = "fd35b25c40800ec3023191d25c96bb5de3d2cd8680342aa65b277b20985d3e6c"
 dependencies = [
  "core-foundation 0.10.1",
  "getrandom 0.4.3",
@@ -4143,9 +4146,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-db"
-version = "0.5.13"
+version = "0.5.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "39f97fdcfec177ad6c15247a3883a4ffa898457898dc1f041f2853bf7816f55c"
+checksum = "0a1c39f71b4dfe6b73d0e09704ea15fbbf02c8bfca75bfe0dce66a7f6f86111f"
 dependencies = [
  "libc",
  "rightkit-fs",
@@ -4234,20 +4237,21 @@ dependencies = [
 
 [[package]]
 name = "rightkit-file-watch"
-version = "0.4.4"
+version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bf28dbe0a24b4f48bb79b99d5c2882e45514d6092424616c48fe50b32613fdd3"
+checksum = "4ca8681e40587f682992f2836fb59378da8c55b610e1e85dca25fe6104a26fd9"
 dependencies = [
  "notify",
  "rightkit-child-process",
+ "rightkit-wait",
  "tracing",
 ]
 
 [[package]]
 name = "rightkit-fs"
-version = "0.5.6"
+version = "0.5.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2379d69d9cfd6863074a39417b2c3f768cef4d15c859927471c0ab47dbe8445e"
+checksum = "17ee4b4db10309681c180894b74165b5e84f899d34e5064863926d97d3d85631"
 dependencies = [
  "libc",
  "serde",
@@ -4259,9 +4263,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-http"
-version = "0.4.2"
+version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "594892bf204b0d369b98b61a5b7909def43204eacbd8dcadf6e87b87824c246a"
+checksum = "12e028b8ea34876480ca60eec1a126d073120e51750d078b8afd58560c2bf560"
 dependencies = [
  "bytes",
  "futures-util",
@@ -4273,6 +4277,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "ureq",
+ "url",
  "webpki-roots",
 ]
 
@@ -4289,9 +4294,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-job-queue"
-version = "0.6.6"
+version = "0.6.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9c7a4273d1f62568ccd3315bc15b5de214306e6d66a118eb1b6572f5a338e93"
+checksum = "dc5ecc041622049d7b2fee25edf55f41d3c83a99cbac99c5f1ee82ac7826d505"
 dependencies = [
  "rightkit-sidecar",
  "serde",
@@ -4334,9 +4339,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-notifications"
-version = "0.1.2"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e33f72a40d6df54d78c6fd5e25812d6926d18f2917d6b0ea4fdeecafca637af3"
+checksum = "19d6cd12f151036c65321feefa67966bcc18bbb7837aaea2fa065cd936b98123"
 dependencies = [
  "block2",
  "notify-rust",
@@ -4344,10 +4349,11 @@ dependencies = [
  "objc2-foundation",
  "objc2-user-notifications",
  "rightkit-crypto",
+ "rightkit-wait",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "windows 0.61.3",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -4398,9 +4404,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-presence"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33b7b459505ae6afc6b4c49f6257ccef0ba27d78e8ae623149eb49b9aaa48536"
+checksum = "48e551f58b5e9ec62404b41c089ffbce9cedf11ca37ec4ad15acbc16e6937c81"
 dependencies = [
  "objc2",
  "objc2-foundation",
@@ -4435,9 +4441,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-sidecar"
-version = "0.3.4"
+version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "700a09f22a4eca98f87122f03809a5bece3bb9edc3efca1581c86e30d458dd84"
+checksum = "53f3d3c12c3b8bd80852b3222b5ea6ef4fe3d3cdbbc38ed5f8af5ea6e619f5d2"
 dependencies = [
  "libc",
  "serde",
@@ -4447,9 +4453,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-signal"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89cb7e26cf1873849ee7bd672f2b04fa8dfea016d29255f8da00851cb9d7841"
+checksum = "488ae331dfb66b73906b003479f70ba12502b44e2ec9190a0aff67feb71c5fe1"
 
 [[package]]
 name = "rightkit-sys"
@@ -4504,9 +4510,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-time"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "30bc76b9f97ae232a4c752e4fd4bb4f44aef3e31030734990d4b537f6f14e11d"
+checksum = "819c2cba2d54af9e1a0e9fa75413bedb41471e735cd137d5f9af51ec4250b7cd"
 
 [[package]]
 name = "rightkit-wait"
@@ -5701,7 +5707,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -6243,7 +6249,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "viewright"
-version = "0.1.169"
+version = "0.1.170"
 dependencies = [
  "dirs",
  "rightkit-agent-tools",
@@ -6269,7 +6275,7 @@ dependencies = [
 
 [[package]]
 name = "viewright-cli"
-version = "0.1.169"
+version = "0.1.170"
 dependencies = [
  "rightkit-agent-tools",
  "serde_json",

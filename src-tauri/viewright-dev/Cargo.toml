@@ -13,7 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 viewright = { path = ".." }
-rightkit-control = "=0.6.15"
+rightkit-control = "=0.6.16"
 rightkit-qa-host = "=0.1.5"
 # `qa-probes` reads the window buttons. The shipped app is built without this crate, so without it.
 rightkit-tauri-shell = { version = "=0.9.9", default-features = false, features = ["qa-probes"] }
