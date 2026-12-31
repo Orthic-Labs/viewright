@@ -134,6 +134,32 @@ func shellLightsAt(base, now []shellFrame, dx float64) bool {
 	return true
 }
 
+// shellLightsCentred checks that the window buttons lie halfway down the title bar. The window toolkit makes the
+// buttons' view as high as a button plus the configured inset, at the window's top; a button's y counts from the
+// view's bottom.
+func shellLightsCentred(s *vr.Session, button shellFrame) {
+	s.T.Helper()
+	raw, err := os.ReadFile(s.RepoFile("src-tauri/tauri.macos.conf.json"))
+	if err != nil {
+		s.T.Fatal(err)
+	}
+	var conf struct {
+		App struct {
+			Windows []struct {
+				Inset struct {
+					Y float64 `json:"y"`
+				} `json:"trafficLightPosition"`
+			} `json:"windows"`
+		} `json:"app"`
+	}
+	if err := json.Unmarshal(raw, &conf); err != nil || len(conf.App.Windows) == 0 {
+		s.T.Fatalf("read the window button inset: %v", err)
+	}
+	centre := conf.App.Windows[0].Inset.Y + button.Height - button.Y - button.Height/2
+	bar := s.One("[data-vr-sidebar-titlebar]").Box
+	s.Require(vr.Near(centre, bar.Y+bar.Height/2, 1), "window buttons are centred in the title bar: centre %.2f, bar %.2f high", centre, bar.Height)
+}
+
 // shellTrafficLights checks that the macOS window buttons stay where they are when the sidebar
 // collapses and expands, while the tab strip makes room with its lead spacer.
 func shellTrafficLights(s *vr.Session) {
@@ -145,6 +171,7 @@ func shellTrafficLights(s *vr.Session) {
 		}
 	}
 	shellExpandSidebar(s)
+	shellLightsCentred(s, base[0])
 	s.ClickUntil("Collapse sidebar button", shellCollapse, 8*time.Second, func() bool { return s.Exists(shellRail) })
 	s.WaitFor(shellLeadSpacer, "present", 10*time.Second)
 	s.Eventually("window buttons stay in place when the sidebar collapses", 10*time.Second, func() bool {
