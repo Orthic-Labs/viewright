@@ -201,7 +201,7 @@ for (const rule of ["*.toml text eol=lf", "Cargo.lock text eol=lf", "pnpm-lock.y
 }
 
 // 8. Stylesheet contracts across all src/styles/*.css including index.css which Biome ignores
-//    (prevents d14391c1 duplicate CSS rules and #356 / 14142e96 missing copper :focus-visible rings).
+//    (prevents d14391c1 duplicate CSS rules and #356 / 14142e96 missing :focus-visible rings).
 const stripCssComments = (css) =>
   css.replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\n]/g, " "));
 for (const file of readdirSync(pathOf("src/styles")).filter((n) => n.endsWith(".css")).sort()) {
@@ -245,13 +245,13 @@ for (const file of readdirSync(pathOf("src/styles")).filter((n) => n.endsWith(".
 }
 const indexCss = stripCssComments(text("src/styles/index.css"));
 for (const [label, pattern] of [
-  ["global interactive controls", /:where\([^)]*button[^)]*select[^)]*\):focus-visible\s*\{[^}]*box-shadow:\s*[^;]*var\(--copper\)/s],
-  ["image stage (.rk-iv-stage)", /\[data-vr-image-host\]\s+\.rk-iv-stage:focus-visible\s*\{[^}]*box-shadow:\s*[^;]*var\(--copper\)/s],
-  ["image buttons (.rk-iv-btn)", /:is\(\[data-vr-image-host\],\s*\.vr-image-capsule\)\s+\.rk-iv-btn:focus-visible\s*\{[^}]*box-shadow:\s*[^;]*var\(--copper\)/s],
-  ["crop selection (.ReactCrop__crop-selection)", /\.rk-iv-crop\s+\.ReactCrop__crop-selection:focus-visible\s*\{[^}]*box-shadow:\s*[^;]*var\(--copper\)/s],
+  ["global interactive controls", /:where\([^)]*button[^)]*select[^)]*\):focus-visible\s*\{[^}]*box-shadow:\s*[^;]*var\(--rk-focus\)/s],
+  ["image stage (.rk-iv-stage)", /\[data-vr-image-host\]\s+\.rk-iv-stage:focus-visible\s*\{[^}]*box-shadow:\s*[^;]*var\(--rk-focus\)/s],
+  ["image buttons (.rk-iv-btn)", /:is\(\[data-vr-image-host\],\s*\.vr-image-capsule\)\s+\.rk-iv-btn:focus-visible\s*\{[^}]*box-shadow:\s*[^;]*var\(--rk-focus\)/s],
+  ["crop selection (.ReactCrop__crop-selection)", /\.rk-iv-crop\s+\.ReactCrop__crop-selection:focus-visible\s*\{[^}]*box-shadow:\s*[^;]*var\(--rk-focus\)/s],
 ]) {
   if (!pattern.test(indexCss)) {
-    failures.push(`src/styles/index.css is missing copper :focus-visible box-shadow rule for ${label}`);
+    failures.push(`src/styles/index.css is missing the shared :focus-visible ring (--rk-focus) for ${label}`);
   }
 }
 if (!/\.rk-legal-gate\s*\{[^}]*color-scheme:\s*light\s*;/s.test(indexCss)) {

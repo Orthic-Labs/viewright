@@ -18,9 +18,9 @@ export interface FolderSearchPanelProps {
 const inputClass =
   "flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-panel pl-3 pr-2 transition-colors focus-within:border-copper/60";
 const fieldClass =
-  "min-w-0 flex-1 bg-transparent text-chrome-md text-paper placeholder:text-muted-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-copper-hi";
+  "min-w-0 flex-1 bg-transparent text-chrome-md text-paper placeholder:text-muted-2 focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-(--rk-focus)";
 const buttonClass =
-  "h-8 shrink-0 rounded-lg border border-line bg-panel px-3 text-chrome-md text-paper transition-colors hover:border-copper/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-copper-hi disabled:opacity-50";
+  "h-8 shrink-0 rounded-lg border border-line bg-panel px-3 text-chrome-md text-paper transition-colors hover:border-copper/60 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-(--rk-focus) disabled:opacity-50";
 const toggleClass = (pressed: boolean) =>
   `${buttonClass} ${pressed ? "border-copper text-copper-hi" : ""}`;
 
@@ -145,7 +145,7 @@ export function FolderSearchPanel({ folderPath, onOpenMatch }: FolderSearchPanel
           aria-label="Search results"
           aria-activedescendant={activeRow ? optionId(activeIndex) : undefined}
           onKeyDown={onResultsKeyDown}
-          className="max-h-[60vh] overflow-y-auto rounded-lg border border-line focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-copper-hi"
+          className="max-h-[60vh] overflow-y-auto rounded-lg border border-line focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-(--rk-focus)"
         >
           {groups.map((hit) => {
             const name = fileNameOf(hit.path);

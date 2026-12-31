@@ -245,7 +245,7 @@ func TestHTMLBlockDraftCopyStillCopies(t *testing.T) {
 		outer := s.One(vr.SafeFrame)
 		m := s.One(draft)
 		s.ClickAt(outer.Box.X+m.Box.X+min(12, m.Box.Width/2), outer.Box.Y+m.Box.Y+min(12, m.Box.Height/2), 3)
-		s.Key(vr.Mod() + "+c")
+		s.ClipboardKey(vr.Mod() + "+c")
 
 		clip := ""
 		copied := s.Within(15*time.Second, func() bool {

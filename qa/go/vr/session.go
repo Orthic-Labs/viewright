@@ -232,7 +232,24 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 }
 
 // ResetWorkspace clears the workspace store, settings and browser storage and reloads `/` in place.
+// A save of the open tabs that the page sent just before the reset can land after the clearing, and the
+// reloaded page then opens them again. The next reset has nothing in flight, so a second one is allowed.
 func (s *Session) ResetWorkspace() {
+	s.T.Helper()
+	noTabs := func() bool {
+		m, err := s.Find("[data-vr-tab-path]")
+		return err == nil && len(m) == 0
+	}
+	s.resetOnce()
+	if s.Within(10*time.Second, noTabs) {
+		return
+	}
+	s.T.Log("a document tab came back after the reset; resetting once more")
+	s.resetOnce()
+	s.Eventually("reset leaves no open document tabs", 30*time.Second, noTabs)
+}
+
+func (s *Session) resetOnce() {
 	s.T.Helper()
 	s.Eventually("viewright.reset_workspace", 30*time.Second, func() bool {
 		_, err := s.app.Command("command", "viewright.reset_workspace")
@@ -247,10 +264,6 @@ func (s *Session) ResetWorkspace() {
 		}
 		m, err := s.Find(Workspace)
 		return err == nil && len(m) > 0
-	})
-	s.Eventually("reset leaves no open document tabs", 30*time.Second, func() bool {
-		m, err := s.Find("[data-vr-tab-path]")
-		return err == nil && len(m) == 0
 	})
 }
 

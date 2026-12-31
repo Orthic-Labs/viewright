@@ -202,10 +202,6 @@ jobs:
           args=(-test.v -test.timeout 0)
           if [ -n "$JOURNEYS_FILTER" ]; then
             args+=(-test.run "$JOURNEYS_FILTER")
-          elif [ "$SYSTEM" = "mac" ]; then
-            # Headless macos-26 runners have no key-window AppKit responder, so hidden-window Cmd+C/Cmd+V
-            # Edit shortcuts do not transfer to NSPasteboard (reported as NOT RUN in step summary; requires local Mac run).
-            args+=(-test.skip '^(TestHTMLBlockDraftCopyStillCopies|TestMarkdownNewlinePasteAndUndoInALargeDocument)$')
           fi
           set +e
           "$JOURNEYS_BIN" "${args[@]}" 2>&1 | tee "$EVIDENCE_POSIX/journeys.log"
@@ -242,9 +238,6 @@ jobs:
             echo "- **Downloadable dev binary artifact:** \`viewright-dev-$SYSTEM\` (unsigned, workflow artifact only, never published to Releases)"
             echo ""
             echo "### Not Run on GitHub CI Runner"
-            if [ "$SYSTEM" = "mac" ]; then
-              echo "- macOS hidden-window Cmd+C/Cmd+V clipboard journeys (\`TestHTMLBlockDraftCopyStillCopies\`, \`TestMarkdownNewlinePasteAndUndoInALargeDocument\`): **NOT RUN** (AppKit requires a key window for Edit menu shortcuts; requires local Mac run)"
-            fi
             echo "- macOS TCC permission prompts: **NOT RUN** (requires local Mac run)"
             echo "- Real hardware GPU/Metal/Direct3D compositing: **NOT RUN** (requires local Mac & Dell run)"
             echo "- Paste to external apps & printing on paper: **NOT RUN** (requires local Mac & Dell run)"

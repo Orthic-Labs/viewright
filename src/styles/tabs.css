@@ -86,9 +86,9 @@
   width: 200px;
   /* A tab always shows its name; past that the strip scrolls. */
   min-width: 128px;
-  height: 36px;
-  /* Level with the open tab's name and the icons beside it. */
-  margin-bottom: 8px;
+  height: 32px;
+  /* Level with the open tab's name and the icons beside it: the middle of the 40px bar. */
+  margin-bottom: 4px;
   /* Narrow tabs hide their name, dirty dot and close (mockup container query). */
   container: tab / inline-size;
   display: flex;
@@ -122,7 +122,7 @@
   font-weight: 550;
   z-index: 36;
   /* Nearly the whole row, so its name is centred in the tab and level with the rest of the row. */
-  height: 49px;
+  height: 37px;
   margin-bottom: 0;
   padding-bottom: 3px;
   min-width: 150px;
@@ -141,7 +141,7 @@
   }
 }
 .vr-tab:focus-visible {
-  outline: 2px solid var(--copper);
+  outline: var(--rk-focus-width, 1px) solid var(--rk-focus);
   outline-offset: -2px;
 }
 .vr-tab-dragging {
@@ -168,7 +168,8 @@
   width: 100% !important;
   height: 100% !important;
   border-radius: 0 !important;
-  font-size: 11px !important;
+  /* Four letters (DOCX, HTML) fit the height of a tab. */
+  font-size: 9px !important;
   letter-spacing: 0 !important;
   writing-mode: vertical-rl;
   transform: rotate(180deg);

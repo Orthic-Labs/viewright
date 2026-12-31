@@ -48,6 +48,29 @@ func TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard(t *testing.T) {
 	})
 }
 
+// An open dropdown covered the Windows caption buttons, so the first click on X only closed the dropdown.
+func TestCaptionButtonsStayReachableUnderADropdown(t *testing.T) {
+	vr.Run(t, vr.Options{}, func(s *vr.Session) {
+		if runtime.GOOS == "darwin" {
+			s.WaitFor(vr.Workspace, "present", 10*time.Second)
+			s.Require(!s.Exists(".rk-caption__btn"), "macOS has its own window buttons")
+			return
+		}
+		s.OpenFile(s.Write("docs/reach.md", []byte("# Reach\n\nThe window buttons work.\n")))
+		s.WaitActiveTab("/docs/reach.md", 60*time.Second)
+		s.Click(`button[aria-label="Text size"]`)
+		s.WaitFor("#vr-aa-popover", "present", 10*time.Second)
+		for _, button := range []string{".rk-caption__btn:first-child", ".rk-caption__close"} {
+			x, y := s.Point(button)
+			s.MoveTo(x, y)
+			s.Eventually("the pointer reaches "+button+" under an open dropdown", 5*time.Second, func() bool {
+				return s.Exists(button + ":hover")
+			})
+		}
+		s.Require(s.Exists("#vr-aa-popover"), "the dropdown is still open")
+	})
+}
+
 // Files used to open read-only until Edit was pressed.
 func TestAFileOpensReadyToEdit(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {
