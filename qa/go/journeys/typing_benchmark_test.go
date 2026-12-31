@@ -45,8 +45,14 @@ func TestBenchmarkTyping(t *testing.T) {
 			s.OpenFile(path)
 			s.WaitActiveTab("/docs/typing."+f.Name, 60*time.Second)
 			s.StartEditing()
+			if f.Name == "json" {
+				// JSON opens as a tree; the file itself is behind Text.
+				s.ClickText(`[data-vr-pane-state="active"] button`, "Text")
+			}
 			s.WaitFor(field, "present", 20*time.Second)
-			s.Click(field)
+			// The middle of the whole field is far below the window; its first line is in it.
+			line := vr.Locator{Selector: field + " > :is(p, .cm-line)"}
+			s.ClickUntil(f.Name+": the caret is in the text", line, 5*time.Second, func() bool { return s.CaretIn(field).Inside })
 			before := len(readSlowFrames(s))
 			shown := func() bool { return strings.Contains(s.TextOf(field), strings.TrimSpace(typingText)) }
 

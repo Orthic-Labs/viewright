@@ -84,7 +84,8 @@ func privateProfile(config *rightctl.Config) (func() error, error) {
 	run := fmt.Sprintf("run-%d", time.Now().UnixNano())
 	root := filepath.Join(suite, "viewright-qa-"+run)
 	profileRoot = root
-	if err := os.Mkdir(root, 0o700); err != nil {
+	// A machine that never had an Orthic Labs app has no suite folder yet.
+	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, err
 	}
 	if err := os.WriteFile(filepath.Join(root, ".viewright-qa-run"), []byte(run), 0o600); err != nil {
