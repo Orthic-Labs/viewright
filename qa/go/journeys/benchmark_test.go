@@ -44,10 +44,12 @@ type benchReport struct {
 	GOARCH        string     `json:"goarch"`
 	CPUs          int        `json:"cpus"`
 	LaunchMs      int64      `json:"launchMs"`
-	OrderDelayMs  int64      `json:"orderDelayMs"` // the test's own cost of one order, included in shown and in the clicks
+	OrderDelayMs  int64      `json:"orderDelayMs"` // the test's own cost of one order, included in shown
 	Formats       []benchRow `json:"formats"`
 	Tabs          int        `json:"tabs"`
-	Switches      []benchRow `json:"switches"` // from the click; shown also counts the test's polling
+	Switches      []benchRow `json:"switches"` // app: from the click by the app's clock
+	Blocked       int        `json:"blocked"`  // page freezes of half a second or more
+	BlockedMaxMs  int64      `json:"blockedMaxMs"`
 	StartTreeMiB  float64    `json:"startTreeMiB"`
 	LoadedTreeMiB float64    `json:"loadedTreeMiB"`
 	LoadedHostMiB float64    `json:"loadedHostMiB"`
@@ -101,6 +103,20 @@ func benchOpens(events []vr.AppEvent, from, until int64) []benchOpen {
 	return opens
 }
 
+// benchPressed is when the app says the click came that led to the first tab paint in [from, until),
+// or from when it gives none.
+func benchPressed(events []vr.AppEvent, from, until int64) int64 {
+	for _, e := range events {
+		if e.Name == "pane:active:paint" && e.At >= from && e.At < until {
+			if e.DurationMs > 0 {
+				return e.At - e.DurationMs
+			}
+			break
+		}
+	}
+	return from
+}
+
 // benchPainted is the last paint the app logged in [from, until), or 0.
 func benchPainted(events []vr.AppEvent, from, until int64) int64 {
 	var painted int64
@@ -123,9 +139,10 @@ func benchMarkdown(r benchReport) string {
 	for _, w := range r.Switches {
 		fmt.Fprintf(&b, "- Click on a tab, %s, %d tabs open: painted p50 %d ms, p90 %d ms\n", w.Name, r.Tabs, w.AppP50, w.AppP90)
 	}
+	fmt.Fprintf(&b, "- Page freezes of 0.5 s or more: %d, longest %d ms\n", r.Blocked, r.BlockedMaxMs)
 	fmt.Fprintf(&b, "- Memory, app and its web processes: %.0f MiB at start, %.0f MiB with %d tabs (host alone %.0f MiB)\n",
 		r.StartTreeMiB, r.LoadedTreeMiB, r.Tabs, r.LoadedHostMiB)
-	fmt.Fprintf(&b, "- The test's own cost per order, included in Shown and in the clicks: about %d ms\n", r.OrderDelayMs)
+	fmt.Fprintf(&b, "- The test's own cost per order, included in Shown: about %d ms\n", r.OrderDelayMs)
 	return b.String()
 }
 
@@ -181,13 +198,21 @@ func TestBenchmarkManyTabsAndFormats(t *testing.T) {
 		// Timed from the click. "older" picks a row in the list of all tabs, seven apart, so each
 		// document was long unused and must be built again. "recent" clicks back and forth between
 		// two tabs in the strip.
+		painted := time.Now()
 		click := func(kind, path string, target vr.Locator) {
 			x, y := s.Point(target)
+			// The app's log drops an event that repeats within a second.
+			s.Eventually("the last paint is over a second old", 5*time.Second, func() bool {
+				return time.Since(painted) > 1200*time.Millisecond
+			})
 			from := time.Now()
 			s.ClickAt(x, y, 1)
 			s.WaitActiveTab("/docs/"+filepath.Base(path), 60*time.Second)
 			steps = append(steps, step{kind, from.UnixMilli(), time.Since(from).Milliseconds()})
-			time.Sleep(700 * time.Millisecond) // its paints belong to this switch, not to the next
+			s.Eventually("the app logged the paint of "+filepath.Base(path), 20*time.Second, func() bool {
+				return benchPainted(s.AppEvents(), from.UnixMilli(), time.Now().UnixMilli()+1) > 0
+			})
+			painted = time.Now()
 		}
 		named := func(selector, attr, path string) vr.Locator {
 			for i, m := range s.All(selector) {
@@ -209,8 +234,11 @@ func TestBenchmarkManyTabsAndFormats(t *testing.T) {
 			click("older", path, named(`[data-vr-ov-row]`, "title", path))
 		}
 		// The two tabs before the last: with the last one opened, the strip shows both in full.
+		reveal := time.Now().UnixMilli()
 		s.OpenFile(paths[len(paths)-1])
-		time.Sleep(700 * time.Millisecond)
+		s.Eventually("the app logged the last tab's paint", 20*time.Second, func() bool {
+			return benchPainted(s.AppEvents(), reveal, time.Now().UnixMilli()+1) > 0
+		})
 		pair := paths[len(paths)-3 : len(paths)-1]
 		for i := range benchSwitches {
 			click("recent", pair[i%2], named(formatsTabs, "data-vr-tab-path", pair[i%2]))
@@ -224,6 +252,12 @@ func TestBenchmarkManyTabsAndFormats(t *testing.T) {
 			return benchPainted(events, last, time.Now().UnixMilli()+1) > 0
 		})
 		opens := benchOpens(events, steps[0].at, steps[len(paths)].at)
+		for _, e := range events {
+			if e.Name == "ui:blocked" {
+				report.Blocked++
+				report.BlockedMaxMs = max(report.BlockedMaxMs, e.DurationMs)
+			}
+		}
 		var launched int64
 		for _, e := range events {
 			if e.Event == "app_started" && launched == 0 {
@@ -247,7 +281,7 @@ func TestBenchmarkManyTabsAndFormats(t *testing.T) {
 				until = steps[i+1].at
 			}
 			if painted := benchPainted(events, st.at, until); painted > 0 {
-				app[st.format] = append(app[st.format], painted-st.at)
+				app[st.format] = append(app[st.format], painted-benchPressed(events, st.at, until))
 			}
 		}
 		row := func(name string) benchRow {
