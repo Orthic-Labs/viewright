@@ -140,7 +140,7 @@ func benchMarkdown(r benchReport) string {
 		fmt.Fprintf(&b, "- Click on a tab, %s, %d tabs open: painted p50 %d ms, p90 %d ms\n", w.Name, r.Tabs, w.AppP50, w.AppP90)
 	}
 	fmt.Fprintf(&b, "- Page freezes of 0.5 s or more: %d, longest %d ms\n", r.Blocked, r.BlockedMaxMs)
-	fmt.Fprintf(&b, "- Memory, app and its web processes: %.0f MiB at start, %.0f MiB with %d tabs (host alone %.0f MiB)\n",
+	fmt.Fprintf(&b, "- Memory, app and its web processes (private on Windows, resident on macOS): %.0f MiB at start, %.0f MiB with %d tabs (host alone %.0f MiB)\n",
 		r.StartTreeMiB, r.LoadedTreeMiB, r.Tabs, r.LoadedHostMiB)
 	fmt.Fprintf(&b, "- The test's own cost per order, included in Shown: about %d ms\n", r.OrderDelayMs)
 	return b.String()

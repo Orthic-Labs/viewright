@@ -31,27 +31,43 @@ type largeFolderReport struct {
 	LongestFrame float64 `json:"longestFrameMs"`
 }
 
-// slowFrames is every frame the page took over 50 ms to draw, each with the scripts that ran in it.
-// The names go to a file beside the report, so a slow run says which code was slow.
-func slowFrames(s *vr.Session, file string) (longest float64) {
+// slowFrame is one frame the page took over 50 ms to draw, with the scripts that ran in it.
+type slowFrame struct {
+	StartTime           float64           `json:"startTime"`
+	Duration            float64           `json:"duration"`
+	StyleAndLayoutStart float64           `json:"styleAndLayoutStart"`
+	Scripts             []slowFrameScript `json:"scripts"`
+}
+
+type slowFrameScript struct {
+	Duration     float64 `json:"duration"`
+	ForcedLayout float64 `json:"forcedLayout"`
+	Invoker      string  `json:"invoker"`
+	Fn           string  `json:"fn"`
+	File         string  `json:"file"`
+	At           int     `json:"at"`
+}
+
+func readSlowFrames(s *vr.Session) []slowFrame {
 	s.T.Helper()
 	var reply struct {
-		LongFrames []json.RawMessage `json:"longFrames"`
+		LongFrames []slowFrame `json:"longFrames"`
 	}
-	raw := s.Do("timing", nil)
-	if err := json.Unmarshal(raw, &reply); err != nil {
+	if err := json.Unmarshal(s.Do("timing", nil), &reply); err != nil {
 		s.T.Fatalf("timing reply: %v", err)
 	}
-	for _, f := range reply.LongFrames {
-		var one struct {
-			Duration float64 `json:"duration"`
-		}
-		if err := json.Unmarshal(f, &one); err != nil {
-			s.T.Fatalf("slow frame: %v", err)
-		}
-		longest = max(longest, one.Duration)
+	return reply.LongFrames
+}
+
+// slowFrames writes the page's slow frames to a file beside the report, so a slow run says which code
+// was slow, and gives the longest.
+func slowFrames(s *vr.Session, file string) (longest float64) {
+	s.T.Helper()
+	frames := readSlowFrames(s)
+	for _, f := range frames {
+		longest = max(longest, f.Duration)
 	}
-	body, err := json.MarshalIndent(reply.LongFrames, "", " ")
+	body, err := json.MarshalIndent(frames, "", " ")
 	if err != nil {
 		s.T.Fatal(err)
 	}

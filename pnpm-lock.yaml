@@ -1082,8 +1082,8 @@ packages:
       vite:
         optional: true
 
-  '@rightkit/doc-render@0.2.4':
-    resolution: {integrity: sha512-765SB129x4sF+2IkP0otCRptXe73a/0SwYooibCxNqhQDh7tTgkGsC6LI1jCDOeNkch5hNUZeBmG29sgygUEDQ==}
+  '@rightkit/doc-render@0.2.5':
+    resolution: {integrity: sha512-mXelN5Qt0b8Yt+rIqj7vL4acexx2mT4Yc2eVtYQDrc3IBvGsKwaVr5dUbfhy8aXOBxSlEUd+WiNjRz269e0zTw==}
     hasBin: true
     peerDependencies:
       react: '>=18 <21'
@@ -4272,7 +4272,7 @@ snapshots:
     optionalDependencies:
       vite: 8.3.5(jiti@2.7.0)(yaml@2.9.1)
 
-  '@rightkit/doc-render@0.2.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@rightkit/doc-render@0.2.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@rightkit/agent-ui-web': 0.2.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/mdast': 4.0.4
@@ -4429,7 +4429,7 @@ snapshots:
       '@codemirror/view': 6.43.15
       '@mdx-js/mdx': 3.1.1
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@rightkit/doc-render': 0.2.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@rightkit/doc-render': 0.2.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/document-core': 0.4.4(@rightkit/app-update@0.4.14(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@rightkit/platform-ui': 0.4.9(react@19.3.1)
       '@rightkit/react-shell': 0.9.6(@rightkit/platform-ui@0.4.9(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

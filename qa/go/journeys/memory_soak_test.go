@@ -165,7 +165,10 @@ func sampleMacRSS() (soakProcessSample, error) {
 }
 
 func sampleWindowsRSS() (soakProcessSample, error) {
-	psScript := `Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,WorkingSetSize | ConvertTo-Json -Compress`
+	// Private memory: the working set also holds the browser's own code, which every one of its processes
+	// maps, so a sum of working sets counted it seven times (485 MiB at start for 240 MiB in use).
+	psScript := `$own = @{}; Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { $own[[int]$_.IDProcess] = $_.WorkingSetPrivate }; ` +
+		`Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,@{n='PrivateBytes';e={[uint64]$own[[int]$_.ProcessId]}} | ConvertTo-Json -Compress`
 	out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", psScript).Output()
 	if err != nil {
 		return soakProcessSample{}, fmt.Errorf("powershell Get-CimInstance: %w", err)
@@ -174,7 +177,7 @@ func sampleWindowsRSS() (soakProcessSample, error) {
 		PID  int    `json:"ProcessId"`
 		PPID int    `json:"ParentProcessId"`
 		Name string `json:"Name"`
-		WS   uint64 `json:"WorkingSetSize"`
+		WS   uint64 `json:"PrivateBytes"`
 	}
 	var procs []winProc
 	trimmed := strings.TrimSpace(string(out))
