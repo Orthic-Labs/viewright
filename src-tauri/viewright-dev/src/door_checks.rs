@@ -1,7 +1,7 @@
 //! Questions and actions the journeys need that the control service does not answer. They exist only
 //! in this program, during a session.
 use crate::window_checks::{failed, main_window};
-use rightkit_control::CommandError;
+use rightkit_qa_host::CommandError;
 use rightkit_tauri_shell::{clipboard::qa, ShellState};
 use serde_json::{json, Value};
 use std::sync::mpsc;

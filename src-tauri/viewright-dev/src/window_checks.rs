@@ -1,5 +1,5 @@
 //! Fixed answers about the main window that a picture cannot give. Neither takes an argument.
-use rightkit_control::CommandError;
+use rightkit_qa_host::CommandError;
 use serde_json::{json, Value};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};

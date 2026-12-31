@@ -5,6 +5,7 @@ import { BlockDraftProvider } from "@rightkit/document-core/app/BlockDraftContex
 import { baseName } from "@rightkit/document-core/documents/types";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";
 import { contentPlaneState, tabDomId, shortcutHint } from "@rightkit/document-workspace";
+import { DocStatus } from "./shell/DocStatus";
 import { DocumentTools } from "./shell/DocumentTools";
 import { InfoInspector } from "./shell/InfoInspector";
 import { StartPage } from "./shell/StartPage";
@@ -134,6 +135,12 @@ export function DocumentPane(p: DocumentPaneProps) {
             document is shown, then Edit or Done. Outside the scrolling plane, so it covers nothing. */}
         {active && !distractionFree && (
           <div data-vr-dock={active.format} className="no-print">
+            <DocStatus
+              doc={active}
+              editable={p.activeEditable}
+              subscribeEdits={p.subscribeEdits}
+              getEditSnapshot={p.getEditSnapshot}
+            />
             <div data-vr-doc-bar>
               <div ref={p.setDocBarSlot} data-vr-dock-tools />
               {p.modeSlot}

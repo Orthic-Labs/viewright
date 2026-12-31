@@ -35,4 +35,4 @@ build = [
   { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\viewright-journeys.exe\" ./journeys", outputs = ["viewright-journeys.exe"] },
   { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-journeys\" ./journeys", outputs = ["viewright-journeys"] },
 ]
-tests = ["go vet ./...", "go test -count=1 ./functions ./fixture"]
+tests = ["go vet ./...", "go test -count=1 ./functions ./fixture ./vr"]

@@ -1,0 +1,880 @@
+version = 1
+app = "viewright"
+
+# The stored programs a desktop session is graded against: the private app and right-ctl.
+[programs]
+app = "viewright-dev/release/viewright-dev"
+controller = "rightkit-agent-tools/release/right-ctl"
+
+[[journey]]
+id = "TestDistractionFreeHidesAndRestoresChrome"
+title = "TestDistractionFreeHidesAndRestoresChrome"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestDistractionFreeHidesAndRestoresChrome" }
+
+[[journey]]
+id = "TestDocxFindReplaceAndSaveOnThePagedSurface"
+title = "TestDocxFindReplaceAndSaveOnThePagedSurface"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestDocxFindReplaceAndSaveOnThePagedSurface" }
+
+[[journey]]
+id = "TestDocxRegexFindOnThePagedSurface"
+title = "TestDocxRegexFindOnThePagedSurface"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestDocxRegexFindOnThePagedSurface" }
+
+[[journey]]
+id = "TestDocxCopyAsMarkdownReachesTheClipboard"
+title = "TestDocxCopyAsMarkdownReachesTheClipboard"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "external"
+tokens = ["clipboard"]
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestDocxCopyAsMarkdownReachesTheClipboard" }
+
+[[journey]]
+id = "TestWechatLikeDocxWithZeroPageSizePaintsInk"
+title = "TestWechatLikeDocxWithZeroPageSizePaintsInk"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestWechatLikeDocxWithZeroPageSizePaintsInk" }
+
+[[journey]]
+id = "TestDirtyMarkdownTabAsksBeforeClosing"
+title = "TestDirtyMarkdownTabAsksBeforeClosing"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestDirtyMarkdownTabAsksBeforeClosing" }
+
+[[journey]]
+id = "TestClosePromptSaveWritesTheFile"
+title = "TestClosePromptSaveWritesTheFile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestClosePromptSaveWritesTheFile" }
+
+[[journey]]
+id = "TestUnsavedTextEditIsRestoredAfterRelaunch"
+title = "TestUnsavedTextEditIsRestoredAfterRelaunch"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestUnsavedTextEditIsRestoredAfterRelaunch" }
+
+[[journey]]
+id = "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape"
+title = "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape" }
+
+[[journey]]
+id = "TestRegexFindWorksInTheInteractiveHTMLPreview"
+title = "TestRegexFindWorksInTheInteractiveHTMLPreview"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestRegexFindWorksInTheInteractiveHTMLPreview" }
+
+[[journey]]
+id = "TestFormatsOpenEditAndSaveInTheRealApp"
+title = "TestFormatsOpenEditAndSaveInTheRealApp"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestFormatsOpenEditAndSaveInTheRealApp" }
+
+[[journey]]
+id = "TestAConditionThatNeverComesTrueFailsTheJourney"
+title = "TestAConditionThatNeverComesTrueFailsTheJourney"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestAConditionThatNeverComesTrueFailsTheJourney" }
+
+[[journey]]
+id = "TestHTMLInteractiveSubresourcesRenderWithoutFallback"
+title = "TestHTMLInteractiveSubresourcesRenderWithoutFallback"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLInteractiveSubresourcesRenderWithoutFallback" }
+
+[[journey]]
+id = "TestHTMLFindSpansDocumentSwitch"
+title = "TestHTMLFindSpansDocumentSwitch"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLFindSpansDocumentSwitch" }
+
+[[journey]]
+id = "TestHTMLLockedContainerOpensAndKeepsItsLockedPart"
+title = "TestHTMLLockedContainerOpensAndKeepsItsLockedPart"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLLockedContainerOpensAndKeepsItsLockedPart" }
+
+[[journey]]
+id = "TestHTMLTypedDraftSurvivesEditSource"
+title = "TestHTMLTypedDraftSurvivesEditSource"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLTypedDraftSurvivesEditSource" }
+
+[[journey]]
+id = "TestHTMLModesRenderRunScriptsOnlyWhenInteractive"
+title = "TestHTMLModesRenderRunScriptsOnlyWhenInteractive"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLModesRenderRunScriptsOnlyWhenInteractive" }
+
+[[journey]]
+id = "TestHTMLFindWorksInBothModes"
+title = "TestHTMLFindWorksInBothModes"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLFindWorksInBothModes" }
+
+[[journey]]
+id = "TestHTMLLocalLinkOpensInApp"
+title = "TestHTMLLocalLinkOpensInApp"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLLocalLinkOpensInApp" }
+
+[[journey]]
+id = "TestHTMLLocalLinkKeepsRichDraft"
+title = "TestHTMLLocalLinkKeepsRichDraft"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLLocalLinkKeepsRichDraft" }
+
+[[journey]]
+id = "TestHTMLRelativeAssetsResolveInSafeFrame"
+title = "TestHTMLRelativeAssetsResolveInSafeFrame"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLRelativeAssetsResolveInSafeFrame" }
+
+[[journey]]
+id = "TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile"
+title = "TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile" }
+
+[[journey]]
+id = "TestHTMLBlockMoveUndoRedoReachesTheFile"
+title = "TestHTMLBlockMoveUndoRedoReachesTheFile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLBlockMoveUndoRedoReachesTheFile" }
+
+[[journey]]
+id = "TestHTMLBlockDeleteUndoRedoReachesTheFile"
+title = "TestHTMLBlockDeleteUndoRedoReachesTheFile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLBlockDeleteUndoRedoReachesTheFile" }
+
+[[journey]]
+id = "TestHTMLBlockRestyleUndoRedoReachesTheFile"
+title = "TestHTMLBlockRestyleUndoRedoReachesTheFile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLBlockRestyleUndoRedoReachesTheFile" }
+
+[[journey]]
+id = "TestHTMLBlockDraftCopyStillCopies"
+title = "TestHTMLBlockDraftCopyStillCopies"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "external"
+tokens = ["clipboard"]
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLBlockDraftCopyStillCopies" }
+
+[[journey]]
+id = "TestHTMLTableAddColumnKeepsTheRestOfTheFile"
+title = "TestHTMLTableAddColumnKeepsTheRestOfTheFile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLTableAddColumnKeepsTheRestOfTheFile" }
+
+[[journey]]
+id = "TestHTMLListInsertKeepsTheRestOfTheFile"
+title = "TestHTMLListInsertKeepsTheRestOfTheFile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLListInsertKeepsTheRestOfTheFile" }
+
+[[journey]]
+id = "TestHTMLImageReplaceChangesOnlyTheSrc"
+title = "TestHTMLImageReplaceChangesOnlyTheSrc"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLImageReplaceChangesOnlyTheSrc" }
+
+[[journey]]
+id = "TestHTMLBlockEditsUndoAndRedoReachTheFile"
+title = "TestHTMLBlockEditsUndoAndRedoReachTheFile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLBlockEditsUndoAndRedoReachTheFile" }
+
+[[journey]]
+id = "TestImageControlsShowAFocusRingByKeyboard"
+title = "TestImageControlsShowAFocusRingByKeyboard"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestImageControlsShowAFocusRingByKeyboard" }
+
+[[journey]]
+id = "TestImageToolPanelsShowAFocusRingByKeyboard"
+title = "TestImageToolPanelsShowAFocusRingByKeyboard"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestImageToolPanelsShowAFocusRingByKeyboard" }
+
+[[journey]]
+id = "TestImageBrightnessSaveAndReopen"
+title = "TestImageBrightnessSaveAndReopen"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestImageBrightnessSaveAndReopen" }
+
+[[journey]]
+id = "TestImageDirtyCloseAsksBeforeDiscarding"
+title = "TestImageDirtyCloseAsksBeforeDiscarding"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestImageDirtyCloseAsksBeforeDiscarding" }
+
+[[journey]]
+id = "TestImageViewerShowsThePNG"
+title = "TestImageViewerShowsThePNG"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestImageViewerShowsThePNG" }
+
+[[journey]]
+id = "TestImageZoomControlsChangeThePaintedSize"
+title = "TestImageZoomControlsChangeThePaintedSize"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestImageZoomControlsChangeThePaintedSize" }
+
+[[journey]]
+id = "TestImageRotateControlsTurnTheImage"
+title = "TestImageRotateControlsTurnTheImage"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestImageRotateControlsTurnTheImage" }
+
+[[journey]]
+id = "TestMarkdownCaretAndScrollRestoredAfterRelaunch"
+title = "TestMarkdownCaretAndScrollRestoredAfterRelaunch"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownCaretAndScrollRestoredAfterRelaunch" }
+
+[[journey]]
+id = "TestMarkdownCJKComposedTextSavesAndUndoes"
+title = "TestMarkdownCJKComposedTextSavesAndUndoes"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownCJKComposedTextSavesAndUndoes" }
+
+[[journey]]
+id = "TestRegexFindWorksInMarkdownAndTXT"
+title = "TestRegexFindWorksInMarkdownAndTXT"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestRegexFindWorksInMarkdownAndTXT" }
+
+[[journey]]
+id = "TestMarkdownNewlinePasteAndUndoInALargeDocument"
+title = "TestMarkdownNewlinePasteAndUndoInALargeDocument"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "external"
+tokens = ["clipboard"]
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownNewlinePasteAndUndoInALargeDocument" }
+
+[[journey]]
+id = "TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths"
+title = "TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths" }
+
+[[journey]]
+id = "TestCmdWActivatesTheMostRecentTab"
+title = "TestCmdWActivatesTheMostRecentTab"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestCmdWActivatesTheMostRecentTab" }
+
+[[journey]]
+id = "TestFirstOpenOfALargeMarkdownTabIsMeasuredAndBounded"
+title = "TestFirstOpenOfALargeMarkdownTabIsMeasuredAndBounded"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestFirstOpenOfALargeMarkdownTabIsMeasuredAndBounded" }
+
+[[journey]]
+id = "TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile"
+title = "TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile" }
+
+[[journey]]
+id = "TestMarkdownTableRowCommandsReachTheSavedFile"
+title = "TestMarkdownTableRowCommandsReachTheSavedFile"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownTableRowCommandsReachTheSavedFile" }
+
+[[journey]]
+id = "TestMDXPreviewRendersExpressionAndComponent"
+title = "TestMDXPreviewRendersExpressionAndComponent"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMDXPreviewRendersExpressionAndComponent" }
+
+[[journey]]
+id = "TestMDXFindStepsThroughMatches"
+title = "TestMDXFindStepsThroughMatches"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMDXFindStepsThroughMatches" }
+
+[[journey]]
+id = "TestMDXSyntaxErrorShowsTheErrorCard"
+title = "TestMDXSyntaxErrorShowsTheErrorCard"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMDXSyntaxErrorShowsTheErrorCard" }
+
+[[journey]]
+id = "TestMemorySoakDoesNotLeakAcrossDocumentCycles"
+title = "TestMemorySoakDoesNotLeakAcrossDocumentCycles"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "slow"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMemorySoakDoesNotLeakAcrossDocumentCycles" }
+
+[[journey]]
+id = "TestPDFTextEditSavesThroughTheRealEngine"
+title = "TestPDFTextEditSavesThroughTheRealEngine"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPDFTextEditSavesThroughTheRealEngine" }
+
+[[journey]]
+id = "TestPDFFindDoubleSpacePhraseHighlightsPageText"
+title = "TestPDFFindDoubleSpacePhraseHighlightsPageText"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPDFFindDoubleSpacePhraseHighlightsPageText" }
+
+[[journey]]
+id = "TestPDFFindRegexMatchesAndLiteralDoesNot"
+title = "TestPDFFindRegexMatchesAndLiteralDoesNot"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPDFFindRegexMatchesAndLiteralDoesNot" }
+
+[[journey]]
+id = "TestPDFOutlineEntriesNavigateToTheirPages"
+title = "TestPDFOutlineEntriesNavigateToTheirPages"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPDFOutlineEntriesNavigateToTheirPages" }
+
+[[journey]]
+id = "TestPDFRotateTurnsThePageAndBack"
+title = "TestPDFRotateTurnsThePageAndBack"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPDFRotateTurnsThePageAndBack" }
+
+[[journey]]
+id = "TestPDFLastPageIsRestoredAfterReopen"
+title = "TestPDFLastPageIsRestoredAfterReopen"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPDFLastPageIsRestoredAfterReopen" }
+
+[[journey]]
+id = "TestPDFZoomAndResizeKeepCurrentPage"
+title = "TestPDFZoomAndResizeKeepCurrentPage"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPDFZoomAndResizeKeepCurrentPage" }
+
+[[journey]]
+id = "TestPDFUndoAndRedoAfterZoomChanges"
+title = "TestPDFUndoAndRedoAfterZoomChanges"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPDFUndoAndRedoAfterZoomChanges" }
+
+[[journey]]
+id = "TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard"
+title = "TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "external"
+tokens = ["clipboard"]
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard" }
+
+[[journey]]
+id = "TestReducedMotionSettingAppliesAndPersists"
+title = "TestReducedMotionSettingAppliesAndPersists"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestReducedMotionSettingAppliesAndPersists" }
+
+[[journey]]
+id = "TestMarkdownSaveReopenPreservesExactBytes"
+title = "TestMarkdownSaveReopenPreservesExactBytes"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownSaveReopenPreservesExactBytes" }
+
+[[journey]]
+id = "TestRefusedTextSaveKeepsThePreviousFileAndTheEdit"
+title = "TestRefusedTextSaveKeepsThePreviousFileAndTheEdit"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestRefusedTextSaveKeepsThePreviousFileAndTheEdit" }
+
+[[journey]]
+id = "TestPageRefusesEvalAndRemoteScripts"
+title = "TestPageRefusesEvalAndRemoteScripts"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPageRefusesEvalAndRemoteScripts" }
+
+[[journey]]
+id = "TestShellStaysResponsiveAndDrivesSidebarAndTabs"
+title = "TestShellStaysResponsiveAndDrivesSidebarAndTabs"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestShellStaysResponsiveAndDrivesSidebarAndTabs" }
+
+[[journey]]
+id = "TestSidebarListsFilesAndEachOpenAddsOneTab"
+title = "TestSidebarListsFilesAndEachOpenAddsOneTab"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestSidebarListsFilesAndEachOpenAddsOneTab" }
+
+[[journey]]
+id = "TestSwitchingTabsShowsTheRightDocumentWithoutStaleContent"
+title = "TestSwitchingTabsShowsTheRightDocumentWithoutStaleContent"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestSwitchingTabsShowsTheRightDocumentWithoutStaleContent" }
+
+[[journey]]
+id = "TestDraggingATabReordersTheStrip"
+title = "TestDraggingATabReordersTheStrip"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestDraggingATabReordersTheStrip" }
+
+[[journey]]
+id = "TestClosingTabsRemovesThemAndShowsTheNeighbour"
+title = "TestClosingTabsRemovesThemAndShowsTheNeighbour"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestClosingTabsRemovesThemAndShowsTheNeighbour" }
+
+[[journey]]
+id = "TestHTMLWebLinkDoesNotNavigateAppWindow"
+title = "TestHTMLWebLinkDoesNotNavigateAppWindow"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLWebLinkDoesNotNavigateAppWindow" }
+
+[[journey]]
+id = "TestCaptionButtonsSitSideBySide"
+title = "TestCaptionButtonsSitSideBySide"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestCaptionButtonsSitSideBySide" }
+
+[[journey]]
+id = "TestManyTabsKeepTheirNames"
+title = "TestManyTabsKeepTheirNames"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestManyTabsKeepTheirNames" }
+
+[[journey]]
+id = "TestAFileOpensReadyToEdit"
+title = "TestAFileOpensReadyToEdit"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestAFileOpensReadyToEdit" }
+
+[[journey]]
+id = "TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard"
+title = "TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "external"
+tokens = ["clipboard"]
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard" }
+
+[[journey]]
+id = "hidden"
+title = "All hidden journeys"
+platforms = ["macos", "windows"]
+members = [
+  "TestCaptionButtonsSitSideBySide",
+  "TestManyTabsKeepTheirNames",
+  "TestAFileOpensReadyToEdit",
+  "TestDistractionFreeHidesAndRestoresChrome",
+  "TestDocxFindReplaceAndSaveOnThePagedSurface",
+  "TestDocxRegexFindOnThePagedSurface",
+  "TestWechatLikeDocxWithZeroPageSizePaintsInk",
+  "TestDirtyMarkdownTabAsksBeforeClosing",
+  "TestClosePromptSaveWritesTheFile",
+  "TestUnsavedTextEditIsRestoredAfterRelaunch",
+  "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape",
+  "TestRegexFindWorksInTheInteractiveHTMLPreview",
+  "TestFormatsOpenEditAndSaveInTheRealApp",
+  "TestAConditionThatNeverComesTrueFailsTheJourney",
+  "TestHTMLInteractiveSubresourcesRenderWithoutFallback",
+  "TestHTMLFindSpansDocumentSwitch",
+  "TestHTMLLockedContainerOpensAndKeepsItsLockedPart",
+  "TestHTMLTypedDraftSurvivesEditSource",
+  "TestHTMLModesRenderRunScriptsOnlyWhenInteractive",
+  "TestHTMLFindWorksInBothModes",
+  "TestHTMLLocalLinkOpensInApp",
+  "TestHTMLLocalLinkKeepsRichDraft",
+  "TestHTMLRelativeAssetsResolveInSafeFrame",
+  "TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile",
+  "TestHTMLBlockMoveUndoRedoReachesTheFile",
+  "TestHTMLBlockDeleteUndoRedoReachesTheFile",
+  "TestHTMLBlockRestyleUndoRedoReachesTheFile",
+  "TestHTMLTableAddColumnKeepsTheRestOfTheFile",
+  "TestHTMLListInsertKeepsTheRestOfTheFile",
+  "TestHTMLImageReplaceChangesOnlyTheSrc",
+  "TestHTMLBlockEditsUndoAndRedoReachTheFile",
+  "TestImageControlsShowAFocusRingByKeyboard",
+  "TestImageToolPanelsShowAFocusRingByKeyboard",
+  "TestImageBrightnessSaveAndReopen",
+  "TestImageDirtyCloseAsksBeforeDiscarding",
+  "TestImageViewerShowsThePNG",
+  "TestImageZoomControlsChangeThePaintedSize",
+  "TestImageRotateControlsTurnTheImage",
+  "TestMarkdownCaretAndScrollRestoredAfterRelaunch",
+  "TestMarkdownCJKComposedTextSavesAndUndoes",
+  "TestRegexFindWorksInMarkdownAndTXT",
+  "TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths",
+  "TestCmdWActivatesTheMostRecentTab",
+  "TestFirstOpenOfALargeMarkdownTabIsMeasuredAndBounded",
+  "TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile",
+  "TestMarkdownTableRowCommandsReachTheSavedFile",
+  "TestMDXPreviewRendersExpressionAndComponent",
+  "TestMDXFindStepsThroughMatches",
+  "TestMDXSyntaxErrorShowsTheErrorCard",
+  "TestMemorySoakDoesNotLeakAcrossDocumentCycles",
+  "TestPDFTextEditSavesThroughTheRealEngine",
+  "TestPDFFindDoubleSpacePhraseHighlightsPageText",
+  "TestPDFFindRegexMatchesAndLiteralDoesNot",
+  "TestPDFOutlineEntriesNavigateToTheirPages",
+  "TestPDFRotateTurnsThePageAndBack",
+  "TestPDFLastPageIsRestoredAfterReopen",
+  "TestPDFZoomAndResizeKeepCurrentPage",
+  "TestPDFUndoAndRedoAfterZoomChanges",
+  "TestReducedMotionSettingAppliesAndPersists",
+  "TestMarkdownSaveReopenPreservesExactBytes",
+  "TestRefusedTextSaveKeepsThePreviousFileAndTheEdit",
+  "TestPageRefusesEvalAndRemoteScripts",
+  "TestShellStaysResponsiveAndDrivesSidebarAndTabs",
+  "TestSidebarListsFilesAndEachOpenAddsOneTab",
+  "TestSwitchingTabsShowsTheRightDocumentWithoutStaleContent",
+  "TestDraggingATabReordersTheStrip",
+  "TestClosingTabsRemovesThemAndShowsTheNeighbour",
+  "TestHTMLWebLinkDoesNotNavigateAppWindow",
+]

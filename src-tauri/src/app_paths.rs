@@ -5,6 +5,7 @@
 //! `webview2` subdirectory when the launcher has not selected another profile.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use rightkit_roots::mode::AppId;
 use rightkit_roots::{AppRoot, AppRootError, SettledAppRoot};
@@ -14,9 +15,22 @@ use rightkit_roots::{AppRoot, AppRootError, SettledAppRoot};
 /// depends on the build profile.
 pub(crate) const APP: AppId = AppId::with_dir("viewright", "ViewRight");
 
+/// The folder of a private test profile, chosen by `viewright-dev` before anything reads the root.
+static TEST_PROFILE: OnceLock<&'static str> = OnceLock::new();
+
+/// Use the folder `name` beside the real one for this process. False when one is already chosen.
+pub(crate) fn use_test_profile(name: &'static str) -> bool {
+    TEST_PROFILE.set(name).is_ok()
+}
+
+/// Whether this process runs on a private test profile, never on the user's data.
+pub(crate) fn on_test_profile() -> bool {
+    TEST_PROFILE.get().is_some()
+}
+
 /// The app root's folder name.
 pub(crate) fn app_data_namespace() -> &'static str {
-    APP.dir_name()
+    TEST_PROFILE.get().copied().unwrap_or(APP.dir_name())
 }
 
 /// Why the app root could not be settled. The text is shown to the user and written to stderr.
@@ -51,11 +65,18 @@ impl From<AppRootError> for StorageError {
     }
 }
 
-static ROOT: SettledAppRoot = SettledAppRoot::new(APP);
+static ROOT: OnceLock<SettledAppRoot> = OnceLock::new();
 
 /// Resolve the app root once per process. Later callers receive the same root or error.
 pub(crate) fn root() -> Result<&'static AppRoot, StorageError> {
-    ROOT.root().map_err(unavailable)
+    ROOT.get_or_init(|| {
+        SettledAppRoot::new(match TEST_PROFILE.get() {
+            Some(name) => AppId::new(name),
+            None => APP,
+        })
+    })
+    .root()
+    .map_err(unavailable)
 }
 
 const DB_FILE_NAME: &str = "viewright.db";
@@ -89,6 +110,10 @@ pub(crate) fn legal_receipt_path() -> Result<PathBuf, StorageError> {
 /// unsettled root.
 pub(crate) fn prepare() -> Result<(), StorageError> {
     let root = root()?;
+    // A test profile starts empty: it never copies the user's earlier data.
+    if on_test_profile() {
+        return Ok(());
+    }
     crate::r2_upgrade::prepare(root).map_err(|error| {
         StorageError::new(format!(
             "ViewRight could not bring your earlier data into this version, and changed nothing in it: {error}"

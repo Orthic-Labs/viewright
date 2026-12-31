@@ -34,14 +34,14 @@ tauri-plugin-process = "2.4.0"
 # Recent files, pins, view state, tab session, durable settings, explorer, markdown index and assets,
 # document IO commands, and their Tauri commands, path broker and watchers (`tauri-host`).
 # The OCR it brings is OS-native only (Apple Vision / Windows.Media.Ocr): no ONNX fallback, no models.
-rightkit-document-workspace = { version = "=0.5.0", features = ["docs-backend", "remote-images", "tauri-host"] }
+rightkit-document-workspace = { version = "=0.5.2", features = ["docs-backend", "remote-images", "tauri-host"] }
 rightkit-roots = "=0.3.6"
 # The local service behind `viewright-cli open` (src/document_host.rs).
-rightkit-agent-tools = { version = "=0.4.17", default-features = false }
+rightkit-agent-tools = { version = "=0.5.3", default-features = false }
 # The native legal receipt document (`legal_host.rs`); the shell takes `Document` from it but does not re-export it.
 rightkit-app-settings = { version = "=0.4.9", default-features = false }
 # Document format table and encoding-faithful text IO.
-rightkit-docs = { version = "=0.1.11", features = ["files"] }
+rightkit-docs = { version = "=0.1.12", features = ["files"] }
 # Mandatory desktop foundation row M1 (device identity).
 rightkit-device = "=0.5.4"
 # Real user folders (home, desktop, documents, downloads); rightkit-fs AppDirs covers app roots only (rightkit#765 verdict).
@@ -49,11 +49,11 @@ dirs = "7.0.0"
 # Panic capture: the shared hook hands each redacted report to ViewRight's diagnostics log.
 rightkit-crash = { version = "=0.4.7", default-features = false, features = ["window-errors"] }
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
-rightkit-tauri-shell = { version = "=0.10.0", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "update", "update-free"] }
-rightkit-logs = "=0.4.10"
+rightkit-tauri-shell = { version = "=0.10.5", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "update", "update-free"] }
+rightkit-logs = "=0.4.12"
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
 # local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).
-rightkit-pdf = { version = "=0.4.0", features = ["host", "forms", "redact"] }
+rightkit-pdf = { version = "=0.5.0", features = ["host", "forms", "redact"] }
 
 # RightKit standard Cargo profile: release only. Panic behaviour is the same in every app: unwind.
 

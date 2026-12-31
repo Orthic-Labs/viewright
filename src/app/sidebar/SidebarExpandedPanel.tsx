@@ -7,6 +7,7 @@ import { X } from "@phosphor-icons/react/dist/icons/X";
 import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import { Palette } from "@phosphor-icons/react/dist/icons/Palette";
+import { Files } from "@phosphor-icons/react/dist/icons/Files";
 import { FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
 import { ArrowLeft } from "@phosphor-icons/react/dist/icons/ArrowLeft";
 import { IconButton } from "@rightkit/react-shell/react";
@@ -41,6 +42,7 @@ export function SidebarExpandedPanel({
   onTogglePinDir,
   onClearRecents,
   onOpenDialog,
+  onSearchOpenDocs,
   onOpenUrl,
   onOpenClipboard,
   onNew,
@@ -147,6 +149,16 @@ export function SidebarExpandedPanel({
           <PlusIcon /> New
         </button>
         <span className="flex-1" />
+        {onSearchOpenDocs && (
+          <IconButton
+            label="Search in all open documents"
+            title="Search in all open documents"
+            onClick={onSearchOpenDocs}
+            className={HEADER_BTN}
+          >
+            <Files size={14} weight="regular" aria-hidden />
+          </IconButton>
+        )}
         <IconButton label="Open file…" onClick={onOpenDialog} className={HEADER_BTN}>
           <FolderOpen size={14} weight="regular" />
         </IconButton>

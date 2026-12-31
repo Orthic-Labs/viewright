@@ -4,6 +4,7 @@ package vr
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -57,6 +58,44 @@ func Wanted(t testing.TB) {
 
 var sharedSuite *rightctl.Suite
 
+// A failed cleanup prevents the next journey from reusing an unverified session.
+var workspaceUnverified bool
+
+// privateProfile gives the run its own empty data folder beside the owner's, which viewright-dev opens
+// instead. The owner's ViewRight can stay open; its files are compared before and after.
+func privateProfile(config *rightctl.Config) (func() error, error) {
+	local := os.Getenv("LOCALAPPDATA")
+	if runtime.GOOS == "darwin" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, err
+		}
+		local = filepath.Join(home, "Library", "Application Support")
+	}
+	if !filepath.IsAbs(local) {
+		return nil, errors.New("the per-user data folder is not an absolute path")
+	}
+	suite := filepath.Join(local, "Orthic Labs")
+	run := fmt.Sprintf("run-%d", time.Now().UnixNano())
+	root := filepath.Join(suite, "viewright-qa-"+run)
+	if err := os.Mkdir(root, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(root, ".viewright-qa-run"), []byte(run), 0o600); err != nil {
+		return nil, err
+	}
+	if err := os.Setenv("VIEWRIGHT_QA_RUN", run); err != nil {
+		return nil, err
+	}
+	var owner []string
+	for _, name := range []string{"viewright.db", "settings-v2.json", "legal-receipt.json", "explorer.json"} {
+		owner = append(owner, filepath.Join(suite, "ViewRight", name))
+	}
+	config.SuiteRoot = root
+	config.Isolation = &rightctl.Isolation{OwnerRoots: owner, ScratchRoots: []string{root}}
+	return func() error { return os.RemoveAll(root) }, nil
+}
+
 func suiteConfig(visible bool) rightctl.Config {
 	return rightctl.Config{
 		App:          "viewright",
@@ -68,13 +107,29 @@ func suiteConfig(visible bool) rightctl.Config {
 }
 
 // RunSuite shares one hidden QA session across all journeys in a `go test` run, closing and
-// restoring the owner's data once at the end. When VIEWRIGHT_QA_JOURNEYS != "1", it opens no app.
+// removing its private profile once at the end. When VIEWRIGHT_QA_JOURNEYS != "1", it opens no app.
 func RunSuite(m *testing.M) int {
 	if os.Getenv("VIEWRIGHT_QA_JOURNEYS") != "1" {
 		return m.Run()
 	}
-	sharedSuite = rightctl.NewSuite(suiteConfig(false))
-	return sharedSuite.Run(m)
+	config := suiteConfig(false)
+	removeProfile, err := privateProfile(&config)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "BLOCKED:", err)
+		return 1
+	}
+	sharedSuite = rightctl.NewSuite(config)
+	code := sharedSuite.Run(m)
+	if code != 0 {
+		// Kept for inspection: it holds made-up documents only.
+		fmt.Fprintln(os.Stderr, "private profile kept:", config.SuiteRoot)
+		return code
+	}
+	if err := removeProfile(); err != nil {
+		fmt.Fprintln(os.Stderr, "remove the private profile:", err)
+		return 1
+	}
+	return 0
 }
 
 // Run opens or reuses the suite's session, resets the workspace to a clean state, accepts the terms
@@ -85,6 +140,11 @@ func RunSuite(m *testing.M) int {
 // documents lie in the evidence folder while it runs, so keep it under the home folder or on another
 // drive: the sidebar lists nothing from the system's temporary folder.
 func Run(t *testing.T, options Options, journey func(*Session)) {
+	t.Helper()
+	if workspaceUnverified {
+		t.Fatal("BLOCKED: the previous workspace was not verified")
+	}
+
 	t.Helper()
 	Wanted(t)
 	if options.Width == 0 {
@@ -98,7 +158,12 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	released := false
 	t.Cleanup(func() {
+		if !released {
+			t.Errorf("scratch documents retained: handles not verified closed")
+			return
+		}
 		if err := os.RemoveAll(dir); err != nil {
 			if t.Failed() {
 				t.Logf("remove the failed journey's documents: %v", err)
@@ -111,24 +176,40 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 		t.Fatal(err)
 	}
 	s := &Session{T: t, Dir: dir, Evidence: filepath.Join(config.EvidenceRoot, t.Name()), options: options}
-	t.Cleanup(func() {
-		if t.Failed() {
-			s.tryScreenshot("failure")
-		}
-	})
 	fresh := true
-	if sharedSuite != nil && !options.Visible {
-		s.app, fresh = sharedSuite.Session(t, t.Name())
-		// Reset before dir cleanup (LIFO) so open file handles and folder watchers are released
-		// before os.RemoveAll(dir) on Windows, and the next passing journey starts on a clean workspace.
-		t.Cleanup(func() {
-			if !t.Failed() {
-				s.ResetWorkspace()
-			}
-		})
-	} else {
-		s.app = rightctl.Open(t, config, t.Name())
+	if sharedSuite == nil || options.Visible {
+		t.Fatal("BLOCKED: only the hidden shared suite has a verified workspace lifecycle")
 	}
+	s.app, fresh = sharedSuite.Session(t, t.Name())
+	workspaceUnverified = true
+	// Reset and inspect handles before removing scratch data, including after a failed journey.
+	t.Cleanup(func() {
+		if t.Skipped() {
+			t.Errorf("a skipped journey cannot certify its workspace")
+			return
+		}
+		failedBeforeReset := t.Failed()
+		if failedBeforeReset {
+			s.tryScreenshot("failure")
+			beforeRecovery := s.processID()
+			s.app.Restart()
+			s.start()
+			s.Require(s.processID() != beforeRecovery, "failed journey did not restart the app")
+		}
+		s.ResetWorkspace()
+		s.VerifyClosedFiles()
+		if !failedBeforeReset && t.Failed() {
+			t.Fatal("workspace reset introduced a failure")
+		}
+		// The reset was read back above: tell the suite, so the batch may reuse the data.
+		if failedBeforeReset {
+			s.app.RecoveryVerified()
+		} else {
+			s.app.BaselineVerified()
+		}
+		released = true
+		workspaceUnverified = false
+	})
 	// On a fresh process launch, reset the owner's copied SQLite tabs/recents/pins/view_state,
 	// saved settings and browser storage in place (keeping legal-receipt.json). On a reused suite
 	// session (fresh == false), the previous passing journey's cleanup already reset the workspace.
@@ -156,6 +237,30 @@ func (s *Session) ResetWorkspace() {
 		m, err := s.Find(Workspace)
 		return err == nil && len(m) > 0
 	})
+	s.Eventually("reset leaves no open document tabs", 30*time.Second, func() bool {
+		m, err := s.Find("[data-vr-tab-path]")
+		return err == nil && len(m) == 0
+	})
+}
+
+// VerifyClosedFiles checks the scratch files before deletion.
+func (s *Session) VerifyClosedFiles() {
+	s.T.Helper()
+	err := filepath.WalkDir(s.Dir, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.Type()&os.ModeSymlink != 0 {
+			return fmt.Errorf("scratch contains a symlink")
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		return fileClosed(path)
+	})
+	if err != nil {
+		s.T.Fatalf("scratch file handles were not verified closed: %v", err)
+	}
 }
 
 func (s *Session) start() {
@@ -235,8 +340,21 @@ func (s *Session) AcceptTerms() {
 // Restart ends the app and starts it again on the same data.
 func (s *Session) Restart() {
 	s.T.Helper()
+	before := s.processID()
 	s.app.Restart()
 	s.start()
+	s.Require(before != s.processID(), "restart did not replace the app process")
+}
+
+// processID reads the dev app's own process identity.
+func (s *Session) processID() int {
+	s.T.Helper()
+	var reply struct {
+		PID int `json:"pid"`
+	}
+	s.decode("viewright.process", s.Command("viewright.process"), &reply)
+	s.Require(reply.PID > 0, "the app did not report its process identity")
+	return reply.PID
 }
 
 // Log is what the app has printed since the session opened. It can name the owner's files: keep it
