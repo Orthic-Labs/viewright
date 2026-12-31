@@ -251,10 +251,13 @@ func (s *Session) ResetWorkspace() {
 
 func (s *Session) resetOnce() {
 	s.T.Helper()
-	s.Eventually("viewright.reset_workspace", 30*time.Second, func() bool {
-		_, err := s.app.Command("command", "viewright.reset_workspace")
+	var err error
+	if !s.Within(30*time.Second, func() bool {
+		_, err = s.app.Command("command", "viewright.reset_workspace")
 		return err == nil
-	})
+	}) {
+		s.T.Fatalf("not within 30s: viewright.reset_workspace: %v", err)
+	}
 	s.Eventually("reloaded after viewright.reset_workspace", 30*time.Second, func() bool {
 		if m, err := s.Find(`html[data-vr-resetting="1"]`); err != nil || len(m) > 0 {
 			return false
