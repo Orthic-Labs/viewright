@@ -3,12 +3,14 @@
 package vr
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +63,9 @@ var sharedSuite *rightctl.Suite
 // A failed cleanup prevents the next journey from reusing an unverified session.
 var workspaceUnverified bool
 
+// profileRoot is the run's private data folder.
+var profileRoot string
+
 // privateProfile gives the run its own empty data folder beside the owner's, which viewright-dev opens
 // instead. The owner's ViewRight can stay open; its files are compared before and after.
 func privateProfile(config *rightctl.Config) (func() error, error) {
@@ -78,6 +83,7 @@ func privateProfile(config *rightctl.Config) (func() error, error) {
 	suite := filepath.Join(local, "Orthic Labs")
 	run := fmt.Sprintf("run-%d", time.Now().UnixNano())
 	root := filepath.Join(suite, "viewright-qa-"+run)
+	profileRoot = root
 	if err := os.Mkdir(root, 0o700); err != nil {
 		return nil, err
 	}
@@ -253,7 +259,8 @@ func (s *Session) VerifyClosedFiles() {
 		if entry.Type()&os.ModeSymlink != 0 {
 			return fmt.Errorf("scratch contains a symlink")
 		}
-		if entry.IsDir() {
+		// A Windows junction is irregular: neither a folder nor a file that can be opened.
+		if entry.IsDir() || entry.Type()&os.ModeIrregular != 0 {
 			return nil
 		}
 		return fileClosed(path)
@@ -362,6 +369,34 @@ func (s *Session) processID() int {
 func (s *Session) Log() string {
 	s.T.Helper()
 	return s.app.Log()
+}
+
+// AppEvent is one line of the app's own event log. Its times are taken inside the app, so they carry
+// none of the test's own delay.
+type AppEvent struct {
+	Event      string `json:"event"`
+	Name       string `json:"name"`
+	DurationMs int64  `json:"duration_ms"`
+	At         int64  `json:"ts_ms"`
+}
+
+// AppEvents reads the private profile's event log. A line still being written is left out.
+func (s *Session) AppEvents() []AppEvent {
+	s.T.Helper()
+	raw, err := os.ReadFile(filepath.Join(profileRoot, "logs", "events.jsonl"))
+	if err != nil {
+		s.T.Fatalf("read the app's event log: %v", err)
+	}
+	var events []AppEvent
+	for _, line := range strings.Split(string(raw), "\n") {
+		var e AppEvent
+		if json.Unmarshal([]byte(line), &e) == nil && e.At > 0 {
+			events = append(events, e)
+		}
+	}
+	// The page and the host write in turns, so lines can be out of order.
+	slices.SortStableFunc(events, func(a, b AppEvent) int { return cmp.Compare(a.At, b.At) })
+	return events
 }
 
 // Try sends one order and returns a refusal instead of failing the journey.

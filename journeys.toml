@@ -543,6 +543,17 @@ reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMDXSyntaxErrorShowsTheErrorCard" }
 
 [[journey]]
+id = "TestBenchmarkManyTabsAndFormats"
+title = "TestBenchmarkManyTabsAndFormats"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "slow"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestBenchmarkManyTabsAndFormats" }
+
+[[journey]]
 id = "TestMemorySoakDoesNotLeakAcrossDocumentCycles"
 title = "TestMemorySoakDoesNotLeakAcrossDocumentCycles"
 platforms = ["macos", "windows"]
@@ -858,6 +869,7 @@ members = [
   "TestMDXPreviewRendersExpressionAndComponent",
   "TestMDXFindStepsThroughMatches",
   "TestMDXSyntaxErrorShowsTheErrorCard",
+  "TestBenchmarkManyTabsAndFormats",
   "TestMemorySoakDoesNotLeakAcrossDocumentCycles",
   "TestPDFTextEditSavesThroughTheRealEngine",
   "TestPDFFindDoubleSpacePhraseHighlightsPageText",

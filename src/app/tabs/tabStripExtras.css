@@ -12,6 +12,16 @@
   padding-right: 0;
 }
 
+/* With no name beside it, the file type fills the whole slot and reads across. */
+.vr-tab.vr-tab-pinned .vr-tab-ficon {
+  width: 100%;
+  border-radius: inherit;
+}
+.vr-tab.vr-tab-pinned .vr-tab-ficon > * {
+  writing-mode: horizontal-tb;
+  transform: none;
+}
+
 /* Unsaved dot on a pinned tile: drawn over the file tile's lower-right corner. */
 .vr-tab.vr-tab-pinned .vr-tab-pinned-dot {
   position: absolute;

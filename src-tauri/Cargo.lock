@@ -880,7 +880,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.9",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -3980,9 +3980,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-docs"
-version = "0.1.12"
+version = "0.1.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8fef09332028a37d713bb65257d442f7469abcf15d5f749082e53dc7e53d4848"
+checksum = "257e2b1e6cd9462026716a38ca169424bc65f4db2e2c7a946a89cdb2da805b64"
 dependencies = [
  "base64 0.23.1",
  "calamine",
@@ -4050,9 +4050,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-fs"
-version = "0.5.9"
+version = "0.5.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d29b7b365f2a4d0628f9aba1b541425173650f6ba2f3f4ef2327d44c21adf214"
+checksum = "9af620a025f250e7218cea104dfc959676cdc0b75c508422721c6232d67ba0dc"
 dependencies = [
  "libc",
  "serde",
@@ -4273,9 +4273,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-roots"
-version = "0.3.6"
+version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff27e009244ffc5a81830925d3ee761facbf1176f9f3edf6a62dc4e85b9fbdab"
+checksum = "f9540d21e750e1c5bd6d9dbb00318a0f687bb98c8d988d8daa210288ca863e0d"
 dependencies = [
  "getrandom 0.4.3",
  "rightkit-fs",
@@ -4326,9 +4326,9 @@ dependencies = [
 
 [[package]]
 name = "rightkit-tauri-shell"
-version = "0.10.5"
+version = "0.10.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b482f3fcf4179c94b39127e2912f2479aef6a66952c24c7c7b9a519adeb349a"
+checksum = "b1e1f8e3a4ee0b2cafb8e9118776bb7845e59864aac0aafaae462ed5de10c486"
 dependencies = [
  "block2",
  "libc",
@@ -5520,7 +5520,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
