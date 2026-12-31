@@ -182,7 +182,9 @@ func TestBenchmarkManyTabsAndFormats(t *testing.T) {
 				// The app's log drops an event that repeats within a second.
 				if len(steps) > 0 {
 					before := time.UnixMilli(steps[len(steps)-1].at + steps[len(steps)-1].shown)
-					time.Sleep(1200*time.Millisecond - time.Since(before))
+					s.Eventually("the last open is over a second old", 5*time.Second, func() bool {
+						return time.Since(before) > 1200*time.Millisecond
+					})
 				}
 				from := time.Now()
 				s.OpenFile(path)
