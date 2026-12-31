@@ -19,13 +19,13 @@ func TestFileClosedDetectsAnOpenHandle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := fileClosed(path); err == nil {
+	if err := filesClosed([]string{path}); err == nil {
 		t.Error("open file reported closed")
 	}
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := fileClosed(path); err != nil {
+	if err := filesClosed([]string{path}); err != nil {
 		t.Fatalf("closed file: %v", err)
 	}
 }

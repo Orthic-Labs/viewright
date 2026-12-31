@@ -3,18 +3,22 @@ package vr
 import (
 	"errors"
 	"os/exec"
+	"slices"
 )
 
 // macOS permits unlinking open files. Inspect handles before removing them.
-func fileClosed(path string) error {
-	cmd := exec.Command("/usr/sbin/lsof", "-t", "--", path)
-	out, err := cmd.Output()
-	if len(out) != 0 {
-		return errors.New("file still has an open handle")
+// One lsof reads many files: one each took five minutes for a folder of thousands.
+func filesClosed(paths []string) error {
+	for batch := range slices.Chunk(paths, 500) {
+		cmd := exec.Command("/usr/sbin/lsof", append([]string{"-t", "--"}, batch...)...)
+		out, err := cmd.Output()
+		if len(out) != 0 {
+			return errors.New("a file still has an open handle")
+		}
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 1 || len(exit.Stderr) != 0 {
+			return errors.New("cannot inspect file handles")
+		}
 	}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) && exit.ExitCode() == 1 && len(exit.Stderr) == 0 {
-		return nil
-	}
-	return errors.New("cannot inspect file handles")
+	return nil
 }

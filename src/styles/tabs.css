@@ -164,15 +164,19 @@
   width: 16px;
   border-radius: 11px 0 0 0;
 }
+/* Level text turned on its side, long enough to fill the tallest tab. Vertical writing (writing-mode) would be
+   simpler, but WebKit on macOS 27 paints no letters for it with these styles. */
 .vr-tab-ficon > * {
-  width: 100% !important;
-  height: 100% !important;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px !important;
+  height: 20px !important;
   border-radius: 0 !important;
   /* Four letters (DOCX, HTML) fit the height of a tab. */
   font-size: 9px !important;
   letter-spacing: 0 !important;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
+  transform: translate(-50%, -50%) rotate(-90deg);
 }
 
 /* The name fades at its right edge (mask), never ellipsis — the fade leaves room for

@@ -806,6 +806,17 @@ reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestCaptionButtonsSitSideBySide" }
 
 [[journey]]
+id = "TestTabFileTypesArePainted"
+title = "TestTabFileTypesArePainted"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestTabFileTypesArePainted" }
+
+[[journey]]
 id = "TestCaptionButtonsStayReachableUnderADropdown"
 title = "TestCaptionButtonsStayReachableUnderADropdown"
 platforms = ["macos", "windows"]
@@ -854,6 +865,7 @@ title = "All hidden journeys"
 platforms = ["macos", "windows"]
 members = [
   "TestCaptionButtonsSitSideBySide",
+  "TestTabFileTypesArePainted",
   "TestCaptionButtonsStayReachableUnderADropdown",
   "TestManyTabsKeepTheirNames",
   "TestAFileOpensReadyToEdit",

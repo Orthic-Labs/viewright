@@ -18,7 +18,9 @@
   border-radius: inherit;
 }
 .vr-tab.vr-tab-pinned .vr-tab-ficon > * {
-  writing-mode: horizontal-tb;
+  position: static;
+  width: 100% !important;
+  height: 100% !important;
   transform: none;
 }
 

@@ -270,19 +270,21 @@ func (s *Session) resetOnce() {
 // VerifyClosedFiles checks the scratch files before deletion.
 func (s *Session) VerifyClosedFiles() {
 	s.T.Helper()
+	var files []string
 	err := filepath.WalkDir(s.Dir, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if entry.Type()&os.ModeSymlink != 0 {
-			return fmt.Errorf("scratch contains a symlink")
+		// A link, made by a journey about folder loops, is neither walked nor followed by the removal; on
+		// Windows it is a junction, which is irregular.
+		if entry.Type().IsRegular() {
+			files = append(files, path)
 		}
-		// A Windows junction is irregular: neither a folder nor a file that can be opened.
-		if entry.IsDir() || entry.Type()&os.ModeIrregular != 0 {
-			return nil
-		}
-		return fileClosed(path)
+		return nil
 	})
+	if err == nil {
+		err = filesClosed(files)
+	}
 	if err != nil {
 		s.T.Fatalf("scratch file handles were not verified closed: %v", err)
 	}

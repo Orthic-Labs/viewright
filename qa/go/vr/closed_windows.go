@@ -5,6 +5,15 @@ import (
 	"syscall"
 )
 
+func filesClosed(paths []string) error {
+	for _, path := range paths {
+		if err := fileClosed(path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Open with no sharing to detect a remaining reader or writer.
 func fileClosed(path string) error {
 	name, err := syscall.UTF16PtrFromString(path)

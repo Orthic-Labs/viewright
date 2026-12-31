@@ -1,7 +1,10 @@
 package journeys
 
 import (
+	"bytes"
 	"fmt"
+	"image/png"
+	"math"
 	"runtime"
 	"strings"
 	"testing"
@@ -68,6 +71,41 @@ func TestCaptionButtonsStayReachableUnderADropdown(t *testing.T) {
 			})
 		}
 		s.Require(s.Exists("#vr-aa-popover"), "the dropdown is still open")
+	})
+}
+
+// WebKit on macOS 27 painted a tab's file type as an empty strip: the letters were in the page but not on it.
+func TestTabFileTypesArePainted(t *testing.T) {
+	vr.Run(t, vr.Options{}, func(s *vr.Session) {
+		s.OpenFile(s.Write("docs/one.html", []byte("<p>one</p>")))
+		s.WaitActiveTab("/docs/one.html", 60*time.Second)
+		s.OpenFile(s.Write("docs/two.json", []byte("{}")))
+		s.WaitActiveTab("/docs/two.json", 60*time.Second)
+		strips := s.All("[data-vr-tab-path] .vr-tab-ficon")
+		s.Require(len(strips) == 2, "both tabs have a file type strip, got %d", len(strips))
+		s.Eventually("letters are painted on both strips", 10*time.Second, func() bool {
+			img, err := png.Decode(bytes.NewReader(s.Screenshot("tab-file-types")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			scale := float64(img.Bounds().Dx()) / s.Width
+			for _, strip := range strips {
+				b := strip.Box
+				var darkest, lightest = math.MaxFloat64, 0.0
+				// Inside the strip's rounded corners and the active tab's outline.
+				for y := (b.Y + 6) * scale; y < (b.Y+b.Height-6)*scale; y++ {
+					for x := (b.X + 4) * scale; x < (b.X+b.Width-4)*scale; x++ {
+						r, g, bl, _ := img.At(int(x), int(y)).RGBA()
+						sum := float64(r+g+bl) / 3 / 0xffff
+						darkest, lightest = min(darkest, sum), max(lightest, sum)
+					}
+				}
+				if lightest-darkest < 0.2 {
+					return false
+				}
+			}
+			return true
+		})
 	})
 }
 
