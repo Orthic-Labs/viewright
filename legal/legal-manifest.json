@@ -24,7 +24,7 @@
       "role": "third_party_notices",
       "title": "ViewRight Third-Party Notices",
       "version": "1.0",
-      "sha256": "cb01a15355b57ca8b654650ef915938d1bd5d8b63a7496d896e10df6c029128a",
+      "sha256": "9e3dc04fa11caf6314a5189a1bd7bc34a4749a4ffd9c7a8e2d430be60df2d710",
       "path": "THIRD_PARTY_NOTICES.md",
       "publicUrl": "https://viewright.cc/legal/third-party/",
       "treatment": "notice",
@@ -36,7 +36,7 @@
       "id": "rust-licenses",
       "title": "Rust dependency licenses",
       "path": "THIRD_PARTY_RUST_LICENSES.html",
-      "sha256": "8573d6134835cfb0be0355964ad42a9fd6a37f4c5bca7a2d0678f41cf8932214"
+      "sha256": "fbc0bc8b16ebfdfe24bd027ac5269b5621ad5b1fb3eaff46d80842893da6524a"
     },
     {
       "id": "npm-licenses",

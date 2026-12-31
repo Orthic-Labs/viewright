@@ -29,12 +29,6 @@ const DEFAULT_BACKGROUND: OpaqueRgb = OpaqueRgb {
     b: 0xEC,
 };
 
-/// A control reached with Tab shows its `title` in a window of its own, which hiding the app window
-/// does not hide: a hidden test session flashed labels on the screen of the person at the computer.
-/// The last `--disable-features` wins, so wry's own three are repeated.
-const HIDDEN_SESSION_ARG: &str =
-    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,KeyboardAccessibleTooltip";
-
 /// The first-paint colour, and a per-app WebView2 folder under the local app-data directory unless
 /// the launcher already chose one.
 pub(crate) fn configure_profile() {
@@ -43,9 +37,6 @@ pub(crate) fn configure_profile() {
         .keep_existing_user_data_folder(true);
     if let Some(root) = crate::app_paths::root_path() {
         profile = profile.user_data_folder(root.join("webview2"));
-    }
-    if rightkit_tauri_shell::startup_extension::hidden() {
-        profile = profile.arg(HIDDEN_SESSION_ARG);
     }
     if let Err(error) = webview2_env::apply(&profile) {
         eprintln!("ViewRight: WebView2 profile not set ({error})");
