@@ -142,7 +142,7 @@
 }
 .vr-tab:focus-visible {
   outline: 2px solid var(--copper);
-  outline-offset: -5px;
+  outline-offset: -2px;
 }
 .vr-tab-dragging {
   opacity: 0.55;
@@ -158,8 +158,11 @@
   overflow: hidden;
   border-radius: 10px 0 0 10px;
 }
+/* Inside the active tab's 1px outline, with the corner that fits in its 12px one. */
 .vr-tab-active .vr-tab-ficon {
-  border-radius: 12px 0 0 0;
+  inset: 1px auto 0 1px;
+  width: 16px;
+  border-radius: 11px 0 0 0;
 }
 .vr-tab-ficon > * {
   width: 100% !important;
