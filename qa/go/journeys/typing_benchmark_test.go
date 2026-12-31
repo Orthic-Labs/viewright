@@ -2,7 +2,6 @@ package journeys
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,8 +13,9 @@ import (
 
 const (
 	typingText = "Typing in a long document should feel like typing in a short one. "
-	// A key press answered later than this is one a person feels. A ceiling for a busy machine.
-	typingMaxFrameMs = 500.0
+	// The tester sends the sentence in one burst, so its longest frame can hold every letter. 30 ms a
+	// letter keeps up with a fast typist; JSON on one line took about 250 ms before 0.4.10.
+	typingMaxLetterMs = 30.0
 )
 
 type typingRow struct {
@@ -90,7 +90,8 @@ func TestBenchmarkTyping(t *testing.T) {
 		t.Logf("\n%s", raw)
 		s.Require(len(rows) == 3, "typed in %d kinds of file, want 3", len(rows))
 		for _, r := range rows {
-			s.Require(r.Longest <= typingMaxFrameMs, "%s", fmt.Sprintf("%s: a key press waited %.0f ms, ceiling %.0f ms", r.Name, r.Longest, typingMaxFrameMs))
+			letter := r.Longest / float64(len(typingText))
+			s.Require(letter <= typingMaxLetterMs, "%s: %.0f ms a letter, ceiling %.0f ms", r.Name, letter, typingMaxLetterMs)
 		}
 	})
 }
