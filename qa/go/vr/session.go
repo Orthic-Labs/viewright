@@ -283,7 +283,12 @@ func (s *Session) VerifyClosedFiles() {
 		return nil
 	})
 	if err == nil {
-		err = filesClosed(files)
+		// The app still runs, so it or the system's indexer may be reading a file for a moment. A handle
+		// that stays open still fails.
+		s.Within(15*time.Second, func() bool {
+			err = filesClosed(files)
+			return err == nil
+		})
 	}
 	if err != nil {
 		s.T.Fatalf("scratch file handles were not verified closed: %v", err)
