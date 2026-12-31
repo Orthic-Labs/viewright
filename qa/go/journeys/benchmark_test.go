@@ -179,6 +179,11 @@ func TestBenchmarkManyTabsAndFormats(t *testing.T) {
 			for _, f := range formats {
 				path := f.Make(s, fmt.Sprintf("docs/bench-%d.%s", i, f.Name))
 				paths = append(paths, path)
+				// The app's log drops an event that repeats within a second.
+				if len(steps) > 0 {
+					before := time.UnixMilli(steps[len(steps)-1].at + steps[len(steps)-1].shown)
+					time.Sleep(1200*time.Millisecond - time.Since(before))
+				}
 				from := time.Now()
 				s.OpenFile(path)
 				if f.Ready != nil {

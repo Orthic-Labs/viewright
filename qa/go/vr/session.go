@@ -210,7 +210,11 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 		}
 		// The reset was read back above: tell the suite, so the batch may reuse the data.
 		if failedBeforeReset {
-			s.app.RecoveryVerified()
+			// Only Gate's managed runner keeps this record. Without it, as in CI, the call fails the
+			// cleanup, and one failed journey blocked every later one.
+			if os.Getenv("RIGHTKIT_JOURNEY_SESSION_FILE") != "" {
+				s.app.RecoveryVerified()
+			}
 		} else {
 			s.app.BaselineVerified()
 		}
