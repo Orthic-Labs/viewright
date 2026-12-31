@@ -179,7 +179,9 @@ func imageSaveFocusBlur(s *vr.Session) {
 	inHost := func(x, y float64) bool {
 		return x >= host.X && x < host.X+host.Width && y >= host.Y && y < host.Y+host.Height
 	}
-	for _, p := range [][2]float64{{4, 4}, {s.Width - 4, s.Height - 4}, {4, s.Height - 4}, {s.Width - 4, 4}} {
+	// Not the top corners: they are the title bar, where a press starts a move of the native window and
+	// can bring the hidden app to the front.
+	for _, p := range [][2]float64{{4, s.Height - 4}, {s.Width - 4, s.Height - 4}} {
 		if inHost(p[0], p[1]) {
 			continue
 		}

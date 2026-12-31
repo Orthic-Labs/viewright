@@ -180,6 +180,16 @@ jobs:
             ./right-ctl qa close --app viewright
           EOF
 
+      # Windows gives the front to any program when nobody holds it, and the tester ends a hidden app that is
+      # in front. On a person's desk something always is, so the runner gets an ordinary window too.
+      - name: Put an ordinary window in front (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $window = Start-Process notepad -PassThru
+          $shell = New-Object -ComObject WScript.Shell
+          for ($i = 0; $i -lt 40 -and -not $shell.AppActivate($window.Id); $i++) { Start-Sleep -Milliseconds 250 }
+          Get-Process notepad | Select-Object Id, MainWindowTitle
       - name: Run Go E2E journeys and RSS memory soak against viewright-dev
         id: journeys
         env:
