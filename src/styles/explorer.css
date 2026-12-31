@@ -85,6 +85,12 @@
   text-align: left;
   cursor: default;
 }
+/* Stands in for rows that are far from the visible part (ExplorerTree's RowBlock). Rows are 32px and
+   share a 1px margin, so N rows take N x 33px: change the two together. */
+.vr-x-gap {
+  height: calc(var(--rows) * 33px - 1px);
+  margin: 1px 0;
+}
 .vr-x-row:hover {
   background: color-mix(in srgb, var(--ink) 55%, transparent);
 }

@@ -554,6 +554,17 @@ reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestBenchmarkManyTabsAndFormats" }
 
 [[journey]]
+id = "TestBenchmarkLargeFolder"
+title = "TestBenchmarkLargeFolder"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "slow"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestBenchmarkLargeFolder" }
+
+[[journey]]
 id = "TestMemorySoakDoesNotLeakAcrossDocumentCycles"
 title = "TestMemorySoakDoesNotLeakAcrossDocumentCycles"
 platforms = ["macos", "windows"]
@@ -870,6 +881,7 @@ members = [
   "TestMDXFindStepsThroughMatches",
   "TestMDXSyntaxErrorShowsTheErrorCard",
   "TestBenchmarkManyTabsAndFormats",
+  "TestBenchmarkLargeFolder",
   "TestMemorySoakDoesNotLeakAcrossDocumentCycles",
   "TestPDFTextEditSavesThroughTheRealEngine",
   "TestPDFFindDoubleSpacePhraseHighlightsPageText",

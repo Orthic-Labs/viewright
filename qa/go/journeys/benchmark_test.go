@@ -187,6 +187,7 @@ func TestBenchmarkManyTabsAndFormats(t *testing.T) {
 				steps = append(steps, step{f.Name, from.UnixMilli(), time.Since(from).Milliseconds()})
 			}
 		}
+		slowFrames(s, "frames-open.json")
 		report.Tabs = len(s.All(formatsTabs))
 		s.Require(report.Tabs >= len(paths), "every file keeps its tab: want %d, got %d", len(paths), report.Tabs)
 		loaded, err := sampleViewRightRSS()
@@ -296,6 +297,7 @@ func TestBenchmarkManyTabsAndFormats(t *testing.T) {
 		}
 		report.Switches = []benchRow{row("older"), row("recent")}
 
+		slowFrames(s, "frames.json")
 		raw, err := json.MarshalIndent(report, "", "  ")
 		if err != nil {
 			t.Fatal(err)
