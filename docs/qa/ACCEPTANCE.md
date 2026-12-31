@@ -1,3 +1,9 @@
+# Journey runner
+
+Journeys run through RightKit's `qa-journeys` on the programs Gate stored (`[programs]` in `journeys.toml`; steps in RightKit `docs/RUNNING-JOURNEYS.md`). The `hidden` group holds every journey except the clipboard ones, which replace the real clipboard and need `VIEWRIGHT_QA_CLIPBOARD=1` on an idle machine. The memory soak is in the slow tier.
+
+A run opens its own empty profile (`VIEWRIGHT_QA_RUN`), so the installed ViewRight can stay open and its data is only compared before and after. Not yet run on macOS. A failed journey restarts the app before the next one; a reset that cannot be read back blocks the rest.
+
 # Acceptance checks by platform
 
 The one list of what was checked in the real app, on which platform and at which commit. Update the row when a check runs again. The steps are in `docs/qa/journeys/`.

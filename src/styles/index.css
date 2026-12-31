@@ -130,7 +130,7 @@
   --tint: #e2f1eb;
   --pick: #e6e5df;
   --desk: #faf9f5;
-  --tab-tint: #f8f7f2;
+  --tab-tint: var(--reader-surface);
   --wordmark-accent: #0066f1;
   --edge: #8b8f88;
   --reader-surface: #fffefa;
@@ -223,11 +223,11 @@
   --warn-bg: #453528;
   --bad: #ffc6c0;
   --bad-bg: #482d2e;
-  --field: #262626;
+  --field: #252929;
   --tint: #213e38;
-  --pick: #3a3a3a;
-  --desk: #1f1f1f;
-  --tab-tint: #262626;
+  --pick: #2f3231;
+  --desk: #171817;
+  --tab-tint: var(--reader-surface);
   --wordmark-accent: #8bb9ff;
   --edge: #8f9490;
 }
@@ -428,10 +428,10 @@ body {
 /* The page: one rounded sheet inside the window frame, holding the document, its bar and the Info
    panel. The active tab joins its top edge. */
 [data-vr-sheet] {
-  margin: 0 8px 8px 0;
+  margin: 0 7px 7px 0;
   overflow: clip;
   border: 1px solid var(--chrome-line);
-  border-radius: 17px;
+  border-radius: 14px;
   background: var(--reader-surface);
 }
 
@@ -1444,11 +1444,59 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
 [data-vr-dock] {
   position: relative;
   z-index: 30;
-  display: flex;
+  /* Status, bar, balance: the bar stays centred while there is room, then gives way to the status. */
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
   flex-shrink: 0;
-  justify-content: center;
   padding: 8px 14px 14px;
   background: var(--reader-surface);
+}
+[data-vr-doc-bar] {
+  grid-column: 2;
+}
+[data-vr-doc-status] {
+  display: flex;
+  gap: 4px;
+  color: var(--muted-2);
+  font-family: var(--app-font);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+[data-vr-doc-status] > button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+[data-vr-doc-status] > button:hover {
+  background: var(--chrome-hover);
+  color: var(--paper);
+}
+[data-vr-switch] {
+  width: 24px;
+  height: 14px;
+  padding: 2px;
+  border-radius: 14px;
+  background: var(--edge);
+}
+[data-vr-switch]::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--reader-surface);
+}
+[aria-checked="true"] > [data-vr-switch] {
+  background: var(--copper);
+}
+[aria-checked="true"] > [data-vr-switch]::before {
+  margin-left: 10px;
 }
 /* Pictures lie on the desk, so the strip under them is desk too. */
 [data-vr-dock="image"] {

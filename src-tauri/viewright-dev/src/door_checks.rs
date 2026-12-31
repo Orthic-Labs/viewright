@@ -1,7 +1,7 @@
 //! Questions and actions the journeys need that the control service does not answer. They exist only
 //! in this program, during a session.
 use crate::window_checks::{failed, main_window};
-use rightkit_control::CommandError;
+use rightkit_qa_host::CommandError;
 use rightkit_tauri_shell::{clipboard::qa, ShellState};
 use serde_json::{json, Value};
 use std::sync::mpsc;
@@ -117,10 +117,10 @@ pub fn forget_settings() -> Result<Value, CommandError> {
 /// Reset open tabs, workspace store, saved settings, explorer state and browser storage, then reload
 /// to a clean workspace without restarting the process. Keeps `legal-receipt.json` intact so a
 /// shared QA suite accepts the legal gate once.
+///
+/// The page is cut off from the app before anything is cleared: its delayed save of the open tabs
+/// otherwise landed after the clearing, and the reloaded page opened them again.
 pub fn reset_workspace(app: &AppHandle) -> Result<Value, CommandError> {
-    viewright_lib::startup::reset_workspace_store(app).map_err(failed)?;
-    remove_data_files(&SETTINGS_FILES)?;
-    remove_data_files(&EXPLORER_FILES)?;
     let script = r#"(() => {
   document.documentElement.setAttribute('data-vr-resetting', '1');
   window.onbeforeunload = null;
@@ -135,6 +135,11 @@ pub fn reset_workspace(app: &AppHandle) -> Result<Value, CommandError> {
       });
     }
   } catch {}
+  try {
+    Object.defineProperty(window.__TAURI_INTERNALS__, 'invoke', { value: () => new Promise(() => {}) });
+  } catch {
+    try { window.__TAURI_INTERNALS__.invoke = () => new Promise(() => {}); } catch {}
+  }
   for (const frame of document.querySelectorAll('iframe')) {
     try { frame.remove(); } catch {}
   }
@@ -143,11 +148,11 @@ pub fn reset_workspace(app: &AppHandle) -> Result<Value, CommandError> {
     window.sessionStorage.clear();
     window.Storage.prototype.setItem = () => {};
   } catch {}
-  window.setTimeout(() => { window.location.reload(); }, 0);
   return true;
 })()"#;
+    let window = main_window(app)?;
     let (send, answer) = mpsc::channel();
-    main_window(app)?
+    window
         .eval_with_callback(script, move |json| {
             if send.send(json).is_err() {
                 eprintln!("viewright-dev: reset_workspace answer came too late");
@@ -157,5 +162,9 @@ pub fn reset_workspace(app: &AppHandle) -> Result<Value, CommandError> {
     let _ = answer
         .recv_timeout(Duration::from_secs(5))
         .map_err(|_| failed("reset_workspace: the page did not answer within 5 s"))?;
+    viewright_lib::startup::reset_workspace_store(app).map_err(failed)?;
+    remove_data_files(&SETTINGS_FILES)?;
+    remove_data_files(&EXPLORER_FILES)?;
+    window.eval("window.location.reload()").map_err(failed)?;
     Ok(json!({ "reset": true }))
 }

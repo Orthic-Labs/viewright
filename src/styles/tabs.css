@@ -3,7 +3,7 @@
    already map to the CHROME palette (index.css .vr-chrome: --panel = --chrome,
    --panel-2 = --chrome-2, --ink = --chrome-hover, --paper = --chrome-paper,
    --muted = --chrome-muted, --line = --chrome-line; --copper = accent). The ACTIVE tab
-   takes --tab-tint/--reader-text: one step off the page, so it stands out from the sheet.
+   takes --tab-tint/--reader-text: the same surface as the page it opens onto.
    Visual reference: docs/design/viewright-tabs-explorer.html (.tabbar/.tabs/.tab/.newtab/
    .overview/.pop); the brief's behaviour notes win where they differ. */
 
@@ -35,7 +35,9 @@
   align-items: flex-end;
   flex: 0 1 auto;
   min-width: 0;
-  height: 100%;
+  /* One pixel past the title row, so the open tab covers the page's top line. */
+  height: calc(100% + 1px);
+  margin-bottom: -1px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -58,6 +60,8 @@
     #000 calc(100% - 28px),
     var(--vr-fade-end) 100%
   );
+  /* Keeps each coloured edge clear of the tab before it and of the open tab's curve. */
+  gap: 6px;
 }
 .vr-tabs[data-vr-scrolled] {
   --vr-fade-start: transparent;
@@ -80,18 +84,20 @@
      200px tabs rather than from each tab's text. Tabs shrink before the strip scrolls. */
   flex: 0 1 200px;
   width: 200px;
-  min-width: 44px;
+  /* A tab always shows its name; past that the strip scrolls. */
+  min-width: 128px;
   height: 36px;
-  margin-bottom: 4px;
+  /* Level with the open tab's name and the icons beside it. */
+  margin-bottom: 8px;
   /* Narrow tabs hide their name, dirty dot and close (mockup container query). */
   container: tab / inline-size;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 6px 0 10px;
+  gap: 7px;
+  padding: 0 6px 0 26px;
   border-radius: 10px;
   /* Muted but readable: a step toward --paper from the raw chrome-muted token. */
-  color: color-mix(in srgb, var(--muted) 72%, var(--paper));
+  color: var(--muted);
   white-space: nowrap;
   font-family: var(--app-font);
   font-size: var(--vr-text-sm);
@@ -105,24 +111,6 @@
   border-radius: 10px;
   color: var(--paper);
 }
-/* Quiet hairline between adjacent inactive tabs, hidden next to the active or a
-   hovered tab (mockup .tab + .tab::before). */
-.vr-tab + .vr-tab:not(.vr-tab-active)::before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  top: 11px;
-  bottom: 11px;
-  width: 1px;
-  /* The chrome line token is nearly invisible on dark chrome; derive the divider from the
-     muted text colour so adjacent tabs read as separate in every theme. */
-  background: color-mix(in srgb, var(--muted) 62%, transparent);
-}
-.vr-tab-active + .vr-tab::before,
-.vr-tab:hover::before,
-.vr-tab:hover + .vr-tab::before {
-  opacity: 0;
-}
 /* The active tab is --tab-tint (fuses into the page — the concave corner curves
    are the TabFuseCurves SVG children). Its min-width relaxes so it can still shrink
    on very narrow windows (mockup .tab.active). */
@@ -131,10 +119,13 @@
 .vr-tab-active {
   background: var(--tab-tint);
   color: var(--reader-text);
+  font-weight: 550;
   z-index: 36;
-  height: 43px;
-  margin-bottom: -1px;
-  min-width: 124px;
+  /* Nearly the whole row, so its name is centred in the tab and level with the rest of the row. */
+  height: 49px;
+  margin-bottom: 0;
+  padding-bottom: 3px;
+  min-width: 150px;
   border-radius: 12px 12px 0 0;
   box-shadow:
     inset 0 1px 0 var(--line),
@@ -150,20 +141,34 @@
   }
 }
 .vr-tab:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--copper);
+  outline: 2px solid var(--copper);
+  outline-offset: -5px;
 }
 .vr-tab-dragging {
   opacity: 0.55;
   transform: scale(0.99);
 }
 
-/* Format badge tile (FileTypeIcon paints the badge itself; the span just keeps it
-   from shrinking under pressure). */
+/* The file type: a coloured strip filling the tab's left edge from top to bottom, with the letters
+   running up it. FileTypeIcon sets its size inline, hence the !important. */
 .vr-tab-ficon {
-  flex: none;
-  display: grid;
-  place-items: center;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 17px;
+  overflow: hidden;
+  border-radius: 10px 0 0 10px;
+}
+.vr-tab-active .vr-tab-ficon {
+  border-radius: 12px 0 0 0;
+}
+.vr-tab-ficon > * {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
+  font-size: 11px !important;
+  letter-spacing: 0 !important;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
 }
 
 /* The name fades at its right edge (mask), never ellipsis — the fade leaves room for
@@ -285,20 +290,11 @@
   gap: 2px;
   flex: none;
   align-self: center;
-  padding: 0 8px 0 4px;
-}
-.vr-ov-btn {
-  width: auto;
-  padding: 0 8px;
-  gap: 3px;
+  padding: 0 4px;
 }
 .vr-ov-btn[aria-expanded="true"] {
   background: var(--ink);
   color: var(--paper);
-}
-.vr-ov-count {
-  font-size: var(--vr-text-xs);
-  font-weight: 600;
 }
 
 /* ── Tab overview popover (⌘⇧A) — brief Part A item 8; mockup .pop ─────────
@@ -308,7 +304,7 @@
    dropped just below the header and right-aligned under the overview button. */
 .vr-ov-pop {
   top: calc(100% + 6px);
-  left: 8px;
+  right: 8px;
   width: min(380px, calc(100vw - 24px));
   max-height: min(62vh, 460px);
   display: flex;
@@ -471,7 +467,6 @@
   align-self: center;
   width: 24px;
   height: 28px;
-  margin-bottom: 4px;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
@@ -501,4 +496,39 @@
     forced-color-adjust: none;
     background: Highlight;
   }
+}
+
+/* Windows / Linux caption buttons. Only the shell's structural CSS is loaded here, which gives
+   them no size, so without this they collapse onto each other. */
+/* Settings loads the shell's own look, which would pad this row and shift it: hold it still. */
+.vr-chrome.rk-top {
+  gap: 0;
+  padding: 0;
+}
+.rk-caption {
+  margin-right: 0;
+  margin-left: 6px;
+}
+.rk-caption__btn {
+  width: var(--rk-caption-width);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+.rk-caption__btn:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.rk-caption__close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+/* The burger menu: its icon sits on the row's centre line, and all its groups show at once. */
+[data-vr-burger] svg {
+  display: block;
+}
+.vr-glass-panel:has(> [data-vr-menu-section]) {
+  max-height: min(640px, calc(100vh - 72px));
 }

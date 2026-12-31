@@ -1,3 +1,5 @@
+import { List } from "@phosphor-icons/react/dist/icons/List";
+import { createContext, useContext, type ReactNode } from "react";
 import { memo } from "react";
 import type { LoadedDocument, ViewMode } from "@rightkit/document-core/documents/types";
 import type { DocxMenuApi } from "@rightkit/docx-editor/documents/docx/menuApi";
@@ -22,7 +24,6 @@ import {
   hostAppName,
   shortcutHint,
   docxMenuRules,
-  altMenuTitle,
 } from "@rightkit/document-workspace";
 
 interface Props {
@@ -152,6 +153,41 @@ function DocumentModeControlsImpl({
   );
 }
 
+const MenuClose = createContext<() => void>(() => {});
+
+/** The document menus behind one burger button, each former menu a titled group. */
+function BurgerMenu({ children }: { children: ReactNode }) {
+  return (
+    <div data-vr-burger="" className="flex items-center font-sans text-chrome-sm">
+      <Dropdown
+        variant="menu"
+        label={<List size={18} aria-label="Menu" />}
+        title="Menu (Alt+F)"
+        panelWidth={220}
+        accelerator="f"
+      >
+        {(close) => <MenuClose.Provider value={close}>{children}</MenuClose.Provider>}
+      </Dropdown>
+    </div>
+  );
+}
+
+function MenuSection({
+  label,
+  children,
+}: {
+  label: string;
+  children: (close: () => void) => ReactNode;
+}) {
+  const close = useContext(MenuClose);
+  return (
+    <div role="group" aria-label={label} data-vr-menu-section="" className="border-line [&+&]:mt-1 [&+&]:border-t [&+&]:pt-1">
+      <div className="px-3 py-1 text-chrome-xs text-muted">{label}</div>
+      {children(close)}
+    </div>
+  );
+}
+
 /** the host app own DOCX menu bar (File/Format/Insert) — drives the lifted bridge API, no Eigenpal UI.
  *  No "Open…" here: opening is the app-level brokered Open (DocActionBar/sidebar/Ctrl+O). The vendor's
  *  in-editor picker is intentionally never surfaced — it swapped the editor buffer without changing
@@ -169,14 +205,8 @@ function DocxMenus({
 }) {
   const fmt = (a: Parameters<DocxMenuApi["format"]>[0]) => () => api.format(a);
   return (
-    <div className="-ml-2 flex items-center font-sans text-chrome-sm">
-      <Dropdown
-        variant="menu"
-        label="File"
-        title={altMenuTitle("File", "F")}
-        panelWidth={176}
-        accelerator="f"
-      >
+    <BurgerMenu>
+      <MenuSection label="File">
         {(close) => (
           <>
             <Item
@@ -233,17 +263,11 @@ function DocxMenus({
             </Item>
           </>
         )}
-      </Dropdown>
+      </MenuSection>
       {/* Format + Insert are pure editing menus — hidden in Read; File (save/print/close) stays. */}
       {docxMenuRules(readOnly).editingMenus && (
         <>
-          <Dropdown
-            variant="menu"
-            label="Format"
-            title={altMenuTitle("Format", "O")}
-            panelWidth={158}
-            accelerator="o"
-          >
+          <MenuSection label="Format">
             {(close) => (
               <>
                 <Item
@@ -307,14 +331,8 @@ function DocxMenus({
                 </Item>
               </>
             )}
-          </Dropdown>
-          <Dropdown
-            variant="menu"
-            label="Insert"
-            title={altMenuTitle("Insert", "N")}
-            panelWidth={170}
-            accelerator="n"
-          >
+          </MenuSection>
+          <MenuSection label="Insert">
             {(close) => (
               <>
                 <Item
@@ -359,10 +377,10 @@ function DocxMenus({
                 </Item>
               </>
             )}
-          </Dropdown>
+          </MenuSection>
         </>
       )}
-    </div>
+    </BurgerMenu>
   );
 }
 
@@ -394,14 +412,8 @@ function TextMenus({
   const { spellcheck, wordWrap, toggleSpellcheck, toggleWordWrap } = useDocActionBarModel();
   const rules = textMenuRules(doc, readOnly);
   return (
-    <div className="-ml-2 flex items-center font-sans text-chrome-sm">
-      <Dropdown
-        variant="menu"
-        label="File"
-        title={altMenuTitle("File", "F")}
-        panelWidth={176}
-        accelerator="f"
-      >
+    <BurgerMenu>
+      <MenuSection label="File">
         {(close) => (
           <>
             {/* No "Open…" here — opening is always available from the sidebar / Ctrl+O. */}
@@ -467,16 +479,10 @@ function TextMenus({
             </Item>
           </>
         )}
-      </Dropdown>
+      </MenuSection>
       {/* The whole Edit menu (undo/cut/paste) is an editing surface — hidden in Read. */}
       {rules.showEditMenu && (
-        <Dropdown
-          variant="menu"
-          label="Edit"
-          title={altMenuTitle("Edit", "E")}
-          panelWidth={140}
-          accelerator="e"
-        >
+        <MenuSection label="Edit">
           {(close) => (
             <>
               <Item
@@ -535,18 +541,12 @@ function TextMenus({
               </Item>
             </>
           )}
-        </Dropdown>
+        </MenuSection>
       )}
       {/* View owns the render mode (when there is one) plus Spell check + Word wrap for ALL editable
           text — so plain txt, md, and html toggle them in the same place (consistent home). */}
       {rules.showViewMenu && (
-        <Dropdown
-          variant="menu"
-          label="View"
-          title={altMenuTitle("View", "V")}
-          panelWidth={150}
-          accelerator="v"
-        >
+        <MenuSection label="View">
           {(close) => (
             <>
               {rules.htmlModes && (
@@ -632,9 +632,9 @@ function TextMenus({
               )}
             </>
           )}
-        </Dropdown>
+        </MenuSection>
       )}
-    </div>
+    </BurgerMenu>
   );
 }
 

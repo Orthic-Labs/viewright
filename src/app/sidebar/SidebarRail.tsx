@@ -7,9 +7,9 @@ import { Gear } from "@phosphor-icons/react/dist/icons/Gear";
 import { FolderSimple } from "@phosphor-icons/react/dist/icons/FolderSimple";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import type { DocFormat } from "@rightkit/document-core/documents/types";
-import { FileTypeIcon, shortcutHint, useSidebarRailModel } from "@rightkit/document-workspace";
+import { FileTypeIcon, useSidebarRailModel } from "@rightkit/document-workspace";
 import type { SidebarProps } from "../Sidebar";
-import { ClockIcon, PanelIcon, PlusIcon } from "./SidebarIcons";
+import { ClockIcon, PlusIcon } from "./SidebarIcons";
 import { SidebarAppIcon } from "./SidebarAppIcon";
 import { NewOpenMenu, RecentsMenu } from "./SidebarMenus";
 
@@ -29,6 +29,7 @@ export function SidebarRail({
   onOpenSettings,
   setOpen,
   onSearchFolder,
+  titlebarSlot,
 }: SidebarProps & {
   setOpen: (open: boolean) => void;
   onSearchFolder: (folder: string | null) => void;
@@ -44,14 +45,10 @@ export function SidebarRail({
       style={{ width: RAIL_WIDTH }}
     >
       {/* Titlebar band: the native traffic lights sit here on macOS; it stays a drag region. */}
-      <div data-tauri-drag-region className="h-[52px] w-full shrink-0" />
+      <div data-tauri-drag-region className="flex h-[52px] w-full shrink-0 items-center justify-center">
+        {titlebarSlot}
+      </div>
       <div className="flex flex-col items-center gap-1">
-        <RailButton
-          label={`Show sidebar (${shortcutHint("toggleSidebar")})`}
-          onClick={() => setOpen(true)}
-        >
-          <PanelIcon />
-        </RailButton>
         <RailButton
           label="Search text in this folder"
           disabled={!rail.canSearchFolder}

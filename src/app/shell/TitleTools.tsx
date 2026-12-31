@@ -2,6 +2,7 @@
 // the document looks or edits live in the bar at the bottom of the page.
 import { memo } from "react";
 import { CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
+import { Copy } from "@phosphor-icons/react/dist/icons/Copy";
 import { Info } from "@phosphor-icons/react/dist/icons/Info";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";
@@ -14,6 +15,8 @@ export interface TitleToolsProps {
   isDirty: (doc: LoadedDocument) => boolean;
   subscribeDirty: (path: string, cb: () => void) => () => void;
   onSave: () => void;
+  /** Null for formats with no text to copy. */
+  onCopyContents: (() => void) | null;
   canFind: boolean;
   findOpen: boolean;
   onToggleFind: () => void;
@@ -27,6 +30,17 @@ function TitleToolsImpl(p: TitleToolsProps) {
   return (
     <div className="flex items-center gap-0.5 font-sans" data-vr-title-tools="">
       {p.editable && <SaveState {...p} />}
+      {p.onCopyContents && (
+        <button
+          type="button"
+          aria-label="Copy document contents"
+          title="Copy the whole document"
+          onClick={p.onCopyContents}
+          className="vr-title-tool vr-press vr-focus"
+        >
+          <Copy size={18} aria-hidden />
+        </button>
+      )}
       <button
         type="button"
         aria-label="Find in document"

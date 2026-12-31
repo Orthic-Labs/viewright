@@ -173,7 +173,12 @@ func TestMarkdownCaretAndScrollRestoredAfterRelaunch(t *testing.T) {
 		s.WaitFor(markdownCaretDoc, "present", 60*time.Second)
 		markdownCaretActivate(s, "a.md")
 		s.WaitFor(markdownCaretDoc, "present", 60*time.Second)
-		s.StartEditing()
+		// Restoring never takes the keyboard. Reading and back to editing puts the focus on the caret.
+		s.WaitFor(`[data-vr-edit-toggle="done"]`, "visible", 20*time.Second)
+		s.Key(vr.Mod() + "+e")
+		s.WaitFor(`[data-vr-edit-toggle="edit"]`, "visible", 10*time.Second)
+		s.Key(vr.Mod() + "+e")
+		s.WaitFor(`[data-vr-edit-toggle="done"]`, "visible", 10*time.Second)
 
 		// The caret comes back at the same offset, within one character ...
 		var now int

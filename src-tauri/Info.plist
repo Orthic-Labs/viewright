@@ -175,8 +175,6 @@
         <string>fish</string>
         <string>ps1</string>
         <string>psm1</string>
-        <string>bat</string>
-        <string>cmd</string>
         <string>sql</string>
         <string>lua</string>
         <string>pl</string>

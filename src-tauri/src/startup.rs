@@ -1,9 +1,8 @@
 //! How the app starts. The shipped program calls [`crate::run`]. The unpublished `viewright-dev`
 //! crate calls [`start`] with an extension, so test code never enters the shipped program.
 
-use rightkit_tauri_shell::single_instance_host::hold_with_options;
 use rightkit_tauri_shell::startup_extension;
-use rightkit_tauri_shell::{ClaimOptions, ExternalOpener, SingleInstanceGuard};
+use rightkit_tauri_shell::ExternalOpener;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -61,13 +60,14 @@ pub fn answer_open(
         .map_err(|error| (error.code, error.message))
 }
 
-/// Hold the shipped app's single-instance claim until the guard is dropped.
-pub fn hold_single_instance() -> Result<SingleInstanceGuard, String> {
-    hold_with_options(
-        &crate::app_paths::app_data_namespace().to_ascii_lowercase(),
-        ClaimOptions::with_legacy("app.viewright"),
-        "ViewRight is running",
-    )
+/// Run on the private profile folder `name` instead of the user's data. Only `viewright-dev` calls
+/// it, first in its `main`.
+pub fn use_test_profile(name: &'static str) -> Result<(), String> {
+    if crate::app_paths::use_test_profile(name) {
+        Ok(())
+    } else {
+        Err("a test profile is already chosen".into())
+    }
 }
 
 /// Clear the persisted workspace store (tabs, recents, pins and per-document view state).

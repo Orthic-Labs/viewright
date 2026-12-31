@@ -19,7 +19,7 @@ const (
 	shellTabScope   = `[role="tablist"] [data-vr-tab-path]`
 	shellCollapse   = `aside[data-vr-sidebar="expanded"] button[aria-label="Collapse sidebar"]`
 	shellRail       = `aside[data-vr-sidebar="rail"]`
-	shellShowSide   = `aside[data-vr-sidebar="rail"] button[aria-label^="Show sidebar"]`
+	shellShowSide   = `header button[aria-label^="Show sidebar"]`
 	shellExpanded   = `aside[data-vr-sidebar="expanded"]`
 	shellLeadSpacer = `.vr-tabstrip-lead-lights`
 	shellBigFiles   = 5000

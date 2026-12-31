@@ -113,6 +113,20 @@ fn run_with(
     #[cfg(target_os = "windows")]
     webview2_env::configure_profile();
 
+    let mut context: tauri::Context = tauri::generate_context!();
+    if rightkit_tauri_shell::startup_extension::hidden() {
+        // WebView2 takes the keyboard for a window built focused, which activates it even while it is
+        // hidden: a hidden test session would come in front of the person at the computer.
+        for window in &mut context.config_mut().app.windows {
+            window.focus = false;
+        }
+    }
+    if app_paths::on_test_profile() {
+        // WebKit keeps the page's storage by bundle id, outside the profile folder.
+        for window in &mut context.config_mut().app.windows {
+            window.profile_identifier = Some(*b"viewright-qa-run");
+        }
+    }
     let builder = tauri::Builder::default();
     // The shell lifecycle comes first so its single-instance arbitration runs before any other plugin
     // does work. The shell queues file paths
@@ -325,11 +339,14 @@ fn run_with(
             for window in app.webview_windows().into_values() {
                 context_menu::install(&window);
             }
-            tauri_host::open_service::start(
-                app.handle(),
-                document_host::OPEN_SERVICE,
-                legal_host::accepted,
-            );
+            // The service has one address per user: a hidden test session leaves it to the installed app.
+            if !rightkit_tauri_shell::startup_extension::hidden() {
+                tauri_host::open_service::start(
+                    app.handle(),
+                    document_host::OPEN_SERVICE,
+                    legal_host::accepted,
+                );
+            }
             // Pre-warm the macOS font cache on a background thread.
             rightkit_pdf::font::warm_shared_catalog();
             Ok(())
@@ -416,7 +433,7 @@ fn run_with(
             commands::take_print_preview_payload,
             save_page_as_pdf::save_page_as_pdf,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         // macOS open-document events are the shell's: it queues the files and brings the window and
         // the app to the front.
         .map(|app| app.run(|_app, _event| {}))

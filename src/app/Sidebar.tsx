@@ -23,6 +23,8 @@ export interface SidebarProps {
   pinnedPaths: ReadonlySet<string>;
   /** Full pin rows for the Pinned section (dirs first, as the backend returns them). */
   pinnedEntries: PinEntry[];
+  /** Searches the text of every open document; null with fewer than two open. */
+  onSearchOpenDocs: (() => void) | null;
   /** Focus an already-open doc's tab. */
   onActivate: (path: string) => void;
   /** Open a recents entry — same path the recents flow uses (token-based). */

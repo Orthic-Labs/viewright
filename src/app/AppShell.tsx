@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppFrame, Plane } from "@rightkit/react-shell/react";
 import { useAppShellModel } from "@rightkit/document-workspace";
 import { Sidebar } from "./Sidebar";
@@ -119,6 +119,19 @@ export function AppShell() {
     [modeProps],
   );
   const onActivatePath = useCallback((path: string) => void activate(path), [activate]);
+  // Search across every open document: open Find, then widen it once its bar exists.
+  const [searchAll, setSearchAll] = useState(false);
+  const canSearchOpen = canOpenFind && openDocs.length > 1;
+  const onSearchOpenDocs = useCallback(() => {
+    setSearchAll(true);
+    if (!findOpen) toggleFind(false);
+  }, [findOpen, toggleFind]);
+  useEffect(() => {
+    if (!searchAll || !findBarProps) return;
+    findBarProps.onScopeChange?.("all");
+    setSearchAll(false);
+  }, [searchAll, findBarProps]);
+  const onShowSidebar = useCallback(() => setSidebarOpen(true), [setSidebarOpen]);
   const findBarEl = findBarProps ? <FindBar {...findBarProps} /> : null;
   return (
     <AppFrame>
@@ -152,6 +165,7 @@ export function AppShell() {
             mode={sidebarMode}
             setOpen={setSidebarOpen}
             titlebarSlot={menuSlot}
+            onSearchOpenDocs={canSearchOpen ? onSearchOpenDocs : null}
           />
         )}
         <Plane className="min-w-0 flex-1 overflow-visible">
@@ -164,6 +178,7 @@ export function AppShell() {
                 subscribeEdits={subscribeEdits}
                 getEditSnapshot={getEditSnapshot}
                 sidebarCollapsed={sidebarCollapsed}
+                onShowSidebar={onShowSidebar}
                 menuSlot={menuSlot}
                 isDirty={isDirty}
                 dirtyPaths={dirtyPaths}
@@ -178,6 +193,7 @@ export function AppShell() {
                       isDirty={isDirty}
                       subscribeDirty={subscribeDirty}
                       onSave={saveActive}
+                      onCopyContents={copyContents}
                       canFind={canOpenFind}
                       findOpen={findOpen}
                       onToggleFind={() => toggleFind(false)}

@@ -152,14 +152,18 @@ func imageSaveFocusPress(s *vr.Session, key string, before int) {
 // imageSaveFocusTo presses Tab or Shift+Tab until the stop at target holds focus, returning its live stop.
 func imageSaveFocusTo(s *vr.Session, label string, target, maxSteps int) imageSaveFocusStop {
 	s.T.Helper()
+	key := "tab"
 	for i := 0; i < maxSteps; i++ {
 		st := imageSaveFocusRead(s)
 		if st.Active == target && target < len(st.Stops) {
 			return st.Stops[target]
 		}
-		key := "tab"
+		// The Autosave switch lies between the open panel and the capsule. On it, outside the viewer,
+		// the walk keeps its direction.
 		if st.Active > target {
 			key = "shift+tab"
+		} else if st.Active >= 0 {
+			key = "tab"
 		}
 		imageSaveFocusPress(s, key, st.Active)
 	}
@@ -193,7 +197,6 @@ func imageSaveFocusBlur(s *vr.Session) {
 func imageSaveFocusReach(s *vr.Session) {
 	s.T.Helper()
 	s.StartEditing()
-	s.Do("focus", nil)
 	imageSaveFocusBlur(s)
 	for i := 0; i < 120; i++ {
 		active := imageSaveFocusRead(s).Active
@@ -206,7 +209,7 @@ func imageSaveFocusReach(s *vr.Session) {
 }
 
 // imageSaveFocusRing checks that the focused stop holds keyboard focus and shows the copper ring:
-// a box-shadow in --copper (light: 36, 111, 96; dark: 174, 232, 217) with a 2px spread.
+// a box-shadow in --copper (light: 36, 111, 96; dark: 146, 217, 200) with a 2px spread.
 // On macOS, hidden rightkit-control windows never activate the app (!NSWindow.isKeyWindow), so
 // WKWebView suppresses :focus-visible even though real Tab focus lands on the element; when
 // :focus-visible is suppressed on darwin, verify focus alone and let Windows WebView2 (plus
@@ -226,7 +229,7 @@ func imageSaveFocusRing(s *vr.Session, what string, stop imageSaveFocusStop) {
 		if runtime.GOOS == "darwin" && !fv {
 			return true
 		}
-		hasCopper := strings.Contains(shadow, "36, 111, 96") || strings.Contains(shadow, "174, 232, 217")
+		hasCopper := strings.Contains(shadow, "36, 111, 96") || strings.Contains(shadow, "146, 217, 200")
 		return fv && hasCopper && strings.Contains(shadow, "2px")
 	})
 	s.Require(ok, "%s: focus ring on %s: no copper focus ring (focused=%v focusVisible=%v shadow=%q)", what, stop.Label, lastFocused, lastVisible, lastShadow)

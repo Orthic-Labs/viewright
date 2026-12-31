@@ -69,7 +69,7 @@ Built:
 - YAML frontmatter
 - smart typography in the live view and in HTML export: straight quotes show as curly quotes, `--` as an em dash and `...` as an ellipsis; the saved Markdown keeps the characters as typed
 - footnotes and backlinks
-- floating outline/TOC with scroll spy
+- outline in the Markdown panel
 - Shiki code highlighting
 - KaTeX math
 - Mermaid diagrams

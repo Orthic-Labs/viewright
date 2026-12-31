@@ -3,78 +3,13 @@
 mod door_checks;
 mod window_checks;
 
-use rightkit_control::OwnerSession;
-use rightkit_qa_host::{enter, Launch, QaApp};
-use rightkit_tauri_shell::{ExternalOpener, SingleInstanceGuard};
-use std::path::{Path, PathBuf};
+use rightkit_qa_host::{isolated, OwnerSession};
+use rightkit_tauri_shell::ExternalOpener;
 use std::sync::{Arc, Mutex};
 use viewright_lib::startup::{self, Builder, Presentation, StartupExtension};
 
-struct ViewRight;
-
-fn data_folder() -> PathBuf {
-    startup::data_folder().unwrap_or_else(|error| {
-        eprintln!("viewright-dev: {error}");
-        std::process::exit(3)
-    })
-}
-
-impl QaApp for ViewRight {
-    const NAME: &'static str = "ViewRight";
-    const LIVE_PROGRAM: &'static str = "viewright";
-    const DEV_PROGRAM: &'static str = "viewright-dev";
-    type Instance = SingleInstanceGuard;
-
-    fn use_production_data() {
-        data_folder();
-    }
-
-    /// The data folder & the page's own storage. On Windows that storage is inside the data folder;
-    /// on macOS WebKit keeps it under the app's identifier. Each folder exists before the snapshot,
-    /// so a first session on a computer without ViewRight data is also undone.
-    fn data_roots() -> Vec<PathBuf> {
-        let data = data_folder();
-        // `Library/Application Support/Orthic Labs/ViewRight`
-        let web = cfg!(target_os = "macos").then(|| match data.ancestors().nth(3) {
-            Some(library) => library.join("WebKit/app.viewright"),
-            None => {
-                eprintln!(
-                    "viewright-dev: {} is not in a Library folder",
-                    data.display()
-                );
-                std::process::exit(3)
-            }
-        });
-        let roots: Vec<PathBuf> = std::iter::once(data).chain(web).collect();
-        for root in &roots {
-            if let Err(error) = std::fs::create_dir_all(root) {
-                eprintln!("viewright-dev: {}: {error}", root.display());
-                std::process::exit(3)
-            }
-        }
-        roots
-    }
-
-    fn recovery_folder() -> PathBuf {
-        data_folder().with_file_name("ViewRight QA recovery")
-    }
-
-    fn data_key() -> Result<String, String> {
-        Ok(String::new())
-    }
-
-    /// Always the same time: documents live where the user keeps them, never in the data folder, so
-    /// a session leaves nothing there worth keeping.
-    fn newest_work(_root: &Path) -> Option<i64> {
-        Some(0)
-    }
-
-    fn hold_single_instance() -> Result<SingleInstanceGuard, String> {
-        startup::hold_single_instance()
-    }
-}
-
-/// Product commands exposed by `viewright-dev` through `rightkit-control`.
+/// Product commands exposed by `viewright-dev` through `rightkit-qa-host`.
+const CMD_PROCESS: &str = "viewright.process";
 const CMD_OPEN: &str = "open";
 const CMD_WINDOW_BUTTONS: &str = "viewright.window_buttons";
 const CMD_WINDOW_COMMANDS: &str = "viewright.window_commands";
@@ -87,6 +22,7 @@ const CMD_OPENED_EXTERNALS: &str = "viewright.opened_externals";
 
 #[cfg(test)]
 const REGISTERED_COMMANDS: &[&str] = &[
+    CMD_PROCESS,
     CMD_OPEN,
     CMD_WINDOW_BUTTONS,
     CMD_WINDOW_COMMANDS,
@@ -123,42 +59,41 @@ impl StartupExtension for DevEntry {
             Some(_) => {
                 let recorded_for_read = Arc::clone(&self.opened_externals);
                 let recorded_for_reset = Arc::clone(&self.opened_externals);
-                builder.plugin(
-                    rightkit_control::builder("viewright")
-                        .readable_storage_keys(&["vr.settings.v1"])
-                        .product_command(CMD_OPEN, |app, args| door_checks::open_file(app, &args))
-                        .product_command(CMD_WINDOW_BUTTONS, |app, _args| {
-                            window_checks::buttons(app)
-                        })
-                        .product_command(CMD_WINDOW_COMMANDS, |app, _args| {
-                            window_checks::commands(app)
-                        })
-                        .product_command(CMD_DRAFTS, |app, args| door_checks::drafts(app, &args))
-                        .product_command(CMD_READ_STAGED_BOARD, |app, args| {
-                            door_checks::paste_from_board(app, &args)
-                        })
-                        .product_command(CMD_STAGE_BOARD, |_app, args| {
-                            door_checks::stage_board(&args)
-                        })
-                        .product_command(CMD_FORGET_SETTINGS, |_app, _args| {
-                            door_checks::forget_settings()
-                        })
-                        .product_command(CMD_RESET_WORKSPACE, move |app, _args| {
-                            recorded_for_reset
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner())
-                                .clear();
-                            door_checks::reset_workspace(app)
-                        })
-                        .product_command(CMD_OPENED_EXTERNALS, move |_app, _args| {
-                            let targets = recorded_for_read
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner())
-                                .clone();
-                            Ok(serde_json::json!({ "targets": targets }))
-                        })
-                        .build(),
-                )
+                rightkit_qa_host::builder("viewright")
+                    .readable_storage_keys(&["vr.settings.v1"])
+                    .product_command(CMD_PROCESS, |_app, _args| {
+                        Ok(serde_json::json!({ "pid": std::process::id() }))
+                    })
+                    .product_command(CMD_OPEN, |app, args| door_checks::open_file(app, &args))
+                    .product_command(CMD_WINDOW_BUTTONS, |app, _args| window_checks::buttons(app))
+                    .product_command(CMD_WINDOW_COMMANDS, |app, _args| {
+                        window_checks::commands(app)
+                    })
+                    .product_command(CMD_DRAFTS, |app, args| door_checks::drafts(app, &args))
+                    .product_command(CMD_READ_STAGED_BOARD, |app, args| {
+                        door_checks::paste_from_board(app, &args)
+                    })
+                    .product_command(CMD_STAGE_BOARD, |_app, args| {
+                        door_checks::stage_board(&args)
+                    })
+                    .product_command(CMD_FORGET_SETTINGS, |_app, _args| {
+                        door_checks::forget_settings()
+                    })
+                    .product_command(CMD_RESET_WORKSPACE, move |app, _args| {
+                        recorded_for_reset
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .clear();
+                        door_checks::reset_workspace(app)
+                    })
+                    .product_command(CMD_OPENED_EXTERNALS, move |_app, _args| {
+                        let targets = recorded_for_read
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .clone();
+                        Ok(serde_json::json!({ "targets": targets }))
+                    })
+                    .attach_in_owner_session(builder)
             }
             None => builder,
         }
@@ -172,15 +107,49 @@ impl StartupExtension for DevEntry {
     }
 }
 
+const PROGRAM: &str = "viewright-dev";
+/// Names the tester run whose private profile a session uses.
+const RUN_VAR: &str = "VIEWRIGHT_QA_RUN";
+/// The file the tester puts in a run's folder. A folder without it is never opened.
+const RUN_MARKER: &str = ".viewright-qa-run";
+
+/// The session `right-ctl qa` asked for, on the run's own empty profile; `None` for a plain start.
+/// Nothing of the user's is opened, copied or restored.
+fn session() -> Option<OwnerSession> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(answer) = isolated::restore_answer(args.iter().cloned()) {
+        println!("{answer}");
+        std::process::exit(0);
+    }
+    if args == ["--qa-restart"] {
+        println!(r#"{{"restart":true}}"#);
+        std::process::exit(0);
+    }
+    if args != ["--qa-session"] && args != ["--qa-session-again"] {
+        return None;
+    }
+    let folder = viewright_env::var(RUN_VAR)
+        .ok_or_else(|| format!("{RUN_VAR} names no run"))
+        // `run_folder` checks the name; the profile is one flat folder beside the real one.
+        .and_then(|run| isolated::run_folder("viewright-qa", RUN_VAR, Some(run.into())));
+    let folder = isolated::or_exit(PROGRAM, folder).replace('/', "-");
+    isolated::or_exit(
+        PROGRAM,
+        startup::use_test_profile(Box::leak(folder.into_boxed_str())),
+    );
+    let data = isolated::or_exit(PROGRAM, startup::data_folder());
+    if !data.join(RUN_MARKER).is_file() {
+        isolated::or_exit::<()>(PROGRAM, Err("the run's folder has no tester marker".into()));
+    }
+    Some(isolated::admit_or_exit(PROGRAM))
+}
+
 fn main() {
     #[cfg(target_os = "macos")]
     if viewright_lib::run_ocr_worker_if_requested() {
         return;
     }
-    let session = match enter::<ViewRight>() {
-        Launch::Session(session) => Some(session),
-        Launch::Plain => None,
-    };
+    let session = session();
     let opened_externals = Arc::new(Mutex::new(Vec::new()));
     let opener: Option<Arc<dyn ExternalOpener>> = session.is_some().then(|| {
         Arc::new(RecordingOpener(Arc::clone(&opened_externals))) as Arc<dyn ExternalOpener>

@@ -35,4 +35,12 @@ build = [
   { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\viewright-journeys.exe\" ./journeys", outputs = ["viewright-journeys.exe"] },
   { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-journeys\" ./journeys", outputs = ["viewright-journeys"] },
 ]
-tests = ["go vet ./...", "go test -count=1 ./functions ./fixture"]
+tests = ["go vet ./...", "go test -count=1 ./functions ./fixture ./vr"]
+
+# The same check CI and the web build run first. A version refresh that leaves the licence notices behind stops
+# here, not in CI (31 December 2026).
+[[check]]
+id = "viewright-truth"
+kind = "node"
+cmd = "node scripts/check-release-truth.mjs"
+reads = ["package.json", "pnpm-lock.yaml", "scripts/check-release-truth.mjs", "legal", "src/styles", "src-tauri"]

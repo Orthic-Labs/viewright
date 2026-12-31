@@ -1,12 +1,13 @@
 import { memo, type ReactNode } from "react";
 import { createWindowControlLabels } from "@rightkit/platform-ui";
 import { usePlatform } from "@rightkit/platform-ui/react";
-import { Titlebar } from "@rightkit/react-shell/react";
+import { IconButton, Titlebar } from "@rightkit/react-shell/react";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";
 import { getShell, inTauri } from "@rightkit/document-core/state/tauriBridge";
-import { useTabDirty } from "@rightkit/document-workspace";
+import { shortcutHint, useTabDirty } from "@rightkit/document-workspace";
 import { KIND_LABEL } from "../copy/kindLabels";
 import { LiveTitle } from "./LiveTitle";
+import { PanelIcon } from "./sidebar/SidebarIcons";
 import { TabStrip, type TabStripProps } from "./tabs/TabStrip";
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   menuSlot?: ReactNode;
   modeSlot?: ReactNode;
   sidebarCollapsed?: boolean;
+  /** Expands the collapsed sidebar, from the title row. */
+  onShowSidebar?: () => void;
   // When provided, the title stays live as you type an untitled doc (no App re-render). Falls back
   // to the static `title` string when absent (standalone renders/tests).
   compute?: (doc: LoadedDocument) => string;
@@ -51,6 +54,7 @@ function ToolbarImpl({
   menuSlot,
   modeSlot,
   sidebarCollapsed = false,
+  onShowSidebar,
   compute,
   subscribeEdits,
   getEditSnapshot,
@@ -94,7 +98,21 @@ function ToolbarImpl({
         <>
           {/* With the sidebar open its titlebar hosts the in-window menus (far left, where macOS
               puts the traffic lights); here they show only when the sidebar is collapsed. */}
-          {(!tabs || sidebarCollapsed) && menuSlot}
+          {!tabs && menuSlot}
+          {/* The macOS traffic lights are wider than the rail: keep the title row clear of them. */}
+          {sidebarCollapsed && mac && (
+            <div className="vr-tabstrip-lead-lights" data-tauri-drag-region />
+          )}
+          {sidebarCollapsed && onShowSidebar && (
+            <IconButton
+              label={`Show sidebar (${shortcutHint("toggleSidebar")})`}
+              title={`Show sidebar (${shortcutHint("toggleSidebar")})`}
+              onClick={onShowSidebar}
+              className="vr-title-tool vr-press vr-focus"
+            >
+              <PanelIcon />
+            </IconButton>
+          )}
           {doc && !tabs ? (
             <ToolbarTitle
               doc={doc}

@@ -14,11 +14,10 @@ import {
 } from "react";
 import { CaretLeft } from "@phosphor-icons/react/dist/icons/CaretLeft";
 import { CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
-import { Cards } from "@phosphor-icons/react/dist/icons/Cards";
+import { CaretDown } from "@phosphor-icons/react/dist/icons/CaretDown";
 import { X } from "@phosphor-icons/react/dist/icons/X";
 import type { LoadedDocument } from "@rightkit/document-core/documents/types";
 import { isUntitled } from "@rightkit/document-core/documents/types";
-import { isMac } from "@rightkit/document-core/platform";
 import {
   FileTypeIcon,
   previewExcerpt,
@@ -99,32 +98,9 @@ function TabStripImpl(props: TabStripProps) {
     closeMenuRight,
     scrollTabs,
   } = useTabStripModel(props);
-  const mac = isMac();
 
   return (
     <div className="vr-tabstrip" data-tauri-drag-region>
-      {/* With the sidebar collapsed its rail is narrower than the macOS traffic lights; this
-          spacer keeps the strip clear of them. Sidebar actions live in the rail, not here. */}
-      {sidebarCollapsed && mac && (
-        <div className="vr-tabstrip-lead-lights" data-tauri-drag-region />
-      )}
-      {/* Tab overview sits at the strip's start, beside the sidebar control, never at the far
-          right where it crowded the tabs. */}
-      <div className="vr-tabstrip-ov" data-tauri-drag-region>
-        <button
-          ref={overviewBtnRef}
-          type="button"
-          className="vr-ov-btn vr-press vr-focus"
-          onClick={() => onOverviewOpenChange(!overviewOpen)}
-          title={`Show all tabs (${shortcutHint("tabOverview")})`}
-          aria-label="Show all tabs"
-          aria-haspopup="dialog"
-          aria-expanded={overviewOpen}
-        >
-          <Cards size={15} weight="regular" />
-          {docs.length > 3 && <span className="vr-ov-count">{docs.length}</span>}
-        </button>
-      </div>
       <button
         type="button"
         className="vr-tab-arrow vr-tab-arrow-start vr-press vr-focus"
@@ -201,6 +177,22 @@ function TabStripImpl(props: TabStripProps) {
       >
         <CaretRight size={13} weight="bold" />
       </button>
+      {/* The list of open tabs follows the last tab, like a browser's: nothing sits between the
+          window controls and the tabs. */}
+      <div className="vr-tabstrip-ov" data-tauri-drag-region>
+        <button
+          ref={overviewBtnRef}
+          type="button"
+          className="vr-ov-btn vr-press vr-focus"
+          onClick={() => onOverviewOpenChange(!overviewOpen)}
+          title={`${docs.length} open: show all tabs (${shortcutHint("tabOverview")})`}
+          aria-label="Show all tabs"
+          aria-haspopup="dialog"
+          aria-expanded={overviewOpen}
+        >
+          <CaretDown size={14} weight="regular" />
+        </button>
+      </div>
       <div className="vr-tabstrip-fill" data-tauri-drag-region />
       {overviewOpen && (
         <TabOverview
@@ -345,7 +337,7 @@ function TabImpl({
     >
       {active && <TabFuseCurves size={12} left={leftCurve} />}
       <span className="vr-tab-ficon" aria-hidden="true">
-        <FileTypeIcon format={doc.format} path={doc.path} size={24} />
+        <FileTypeIcon format={doc.format} path={doc.path} size={20} />
       </span>
       {pinned && dirty && (
         <span

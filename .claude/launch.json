@@ -4,7 +4,7 @@
     {
       "name": "viewright-dev",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["dev"],
+      "runtimeArgs": ["exec", "vite"],
       "port": 1422
     },
     {
