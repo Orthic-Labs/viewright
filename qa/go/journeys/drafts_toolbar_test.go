@@ -440,6 +440,9 @@ func TestBarIsCentredUnderAPage(t *testing.T) {
 		htmlPreviewOpen(s, map[string][]byte{"page.html": []byte(htmlPreviewOtherHTML)})
 		s.WaitFor(`[data-vr-doc-bar] [data-vr-dock-tools] button`, "visible", 20*time.Second)
 		s.Eventually("the address bar is centred", 10*time.Second, centred)
+		// A long address filled all the width beside the word count, which pushed the bar to the right.
+		s.SetViewport(1440, 900)
+		s.Eventually("the address bar is centred in a smaller window", 10*time.Second, centred)
 		s.OpenFile(s.Write("docs/note.txt", []byte("one line\n")))
 		s.WaitFor("[data-vr-edit-toggle]", "visible", 20*time.Second)
 		s.Eventually("a text file's bar is centred", 10*time.Second, centred)

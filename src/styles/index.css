@@ -1586,6 +1586,20 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
 :is([data-vr-dock="md"], [data-vr-dock="mdx"]):has([data-vr-edit-toggle]) {
   grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) 0;
 }
+/* A web page's address shrinks so that its bar stays centred: both sides keep the same width. In a narrow
+   pane the right side gives its width back to the address. */
+[data-vr-dock="html"]:not(:has(.vr-capsule-scroll)) {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(clamp(0px, 100% - 900px, 200px), 1fr);
+}
+[data-vr-dock="html"] > [data-vr-doc-status] {
+  min-width: 200px;
+}
+/* While a part of the page is edited, its tools need that width to stay on one row. */
+@media (max-width: 1800px) {
+  [data-vr-dock="html"]:has(.vr-capsule-scroll) > [data-vr-doc-status] {
+    display: none;
+  }
+}
 [data-vr-edit-toggle] {
   justify-content: center;
   min-width: 78px;
