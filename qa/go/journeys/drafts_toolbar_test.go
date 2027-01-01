@@ -345,3 +345,48 @@ func TestToolbarPopoversOpenInTheViewportAndCloseWithEscape(t *testing.T) {
 		}
 	})
 }
+
+// TestMarkdownBarKeepsOneRowWithTheRestInAMenu: the bar under a Markdown page used to break into two rows
+// in an ordinary window. Its less used tools are behind "More tools", with their names.
+func TestMarkdownBarKeepsOneRowWithTheRestInAMenu(t *testing.T) {
+	vr.Run(t, vr.Options{}, func(s *vr.Session) {
+		const (
+			more  = `[data-vr-doc-bar] button[aria-label="More tools"]`
+			group = `[data-vr-doc-bar] [role="toolbar"][aria-label="Markdown tools"]`
+			table = `[data-vr-content-plane] td`
+		)
+		draftsToolbarStart(s, "bar.md", "# Bar\n\nText.\n\n| A | B |\n|---|---|\n| one | two |\n")
+		oneRow := func(when string) {
+			bar := s.One("[data-vr-doc-bar]").Box
+			s.Require(bar.Height <= 52, "%s: the bar is one row, got %.0f px high", when, bar.Height)
+			done := s.One(`[data-vr-edit-toggle="done"]`).Box
+			s.Require(done.X+done.Width <= bar.X+bar.Width, "%s: Done lies inside the bar", when)
+		}
+		for _, width := range []int{1440, 1200, 1000} {
+			s.SetViewport(width, 900)
+			s.WaitFor(more, "visible", 20*time.Second)
+			oneRow(fmt.Sprintf("%d px wide", width))
+		}
+		s.Click(table)
+		oneRow("caret in a table")
+		bar := s.One("[data-vr-doc-bar]").Box
+		for _, menu := range []string{"Table", "Row", "Column", "Align"} {
+			b := s.One(fmt.Sprintf(`[data-vr-doc-bar] [title=%q]`, menu)).Box
+			s.Require(b.X >= bar.X && b.X+b.Width <= s.One(more).Box.X, "the table's %s menu is in view: %+v", menu, b)
+		}
+
+		s.SetViewport(1440, 900)
+		s.Click(more)
+		s.WaitFor(group, "visible", 10*time.Second)
+		s.Require(draftsToolbarInside(s, s.One(group).Box), "the menu lies inside the window")
+		s.Key("escape")
+		s.Eventually("Escape closes the menu", 10*time.Second, func() bool { return !s.One(group).Visible })
+
+		s.Click(more)
+		s.WaitFor(group, "visible", 10*time.Second)
+		s.Click(group + ` button[aria-label="Outline"]`)
+		s.Eventually("a tool opens and the menu closes", 10*time.Second, func() bool {
+			return !s.One(group).Visible && s.Attr(group+` button[aria-label="Outline"]`, "aria-pressed") == "true"
+		})
+	})
+}

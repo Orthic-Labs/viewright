@@ -149,8 +149,8 @@
   transform: scale(0.99);
 }
 
-/* The file type: a coloured strip filling the tab's left edge from top to bottom, with the letters
-   running up it. FileTypeIcon sets its size inline, hence the !important. */
+/* The file type: a coloured strip filling the tab's left edge from top to bottom, with upright letters
+   one under another. FileTypeIcon sets its size inline, hence the !important. */
 .vr-tab-ficon {
   position: absolute;
   inset: 0 auto 0 0;
@@ -158,25 +158,30 @@
   overflow: hidden;
   border-radius: 10px 0 0 10px;
 }
-/* Inside the active tab's 1px outline, with the corner that fits in its 12px one. */
+/* Inside the active tab's 1px outline, with the corner that fits in its 12px one. It ends as on the other
+   tabs, above the page, so the page's edge does not cut it. */
 .vr-tab-active .vr-tab-ficon {
-  inset: 1px auto 0 1px;
+  inset: 1px auto 4px 1px;
   width: 16px;
-  border-radius: 11px 0 0 0;
+  border-radius: 11px 0 0 10px;
 }
-/* Level text turned on its side, long enough to fill the tallest tab. Vertical writing (writing-mode) would be
-   simpler, but WebKit on macOS 27 paints no letters for it with these styles. */
+/* A text column one letter wide. Vertical writing (writing-mode) would be simpler, but WebKit on macOS 27
+   paints no letters for it with these styles. */
 .vr-tab-ficon > * {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 40px !important;
-  height: 20px !important;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 calc((100% - 1.4ch) / 2);
   border-radius: 0 !important;
   /* Four letters (DOCX, HTML) fit the height of a tab. */
-  font-size: 9px !important;
+  font-size: 8px !important;
+  line-height: 7.25px !important;
   letter-spacing: 0 !important;
-  transform: translate(-50%, -50%) rotate(-90deg);
+  white-space: normal !important;
+  word-break: break-all;
+  text-align: center;
 }
 
 /* The name fades at its right edge (mask), never ellipsis — the fade leaves room for

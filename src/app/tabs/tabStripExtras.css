@@ -21,7 +21,9 @@
   position: static;
   width: 100% !important;
   height: 100% !important;
-  transform: none;
+  padding: 0;
+  font-size: 9px !important;
+  white-space: nowrap !important;
 }
 
 /* Unsaved dot on a pinned tile: drawn over the file tile's lower-right corner. */

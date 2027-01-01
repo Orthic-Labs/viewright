@@ -105,6 +105,17 @@ reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape" }
 
 [[journey]]
+id = "TestMarkdownBarKeepsOneRowWithTheRestInAMenu"
+title = "TestMarkdownBarKeepsOneRowWithTheRestInAMenu"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownBarKeepsOneRowWithTheRestInAMenu" }
+
+[[journey]]
 id = "TestRegexFindWorksInTheInteractiveHTMLPreview"
 title = "TestRegexFindWorksInTheInteractiveHTMLPreview"
 platforms = ["macos", "windows"]
@@ -877,6 +888,7 @@ members = [
   "TestClosePromptSaveWritesTheFile",
   "TestUnsavedTextEditIsRestoredAfterRelaunch",
   "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape",
+  "TestMarkdownBarKeepsOneRowWithTheRestInAMenu",
   "TestRegexFindWorksInTheInteractiveHTMLPreview",
   "TestFormatsOpenEditAndSaveInTheRealApp",
   "TestAConditionThatNeverComesTrueFailsTheJourney",

@@ -1445,7 +1445,7 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
     var(--vr-elev-1);
 }
 /* The bar under the page: one rounded bar holding the format's tools, the view controls and
-   Edit/Done. Tools wrap to a second row when the pane is narrow, so none is hidden. */
+   Edit/Done. Word's tools wrap to a second row when the pane is narrow; Markdown keeps one row. */
 [data-vr-dock] {
   position: relative;
   z-index: 30;
@@ -1580,6 +1580,92 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
 [data-vr-doc-bar]:has(.vr-capsule-scroll):not(:has(> :nth-child(3))) {
   flex-wrap: nowrap;
   align-items: flex-end;
+}
+/* Markdown: one row. The less used tools are a menu behind the "…" button (MoreTools). What does not fit
+   scrolls sideways under a fade; in a table its own menus come first, so they always show. */
+[data-vr-doc-bar]:not(:has([aria-label="Markdown tools"])) > [data-vr-more-tools] {
+  display: none;
+}
+[data-vr-doc-bar]:has([aria-label="Markdown tools"]) {
+  position: relative;
+  flex-wrap: nowrap;
+}
+[data-vr-doc-bar]:has([aria-label="Markdown tools"]) :is(.vr-capsule, .vr-document-toolbar-main) {
+  flex-wrap: nowrap;
+}
+[data-vr-doc-bar]:has([aria-label="Markdown tools"]) .vr-capsule-scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-right: 12px;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
+}
+[data-vr-doc-bar]:has([aria-label="Markdown tools"])
+  .vr-capsule-scroll
+  > :is([title="Table"], [title="Row"], [title="Column"], [title="Align"], :has(> :is([title="Table"], [title="Row"], [title="Column"], [title="Align"]))) {
+  order: -1;
+}
+/* In a narrow window the tools need the room of the word count and the autosave switch. */
+@media (max-width: 1180px) {
+  [data-vr-dock]:has([aria-label="Markdown tools"]) > [data-vr-doc-status] {
+    display: none;
+  }
+}
+/* A menu button is told by its arrow; its outline lay right beside a divider and read as two lines. */
+[data-vr-doc-bar] .vr-capsule-scroll [aria-haspopup] {
+  border-color: transparent;
+}
+[data-vr-more-tools] {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--muted-2);
+}
+[data-vr-more-tools]:is(:hover, [aria-expanded="true"]) {
+  background: var(--chrome-hover);
+  color: var(--paper);
+}
+[data-vr-doc-bar] [aria-label="Markdown tools"]:not([data-vr-more-open]) {
+  display: none;
+}
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] {
+  position: absolute;
+  /* Ends level with the "…" button, which follows the tools. */
+  right: -38px;
+  bottom: calc(100% + 8px);
+  flex-direction: column;
+  align-items: stretch;
+  width: 180px;
+  padding: 6px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+}
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100% !important;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--paper);
+  font-size: 13px;
+}
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button:hover {
+  background: var(--chrome-hover);
+}
+/* Focus and Typewriter have no icon: their names line up with the others'. */
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button:not(:has(> svg)) {
+  padding-left: 36px;
+}
+/* The icon-only tools show their name here. */
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button:has(> svg)::after {
+  content: attr(aria-label);
 }
 /* A web page without a background of its own shows on white, as in a browser. */
 [data-vr-sheet]:has([data-vr-dock="html"]) [data-vr-content-plane] iframe {
