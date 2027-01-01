@@ -372,6 +372,11 @@ func TestHTMLDoubleClickEditsWhileScriptsRun(t *testing.T) {
 			}
 			s.Require(opened, "a double-click opens the text for editing (own policy %q)", head)
 			s.Type(htmlPreviewEditMarker)
+			s.Eventually("the draft shows the typed text", 15*time.Second, func() bool {
+				return htmlPreviewDraftHas(s, htmlPreviewEditMarker)
+			})
+			s.Click(`[data-vr-edit-toggle="done"]`)
+			s.WaitFor(htmlPreviewDraft, "absent", 15*time.Second)
 			s.Key(vr.Mod() + "+s")
 			text, ok := htmlPreviewWaitDisk(s, page, htmlPreviewEditMarker, 30*time.Second)
 			s.Require(ok, "the typed text reaches the file (own policy %q)", head)
