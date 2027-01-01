@@ -200,7 +200,7 @@ mod explorer_watch_tests {
     fn unwatch_by_the_display_string_stops_the_watch() {
         let dir =
             std::env::temp_dir().join(format!("rightkit-explorer-watch-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        crate::test_folder::clear(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let canon = dir.canonicalize().unwrap();
         let display = dir.to_string_lossy().to_string();
@@ -208,7 +208,7 @@ mod explorer_watch_tests {
         state.watch(&canon, &display, |_| {}).unwrap();
         state.unwatch(std::slice::from_ref(&display));
         let still_watching = lock(&state.inner).watches.is_watching(&canon);
-        let _ = std::fs::remove_dir_all(&dir);
+        crate::test_folder::clear(&dir);
         assert!(!still_watching);
     }
 }

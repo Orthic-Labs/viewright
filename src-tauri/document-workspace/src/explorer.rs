@@ -110,7 +110,7 @@ fn user_folders() -> Vec<String> {
 
 #[cfg(target_os = "windows")]
 fn one_drive() -> Option<PathBuf> {
-    std::env::var_os("OneDrive").map(PathBuf::from)
+    viewright_env::var("OneDrive").map(PathBuf::from)
 }
 
 /// The folders the user pinned, from the store. An unreadable store pins nothing.
@@ -744,34 +744,34 @@ mod network_folder_tests {
 
     impl PathGrants for Grants {
         fn normalize_existing_file(&self, _: &str) -> Result<PathBuf, String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn path_to_string(&self, path: &Path) -> String {
             path_to_string(path)
         }
         fn require_granted_normalized(&self, _: &Path, _: &str) -> Result<(), String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn require_existing_file(&self, _: &str) -> Result<String, String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn require_write_target(&self, _: &str) -> Result<String, String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn record_write_target(&self, _: &Path) -> Result<(), String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn grant_existing_file_path(&self, path: &Path) -> Result<String, String> {
             Ok(path_to_string(path))
         }
         fn register_known_stored_path(&self, _: &str) -> Result<String, String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn grant_stream_token(&self, _: &str) -> Result<String, String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn revoke_path(&self, _: &str) -> Result<(), String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn granted_at_or_above_by_text(&self, path: &str) -> bool {
             self.0.iter().any(|granted| {
@@ -792,7 +792,7 @@ mod network_folder_tests {
             }
         }
         fn read(&self, _: &str) -> Result<RawDocument, String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn write(
             &self,
@@ -801,19 +801,19 @@ mod network_folder_tests {
             _: &str,
             _: Option<&str>,
         ) -> Result<WriteDocumentResult, String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn write_bytes(&self, _: &str, _: &str) -> Result<(), String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn write_raw_bytes(&self, _: &str, _: &[u8]) -> Result<(), String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn copy_document(&self, _: &str, _: &str) -> Result<(), String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn fingerprint(&self, _: &str) -> Result<FileFingerprint, String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
     }
 
@@ -825,10 +825,10 @@ mod network_folder_tests {
 
     impl WorkspaceWatcher for Watcher {
         fn watch_files(&self, _: &[String]) -> Result<(), String> {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn clear_files(&self) {
-            unimplemented!()
+            panic!("this test does not use it")
         }
         fn watch_dir(&self, _: &Path, display_dir: &str) -> Result<(), String> {
             self.watched.borrow_mut().push(display_dir.to_string());
@@ -946,7 +946,8 @@ mod network_folder_tests {
         let resolved = |path: &Path| path_to_string(&std::fs::canonicalize(path).unwrap());
         assert_eq!(open(&entry), resolved(&entry));
 
-        std::fs::remove_dir_all(listed.join("sub")).unwrap();
+        std::fs::remove_file(&entry).unwrap();
+        std::fs::remove_dir(listed.join("sub")).unwrap();
         explorer_tests::link_dir(&outside, &listed.join("sub"));
 
         // The grant names the file really opened, never the listed path that now leads elsewhere.

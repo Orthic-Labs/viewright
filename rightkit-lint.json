@@ -6,5 +6,8 @@
     "src-tauri/env": [
       "disallowed_methods"
     ]
-  }
+  },
+  "ffi": [
+    "src-tauri/document-workspace"
+  ]
 }

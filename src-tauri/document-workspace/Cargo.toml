@@ -60,6 +60,7 @@ rightkit-crypto = { version = "=0.1.4" }
 serde_json = "1.0.154"
 base64 = "0.23"
 getrandom = "0.4"
+viewright-env = { path = "../env" }
 rightkit-http = { version = "=0.4.5", default-features = false, features = ["async"], optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"], optional = true }
 tokio = { version = "1.53.3", features = ["sync"], optional = true }
@@ -79,6 +80,29 @@ windows = { version = "0.62.2", default-features = false, features = [
     "Win32_UI_Shell",
 ] }
 
+[build-dependencies]
+viewright-env = { path = "../env" }
+
 [dev-dependencies]
 tempfile = "3"
 tokio = { version = "1.53.3", features = ["rt"] }
+
+# The one crate of the app with unsafe code (Windows and macOS picture APIs; rightkit-lint.json `ffi`): the workspace
+# lint table with the two rules for unsafe blocks in place of `unsafe_code`.
+[lints.rust]
+unused_must_use = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+allow_attributes = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+unused_result_ok = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+disallowed_methods = "deny"
+undocumented_unsafe_blocks = "deny"

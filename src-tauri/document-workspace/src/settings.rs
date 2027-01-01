@@ -346,7 +346,7 @@ mod tests {
         let read = store.get(SETTINGS_KEY, Some(true)).unwrap();
         assert_eq!(read["revision"], write.answer["revision"]);
         assert!(!store.persisted_diagnostics_enabled());
-        let _ = std::fs::remove_dir_all(dir);
+        crate::test_folder::clear(&dir);
     }
 
     #[test]
@@ -366,7 +366,7 @@ mod tests {
         let write = store.set("k", "v", None, None).unwrap();
         assert!(write.committed.is_none());
         assert_eq!(store.get("k", None).unwrap(), Value::String("v".into()));
-        let _ = std::fs::remove_dir_all(dir);
+        crate::test_folder::clear(&dir);
     }
 
     #[test]
@@ -384,6 +384,6 @@ mod tests {
         // The same document as `new(parent, namespace)` opens: one file, two ways to name it.
         let via_parent = SettingsStore::new(Some(parent.clone()), "test-app");
         assert!(!via_parent.persisted_diagnostics_enabled());
-        let _ = std::fs::remove_dir_all(parent);
+        crate::test_folder::clear(&parent);
     }
 }

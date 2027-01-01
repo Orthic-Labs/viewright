@@ -368,7 +368,12 @@ pub fn save_markdown_asset(
     let canonical_target = match contain(&canonical_assets, &target_name) {
         Ok(path) => path,
         Err(error) => {
-            let _ = std::fs::remove_file(&target);
+            if let Err(left) = std::fs::remove_file(&target) {
+                return Err(WorkspaceError::Other(format!(
+                    "{}; the asset could not be removed: {left}",
+                    escape_error(error)
+                )));
+            }
             return Err(escape_error(error));
         }
     };
@@ -733,7 +738,7 @@ mod tests {
 
     impl Drop for TestDir {
         fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
+            crate::test_folder::clear(&self.0);
         }
     }
 
@@ -799,7 +804,7 @@ mod inspection_budget_tests {
     fn one_inspection_returns_no_more_text_than_its_budget() {
         let dir =
             std::env::temp_dir().join(format!("rightkit-md-inspect-budget-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        crate::test_folder::clear(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let document = dir.join("doc.md");
         std::fs::write(&document, "# doc").unwrap();
@@ -815,7 +820,7 @@ mod inspection_budget_tests {
         let broker = MemoryGrants::default();
         let granted = broker.grant_existing_file_path(&document).unwrap();
         let results = inspect_markdown_resources(&broker, &granted, requests).unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
+        crate::test_folder::clear(&dir);
         let returned: u64 = results
             .iter()
             .filter_map(|result| result.text.as_ref())

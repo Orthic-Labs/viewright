@@ -53,3 +53,13 @@ pub use grants::{authorize_existing_for_read, PathGrants};
 pub use rightkit_db::Degraded;
 pub use store::{Db, FileEntry, PinEntry, ViewState};
 pub use watch::{ExplorerWatchState, FileWatchState, WorkspaceWatcher};
+
+#[cfg(test)]
+mod test_folder {
+    /// Removes a test's own folder. One left behind is named and fails nothing: it lies in the temp folder.
+    pub(crate) fn clear(folder: &std::path::Path) {
+        if let Err(error) = rightkit_fs::remove_tree_fully(folder) {
+            eprintln!("left behind: {}: {error}", folder.display());
+        }
+    }
+}

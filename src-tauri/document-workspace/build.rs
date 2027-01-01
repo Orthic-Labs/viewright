@@ -9,15 +9,15 @@ mod command_list;
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src/command_list.rs");
-    if std::env::var_os("CARGO_FEATURE_TAURI_HOST").is_some() {
+    if viewright_env::var("CARGO_FEATURE_TAURI_HOST").is_some() {
         println!(
             "cargo:commands=rk-documents:{}",
             command_list::COMMANDS.join(",")
         );
     }
-    let windows_msvc = std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|v| v == "windows")
-        && std::env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|v| v == "msvc");
-    if windows_msvc && std::env::var_os("CARGO_FEATURE_TAURI_HOST").is_some() {
+    let windows_msvc = viewright_env::var("CARGO_CFG_TARGET_OS").is_some_and(|v| v == "windows")
+        && viewright_env::var("CARGO_CFG_TARGET_ENV").is_some_and(|v| v == "msvc");
+    if windows_msvc && viewright_env::var("CARGO_FEATURE_TAURI_HOST").is_some() {
         println!("cargo:rustc-link-arg=/MANIFEST:EMBED");
         println!(
             "cargo:rustc-link-arg=/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"

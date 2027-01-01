@@ -172,7 +172,7 @@ mod tests {
     fn indexes_markdown_beside_the_document_and_skips_build_folders() {
         let dir =
             std::env::temp_dir().join(format!("rightkit-docws-mdindex-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        crate::test_folder::clear(&dir);
         std::fs::create_dir_all(dir.join("notes")).unwrap();
         std::fs::create_dir_all(dir.join("node_modules")).unwrap();
         std::fs::write(dir.join("a.md"), "# Alpha\nbody").unwrap();
@@ -186,7 +186,7 @@ mod tests {
         let mut rel: Vec<_> = deep.files.iter().map(|f| f.relative_path.clone()).collect();
         rel.sort();
         assert_eq!(rel, ["a.md", "notes/b.markdown"]);
-        let _ = std::fs::remove_dir_all(&dir);
+        crate::test_folder::clear(&dir);
     }
 
     #[test]
@@ -198,7 +198,7 @@ mod tests {
         std::fs::write(dir.join("a.md"), "# Alpha").unwrap();
         let found = index_markdown_folder(&dir.join("a.md"), false).unwrap();
         assert_eq!(found.files.len(), 1);
-        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+        crate::test_folder::clear(dir.parent().unwrap());
     }
 
     #[cfg(unix)]

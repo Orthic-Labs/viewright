@@ -31,7 +31,7 @@ impl TestDir {
 
 impl Drop for TestDir {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        crate::test_folder::clear(&self.0);
     }
 }
 
@@ -64,7 +64,7 @@ pub(super) fn link_dir(target: &Path, link: &Path) {
     std::os::unix::fs::symlink(target, link).unwrap();
     #[cfg(windows)]
     {
-        let made = std::process::Command::new("cmd")
+        let made = rightkit_child_process::command_std("cmd")
             .args(["/C", "mklink", "/J"])
             .arg(link)
             .arg(target)

@@ -30,28 +30,28 @@ impl PathGrants for Grants {
         }
     }
     fn require_existing_file(&self, _: &str) -> Result<String, String> {
-        unimplemented!()
+        panic!("this test does not use it")
     }
     fn require_write_target(&self, _: &str) -> Result<String, String> {
-        unimplemented!()
+        panic!("this test does not use it")
     }
     fn record_write_target(&self, _: &Path) -> Result<(), String> {
-        unimplemented!()
+        panic!("this test does not use it")
     }
     fn grant_existing_file_path(&self, _: &Path) -> Result<String, String> {
-        unimplemented!()
+        panic!("this test does not use it")
     }
     fn register_known_stored_path(&self, _: &str) -> Result<String, String> {
-        unimplemented!()
+        panic!("this test does not use it")
     }
     fn grant_stream_token(&self, _: &str) -> Result<String, String> {
-        unimplemented!()
+        panic!("this test does not use it")
     }
     fn revoke_path(&self, _: &str) -> Result<(), String> {
-        unimplemented!()
+        panic!("this test does not use it")
     }
     fn granted_at_or_above_by_text(&self, _: &str) -> bool {
-        unimplemented!()
+        panic!("this test does not use it")
     }
 }
 
@@ -85,8 +85,10 @@ fn serve(reply: Vec<u8>) -> String {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { break };
             let mut request = [0u8; 4096];
-            let _ = stream.read(&mut request);
-            let _ = stream.write_all(&reply);
+            // A client that refuses the answer early closes the connection; the next one is served.
+            if stream.read(&mut request).is_ok() && stream.write_all(&reply).is_err() {
+                continue;
+            }
         }
     });
     origin
