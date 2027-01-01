@@ -53,7 +53,7 @@ serde = { version = "1", features = ["derive"] }
 walkdir = { version = "2.5.0" }
 regex = { version = "1.13.1" }
 rightkit-db = { version = "=0.5.16", features = ["bundled", "statement-cache"] }
-rightkit-fs = { version = "=0.5.10", default-features = false, features = ["fs", "lock", "json", "digest", "transaction", "app-dirs"] }
+rightkit-fs = { version = "=0.5.11", default-features = false, features = ["fs", "lock", "json", "digest", "transaction", "app-dirs"] }
 rightkit-app-settings = { version = "=0.4.9" }
 rightkit-child-process = { version = "=0.5.25" }
 rightkit-crypto = { version = "=0.1.4" }
