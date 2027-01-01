@@ -227,6 +227,7 @@ pub(crate) fn decode(bytes: &[u8], max_edge: u32) -> Result<(ImageSize, Vec<u8>)
         width: u32::try_from(width).map_err(|_| failed("decoded width is out of range"))?,
         height: u32::try_from(height).map_err(|_| failed("decoded height is out of range"))?,
     };
+    // SAFETY: a null allocator is the default one and 0 means no size limit; `Owned` releases the result.
     let out = Owned::new(unsafe { CFDataCreateMutable(std::ptr::null(), 0) })
         .ok_or_else(|| failed("could not allocate the PNG buffer"))?;
     let png_type = create_string("public.png")?;
