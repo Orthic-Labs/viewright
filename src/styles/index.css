@@ -1608,8 +1608,10 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
 }
 /* Markdown: one row in all but a narrow window. What does not fit scrolls sideways under a fade. Behind the
    "…" button (MoreTools) are the page's less used tools, as a menu, and the rest of the source tools. A
-   table's menus and the source's outline come first, so they always show. */
-[data-vr-doc-bar]:not(:has([aria-label="Markdown tools"], [data-vr-overflows])) > [data-vr-more-tools]:not([aria-expanded="true"]) {
+   table's menus and the source's outline come first, so they always show. MoreTools marks which tools are
+   which: asked here with `:has()`, every change in a document made the browser check the whole page again,
+   and a long Markdown tab froze for seconds. */
+[data-vr-dock]:not([data-vr-page-tools], [data-vr-overflows]) [data-vr-more-tools]:not([aria-expanded="true"]) {
   display: none;
 }
 @media (min-width: 901px) {
@@ -1624,23 +1626,17 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
     mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
   }
 }
-[data-vr-doc-bar] .vr-capsule-scroll > div:has([title="Jump to heading"]) {
+[data-vr-doc-bar] [data-vr-tool-group] {
   display: contents;
 }
-[data-vr-doc-bar] .vr-capsule-scroll [title="Jump to heading"],
-[data-vr-doc-bar] .vr-capsule-scroll > div > :has(> [title="Jump to heading"]) {
-  order: -1;
-}
-[data-vr-doc-bar]:has([aria-label="Markdown tools"])
-  .vr-capsule-scroll
-  > :is([title="Table"], [title="Row"], [title="Column"], [title="Align"], :has(> :is([title="Table"], [title="Row"], [title="Column"], [title="Align"]))) {
+[data-vr-doc-bar] [data-vr-tool-first] {
   order: -1;
 }
 /* Page and source side by side: the page's tools are the bar, the source's are a panel beside the menu. */
-[data-vr-doc-bar]:has([aria-label="Markdown tools"]) .vr-chrome.vr-capsule-scroll:not([data-vr-more-open]) {
+[data-vr-page-tools] [data-vr-doc-bar] .vr-chrome.vr-capsule-scroll:not([data-vr-more-open]) {
   display: none;
 }
-[data-vr-doc-bar]:has([aria-label="Markdown tools"]) .vr-chrome.vr-capsule-scroll[data-vr-more-open] {
+[data-vr-page-tools] [data-vr-doc-bar] .vr-chrome.vr-capsule-scroll[data-vr-more-open] {
   position: absolute;
   right: 150px;
   bottom: calc(100% + 8px);
@@ -1654,7 +1650,7 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
 }
 /* In a narrow window the tools need the room of the word count and the autosave switch. */
 @media (max-width: 1180px) {
-  [data-vr-dock]:has([aria-label="Markdown tools"]) > [data-vr-doc-status] {
+  [data-vr-page-tools] > [data-vr-doc-status] {
     display: none;
   }
 }
@@ -1714,11 +1710,11 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
   background: var(--chrome-hover);
 }
 /* Focus and Typewriter have no icon: their names line up with the others'. */
-[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button:not(:has(> svg)) {
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button[data-vr-tool-named] {
   padding-left: 36px;
 }
 /* The icon-only tools show their name here. */
-[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button:has(> svg)::after {
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button:not([data-vr-tool-named])::after {
   content: attr(aria-label);
 }
 /* A web page without a background of its own shows on white, as in a browser. */

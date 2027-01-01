@@ -6,6 +6,37 @@ import { DotsThree } from "@phosphor-icons/react/dist/icons/DotsThree";
 
 const MENU = '[role="toolbar"][aria-label="Markdown tools"]';
 const SOURCE = ".vr-chrome.vr-capsule-scroll";
+const OUTLINE = '[title="Jump to heading"]';
+const TABLE = '[title="Table"], [title="Row"], [title="Column"], [title="Align"]';
+
+/** Marks the editor's tools for styles/index.css, which would need costly `:has()` rules to find them. */
+function markTools(bar: Element) {
+  const marks = ["data-vr-tool-first", "data-vr-tool-group", "data-vr-tool-named"];
+  for (const mark of marks) {
+    for (const tool of bar.querySelectorAll(`[${mark}]`)) tool.removeAttribute(mark);
+  }
+  const menu = bar.querySelector(MENU);
+  bar.closest("[data-vr-dock]")?.toggleAttribute("data-vr-page-tools", menu !== null);
+  for (const tool of menu?.children ?? []) {
+    tool.toggleAttribute("data-vr-tool-named", tool.querySelector(":scope > svg") === null);
+  }
+  for (const row of bar.querySelectorAll(".vr-capsule-scroll")) {
+    // The outline button, the wrapper it sits in, and the group of source tools around that.
+    for (const outline of row.querySelectorAll(OUTLINE)) {
+      let part = outline;
+      for (; part.parentElement && part.parentElement !== row; part = part.parentElement) {
+        part.setAttribute("data-vr-tool-first", "");
+      }
+      part.setAttribute(part === outline ? "data-vr-tool-first" : "data-vr-tool-group", "");
+    }
+    if (!menu) continue;
+    for (const tool of row.querySelectorAll(TABLE)) {
+      const part = tool.parentElement === row ? tool : tool.parentElement;
+      if (part?.parentElement === row) part.setAttribute("data-vr-tool-first", "");
+    }
+  }
+}
+
 
 export function MoreTools() {
   const [open, setOpen] = useState(false);
@@ -17,12 +48,17 @@ export function MoreTools() {
     if (!bar) return;
     const measure = () => {
       const row = bar.querySelector(SOURCE);
-      row?.toggleAttribute("data-vr-overflows", row.scrollWidth > row.clientWidth + 1);
+      const overflows = row !== null && row.scrollWidth > row.clientWidth + 1;
+      bar.closest("[data-vr-dock]")?.toggleAttribute("data-vr-overflows", overflows);
     };
     const resized = new ResizeObserver(measure);
     resized.observe(bar);
-    const changed = new MutationObserver(measure);
+    const changed = new MutationObserver(() => {
+      markTools(bar);
+      measure();
+    });
     changed.observe(bar, { childList: true, subtree: true });
+    markTools(bar);
     measure();
     return () => {
       resized.disconnect();
