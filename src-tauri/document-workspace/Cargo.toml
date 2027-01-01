@@ -1,5 +1,5 @@
 [package]
-name = "rightkit-document-workspace"
+name = "viewright-document-workspace"
 version = "0.5.3"
 # Names this package for `DEP_RIGHTKIT_DOCUMENT_WORKSPACE_COMMANDS` (see build.rs).
 links = "rightkit_document_workspace"

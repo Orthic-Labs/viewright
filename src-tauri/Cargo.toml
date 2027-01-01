@@ -34,7 +34,7 @@ tauri-plugin-process = "2.4.0"
 # Recent files, pins, view state, tab session, durable settings, explorer, markdown index and assets,
 # document IO commands, and their Tauri commands, path broker and watchers (`tauri-host`).
 # The OCR it brings is OS-native only (Apple Vision / Windows.Media.Ocr): no ONNX fallback, no models.
-rightkit-document-workspace = { path = "document-workspace", features = ["docs-backend", "remote-images", "tauri-host"] }
+viewright-document-workspace = { path = "document-workspace", features = ["docs-backend", "remote-images", "tauri-host"] }
 rightkit-roots = "=0.3.7"
 # The local service behind `viewright-cli open` (src/document_host.rs).
 rightkit-agent-tools = { version = "=0.5.5", default-features = false }

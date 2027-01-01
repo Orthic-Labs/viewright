@@ -4000,43 +4000,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rightkit-document-workspace"
-version = "0.5.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d44c64c9e56d3175aa57cd5bf34746e3f05d7bbff9d2985acefb34f5fbfd3fc5"
-dependencies = [
- "base64 0.23.1",
- "dirs",
- "getrandom 0.4.3",
- "image",
- "libc",
- "regex",
- "rightkit-agent-tools",
- "rightkit-app-settings",
- "rightkit-child-process",
- "rightkit-crypto",
- "rightkit-daemon",
- "rightkit-db",
- "rightkit-docs",
- "rightkit-file-watch",
- "rightkit-fs",
- "rightkit-http",
- "rightkit-logs",
- "rightkit-ocr",
- "rightkit-pdf",
- "rightkit-roots",
- "rightkit-tauri-shell",
- "serde",
- "serde_json",
- "tauri",
- "tauri-plugin-dialog",
- "tokio",
- "url",
- "walkdir",
- "windows 0.62.2",
-]
-
-[[package]]
 name = "rightkit-file-watch"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6025,7 +5988,6 @@ dependencies = [
  "rightkit-crash",
  "rightkit-device",
  "rightkit-docs",
- "rightkit-document-workspace",
  "rightkit-logs",
  "rightkit-pdf",
  "rightkit-roots",
@@ -6037,6 +5999,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-process",
  "tauri-plugin-updater",
+ "viewright-document-workspace",
  "viewright-env",
 ]
 
@@ -6058,6 +6021,43 @@ dependencies = [
  "tauri",
  "viewright",
  "viewright-env",
+]
+
+[[package]]
+name = "viewright-document-workspace"
+version = "0.5.3"
+dependencies = [
+ "base64 0.23.1",
+ "dirs",
+ "getrandom 0.4.3",
+ "image",
+ "libc",
+ "regex",
+ "rightkit-agent-tools",
+ "rightkit-app-settings",
+ "rightkit-child-process",
+ "rightkit-crypto",
+ "rightkit-daemon",
+ "rightkit-db",
+ "rightkit-docs",
+ "rightkit-file-watch",
+ "rightkit-fs",
+ "rightkit-http",
+ "rightkit-logs",
+ "rightkit-ocr",
+ "rightkit-pdf",
+ "rightkit-roots",
+ "rightkit-tauri-shell",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin-dialog",
+ "tempfile",
+ "tokio",
+ "url",
+ "viewright-env",
+ "walkdir",
+ "windows 0.62.2",
 ]
 
 [[package]]
