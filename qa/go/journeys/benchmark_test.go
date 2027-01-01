@@ -21,6 +21,7 @@ const (
 	// builds on one machine for smaller changes.
 	benchMaxOpenP90Ms   = 3600
 	benchMaxSwitchP90Ms = 2000
+	benchMaxFreezeMs    = 2000 // a stylesheet rule once froze a long Markdown tab for 4 s
 	benchMaxTreeMiB     = 3072.0
 )
 
@@ -328,6 +329,7 @@ func TestBenchmarkManyTabsAndFormats(t *testing.T) {
 			s.Require(w.Samples >= benchSwitches*3/4, "%s: the app logged %d of %d tab clicks", w.Name, w.Samples, benchSwitches)
 			s.Require(w.AppP90 <= benchMaxSwitchP90Ms, "%s: tab click p90 %d ms, ceiling %d ms", w.Name, w.AppP90, benchMaxSwitchP90Ms)
 		}
+		s.Require(report.BlockedMaxMs <= benchMaxFreezeMs, "the page froze for %d ms, ceiling %d ms", report.BlockedMaxMs, benchMaxFreezeMs)
 		s.Require(report.LoadedTreeMiB <= benchMaxTreeMiB, "%d tabs use %.0f MiB, ceiling %.0f MiB", report.Tabs, report.LoadedTreeMiB, benchMaxTreeMiB)
 	})
 }

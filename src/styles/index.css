@@ -1576,8 +1576,10 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
 [data-vr-doc-bar]:has(.vr-capsule-scroll) > [data-vr-dock-tools] {
   flex: 1 1 auto;
 }
-/* Tools and Done alone (Word): Done stays on the tools' last row instead of taking a row itself. */
-[data-vr-doc-bar]:has(.vr-capsule-scroll):not(:has(> :not([data-vr-dock-tools], [data-vr-more-tools], [data-vr-edit-toggle]))) {
+/* Word has tools and Done alone: Done stays on the tools' last row instead of taking a row itself. Asked by
+   format, not by `:has(> :not(...))`: that fits any element, so every change in a document made the browser
+   work out the styles of the whole page again, and a long Markdown tab froze for seconds. */
+[data-vr-dock="docx"] [data-vr-doc-bar]:has(.vr-capsule-scroll) {
   flex-wrap: nowrap;
   align-items: flex-end;
 }
