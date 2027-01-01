@@ -21,7 +21,7 @@ Data rule for journeys (Adrian, OD-54): the real app on a separate test profile 
 | Types | `pnpm exec tsc --noEmit` |
 | Lint, changed files | `pnpm exec biome lint <files>` |
 | Repository rules, formatting, lockfiles | `gate preflight .` |
-| Compile, Rust lints, frontend build | `gate build . --workspace src-tauri` |
+| Compile, Rust lints, frontend build | `gate build . --workspace src-tauri --release` |
 | Version, identity and update-channel facts | `pnpm release:truth` |
 | Update route in `functions/` | `gate build . --workspace qa-go` (Go test `qa/go/functions`; needs `node`, no app, no network) |
 

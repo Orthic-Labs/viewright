@@ -9,7 +9,7 @@
   "packageManager": "pnpm@12.29.0",
   "type": "module",
   "scripts": {
-    "build": "gate build . --workspace src-tauri",
+    "build": "gate build . --workspace src-tauri --release",
     "typecheck": "tsc --noEmit && tsc -p workers/waitlist/tsconfig.json --noEmit",
     "test": "node scripts/run-vitest.mjs",
     "release:truth": "node scripts/check-release-truth.mjs"

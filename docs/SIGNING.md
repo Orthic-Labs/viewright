@@ -11,7 +11,7 @@ RightKit's Go tools own signing, notarization, packing and publication (`r2-uplo
 On each machine, for a committed revision:
 
 ```text
-gate build . --commit SHA --to package --workspace src-tauri    # builds and stores the unsigned app
+gate build . --commit SHA --to package --workspace src-tauri --release    # builds and stores the unsigned app
 right-package --app BUILT --commit SHA --out FOLDER --check right-package.json    # says whether it could start
 right-package --app BUILT --commit SHA --out FOLDER right-package.json    # signs, notarizes and packs it; uploads nothing
 ```

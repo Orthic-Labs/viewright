@@ -71,7 +71,7 @@ pnpm install --frozen-lockfile
 pnpm exec tsc --noEmit                 # types
 pnpm exec biome lint <changed files>   # lint
 gate preflight .                       # repository rules, formatting, lockfiles
-gate build . --workspace src-tauri     # Rust and frontend build
+gate build . --workspace src-tauri --release  # Rust and frontend build
 ```
 
 동작은 실제 앱을 사용자의 이용 흐름대로 조작하는 사용자 여정 테스트로 검증합니다. [docs/TESTING.md](../../docs/TESTING.md)를 참고하세요.
