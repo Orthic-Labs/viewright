@@ -1577,39 +1577,77 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
   flex: 1 1 auto;
 }
 /* Tools and Done alone (Word): Done stays on the tools' last row instead of taking a row itself. */
-[data-vr-doc-bar]:has(.vr-capsule-scroll):not(:has(> :nth-child(3))) {
+[data-vr-doc-bar]:has(.vr-capsule-scroll):not(:has(> :not([data-vr-dock-tools], [data-vr-more-tools], [data-vr-edit-toggle]))) {
   flex-wrap: nowrap;
   align-items: flex-end;
 }
-/* Markdown: one row. The less used tools are a menu behind the "…" button (MoreTools). What does not fit
-   scrolls sideways under a fade; in a table its own menus come first, so they always show. */
-[data-vr-doc-bar]:not(:has([aria-label="Markdown tools"])) > [data-vr-more-tools] {
+/* The tools load a moment after the page. The view buttons and Edit/Done keep their place meanwhile, so a
+   click meant for one of them never lands on a tool that moved under it. */
+[data-vr-dock]:has([data-vr-edit-toggle]) {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) 0;
+}
+[data-vr-edit-toggle] {
+  justify-content: center;
+  min-width: 78px;
+}
+/* Markdown: one row in all but a narrow window. What does not fit scrolls sideways under a fade. Behind the
+   "…" button (MoreTools) are the page's less used tools, as a menu, and the rest of the source tools. A
+   table's menus and the source's outline come first, so they always show. */
+[data-vr-doc-bar]:not(:has([aria-label="Markdown tools"], [data-vr-overflows])) > [data-vr-more-tools]:not([aria-expanded="true"]) {
   display: none;
 }
-[data-vr-doc-bar]:has([aria-label="Markdown tools"]) {
-  position: relative;
-  flex-wrap: nowrap;
+@media (min-width: 901px) {
+  :is([data-vr-dock="md"], [data-vr-dock="mdx"]) :is([data-vr-doc-bar], .vr-capsule, .vr-document-toolbar-main) {
+    flex-wrap: nowrap;
+  }
+  :is([data-vr-dock="md"], [data-vr-dock="mdx"]) .vr-capsule-scroll:not([data-vr-more-open]) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-right: 12px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
+  }
 }
-[data-vr-doc-bar]:has([aria-label="Markdown tools"]) :is(.vr-capsule, .vr-document-toolbar-main) {
-  flex-wrap: nowrap;
+[data-vr-doc-bar] .vr-capsule-scroll > div:has([title="Jump to heading"]) {
+  display: contents;
 }
-[data-vr-doc-bar]:has([aria-label="Markdown tools"]) .vr-capsule-scroll {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  padding-right: 12px;
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
-  mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
+[data-vr-doc-bar] .vr-capsule-scroll [title="Jump to heading"],
+[data-vr-doc-bar] .vr-capsule-scroll > div > :has(> [title="Jump to heading"]) {
+  order: -1;
 }
 [data-vr-doc-bar]:has([aria-label="Markdown tools"])
   .vr-capsule-scroll
   > :is([title="Table"], [title="Row"], [title="Column"], [title="Align"], :has(> :is([title="Table"], [title="Row"], [title="Column"], [title="Align"]))) {
   order: -1;
 }
+/* Page and source side by side: the page's tools are the bar, the source's are a panel beside the menu. */
+[data-vr-doc-bar]:has([aria-label="Markdown tools"]) .vr-chrome.vr-capsule-scroll:not([data-vr-more-open]) {
+  display: none;
+}
+[data-vr-doc-bar]:has([aria-label="Markdown tools"]) .vr-chrome.vr-capsule-scroll[data-vr-more-open] {
+  position: absolute;
+  right: 150px;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: min(520px, 60vw);
+  padding: 6px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+}
 /* In a narrow window the tools need the room of the word count and the autosave switch. */
 @media (max-width: 1180px) {
   [data-vr-dock]:has([aria-label="Markdown tools"]) > [data-vr-doc-status] {
     display: none;
   }
+}
+/* Small enough to stay on the tools' row instead of taking one of its own. */
+[data-vr-doc-bar] [title$="is experimental"] {
+  margin-inline: 2px;
+  padding-inline: 5px;
+  font-size: 9.5px;
+  letter-spacing: 0;
 }
 /* A menu button is told by its arrow; its outline lay right beside a divider and read as two lines. */
 [data-vr-doc-bar] .vr-capsule-scroll [aria-haspopup] {

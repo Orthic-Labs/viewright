@@ -116,6 +116,39 @@ reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownBarKeepsOneRowWithTheRestInAMenu" }
 
 [[journey]]
+id = "TestBarButtonsStayPutWhileToolsComeAndGo"
+title = "TestBarButtonsStayPutWhileToolsComeAndGo"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestBarButtonsStayPutWhileToolsComeAndGo" }
+
+[[journey]]
+id = "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest"
+title = "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest" }
+
+[[journey]]
+id = "TestWordDoneSitsBesideTheTools"
+title = "TestWordDoneSitsBesideTheTools"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestWordDoneSitsBesideTheTools" }
+
+[[journey]]
 id = "TestRegexFindWorksInTheInteractiveHTMLPreview"
 title = "TestRegexFindWorksInTheInteractiveHTMLPreview"
 platforms = ["macos", "windows"]
@@ -889,6 +922,9 @@ members = [
   "TestUnsavedTextEditIsRestoredAfterRelaunch",
   "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape",
   "TestMarkdownBarKeepsOneRowWithTheRestInAMenu",
+  "TestBarButtonsStayPutWhileToolsComeAndGo",
+  "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest",
+  "TestWordDoneSitsBesideTheTools",
   "TestRegexFindWorksInTheInteractiveHTMLPreview",
   "TestFormatsOpenEditAndSaveInTheRealApp",
   "TestAConditionThatNeverComesTrueFailsTheJourney",
