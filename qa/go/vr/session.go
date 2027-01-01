@@ -240,6 +240,8 @@ func (s *Session) ResetWorkspace() {
 		m, err := s.Find("[data-vr-tab-path]")
 		return err == nil && len(m) == 0
 	}
+	// The reload maximizes the window, as a start does; Width and Height must match what the page has.
+	defer func() { s.SetViewport(s.options.Width, s.options.Height) }()
 	s.resetOnce()
 	if s.Within(10*time.Second, noTabs) {
 		return
