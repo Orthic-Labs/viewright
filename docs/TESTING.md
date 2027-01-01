@@ -12,7 +12,7 @@ Test no mocks and no implementation details. Unit tests alone never prove that a
 
 No dev or test-mode code keyed on build profile: no `cfg(debug_assertions)`, no `import.meta.env.DEV`/`MODE`, no browser-QA build flag, no `bench-native` feature. Journeys run against `viewright-dev`, which is never shipped.
 
-Data rule for journeys (Adrian, 2026-11-03, GC-A10): they run on real data. `right-ctl qa` copies the app's data folder before each journey and puts it back after it. No fixture databases, seeded keys, isolated keychain, in-memory credential store or dummy data. The app does not start without that copy. Made-up data belongs only in unit and integration tests.
+Data rule for journeys (Adrian, OD-54): the real app on a separate test profile with made-up data, never your own data. Each run makes a new empty profile (`VIEWRIGHT_QA_RUN`) and the installed app's files are compared before and after. A copy of real data needs Adrian's request for that run.
 
 ## Checks
 
@@ -29,14 +29,15 @@ Data rule for journeys (Adrian, 2026-11-03, GC-A10): they run on real data. `rig
 
 ## Journeys
 
-A journey drives the real app and checks what a person would see, or the bytes on disk. The steps are in [`qa/journeys/`](qa/journeys). The 65 Go tests in [`qa/go/journeys`](../qa/go/journeys) run them, one file per page with the same name; the Rust tests they replaced are gone. None has been run yet. Results go in [`qa/ACCEPTANCE.md`](qa/ACCEPTANCE.md), nowhere else.
+A journey drives the real app and checks what a person would see, or the bytes on disk. The steps are in [`qa/journeys/`](qa/journeys). The Go tests in [`qa/go/journeys`](../qa/go/journeys) run them; `journeys.toml` declares each one. Results go in [`qa/ACCEPTANCE.md`](qa/ACCEPTANCE.md), nowhere else.
 
 Four pages have no Go test and are done by hand: `markdown-untouched`, `pdf-redact`, `pdf-tools` and `windows-print`.
 
 How a run works:
 
-- The journeys drive `viewright-dev`, the app's own test entry: the real app plus the control service, never packaged or shipped. `right-ctl qa` starts it hidden, copies the app's data first and puts it back at the end, so one journey runs at a time on a computer. The door takes no page script; what it does not answer, `viewright-dev`'s own commands do.
-- A plain `go test` skips every journey. A run that wants them sets `VIEWRIGHT_QA_JOURNEYS=1`, `VIEWRIGHT_QA_BIN` (`viewright-dev`), `VIEWRIGHT_QA_RIGHT_CTL` (`right-ctl`) and `VIEWRIGHT_QA_EVIDENCE` (a folder for screenshots), all absolute paths.
+- The journeys drive `viewright-dev`, the app's own test entry: the real app plus the control service, never packaged or shipped. `right-ctl qa` starts it hidden on the run's own empty profile, so the installed ViewRight can stay open. The door takes no page script; what it does not answer, `viewright-dev`'s own commands do.
+- Journeys run only through RightKit's `qa-journeys`, on the programs Gate stored for the commit: `qa-journeys check`, `run`, then `verify` (RightKit `docs/RUNNING-JOURNEYS.md`). Starting the test program directly gives no receipt and does not count. Set `VIEWRIGHT_QA_JOURNEYS=1`; without it every journey skips itself.
+- `hidden` is every journey except the five in the `clipboard` batch, which replace the real clipboard: run those with `VIEWRIGHT_QA_CLIPBOARD=1`, on a machine nobody is using.
 - `gate build . --workspace qa-go` compiles and vets them; it runs none.
 - Credentials cannot be copied and put back yet ([rightkit#1552](https://github.com/bogusyogi/rightkit/issues/1552)).
 - [`qa/README.md`](qa/README.md) says how to run a page by hand ([#393](https://github.com/Orthic-Labs/viewright/issues/393)).
@@ -51,7 +52,7 @@ How a run works:
 
 ## Checks the Go journeys cannot make yet
 
-The journeys in `qa/go/journeys` replace the Rust journeys one for one: 65 of 65 are written and compile, none has been run yet. A plain `go test` skips them all: a run that wants them sets `VIEWRIGHT_QA_JOURNEYS=1`. They drive `viewright-dev` through `right-ctl qa`, which takes no page script. Two checks from the removed Rust journeys are still not made. No test makes them now.
+The journeys drive `viewright-dev` through `right-ctl qa`, which takes no page script. Two checks from the removed Rust journeys are still not made. No test makes them now.
 
 | Go test | Check not made | Why | Removed Rust test that made it |
 |---|---|---|---|

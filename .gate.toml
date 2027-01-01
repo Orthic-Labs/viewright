@@ -22,6 +22,11 @@ ditto "$CARGO_TARGET_DIR/$T/release/bundle/macos/ViewRight.app" "$GATE_TARGET_DI
 
 [workspace.viewright-dev]
 clear_tauri_bundle = true
+# Gate's own command, written out so that the program is stored: `qa-journeys` runs the stored one, no other.
+build = [
+  { systems = ["macos"], cmd = "TAURI_CONFIG='{\"bundle\":{\"externalBin\":null,\"resources\":null}}' cargo build -p viewright-dev --locked --release", outputs = ["release/viewright-dev"] },
+  { systems = ["windows"], cmd = "set TAURI_CONFIG={\"bundle\":{\"externalBin\":null,\"resources\":null}}&& cargo build -p viewright-dev --locked --release", outputs = ["release/viewright-dev.exe"] },
+]
 
 # The Go journeys are compiled and vetted here. They run outside gate, against viewright-dev.
 # `functions` and `fixture` are plain tests: no app, no network; `functions` needs node and

@@ -45,8 +45,10 @@ title = "TestDocxCopyAsMarkdownReachesTheClipboard"
 platforms = ["macos", "windows"]
 surface = "dev"
 tier = "fast"
-class = "external"
+class = "core"
 tokens = ["clipboard"]
+batch = "clipboard"
+reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestDocxCopyAsMarkdownReachesTheClipboard" }
 
 [[journey]]
@@ -341,8 +343,10 @@ title = "TestHTMLBlockDraftCopyStillCopies"
 platforms = ["macos", "windows"]
 surface = "dev"
 tier = "fast"
-class = "external"
+class = "core"
 tokens = ["clipboard"]
+batch = "clipboard"
+reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLBlockDraftCopyStillCopies" }
 
 [[journey]]
@@ -516,8 +520,10 @@ title = "TestMarkdownNewlinePasteAndUndoInALargeDocument"
 platforms = ["macos", "windows"]
 surface = "dev"
 tier = "fast"
-class = "external"
+class = "core"
 tokens = ["clipboard"]
+batch = "clipboard"
+reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownNewlinePasteAndUndoInALargeDocument" }
 
 [[journey]]
@@ -746,8 +752,10 @@ title = "TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard"
 platforms = ["macos", "windows"]
 surface = "dev"
 tier = "fast"
-class = "external"
+class = "core"
 tokens = ["clipboard"]
+batch = "clipboard"
+reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard" }
 
 [[journey]]
@@ -921,8 +929,10 @@ title = "TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard"
 platforms = ["macos", "windows"]
 surface = "dev"
 tier = "fast"
-class = "external"
+class = "core"
 tokens = ["clipboard"]
+batch = "clipboard"
+reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard" }
 
 [[journey]]

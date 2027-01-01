@@ -74,8 +74,8 @@ func TestManifestMatchesAllJourneys(t *testing.T) {
 		}
 		seen[name] = true
 		if clipboard {
-			if !strings.Contains(entry, "tokens = [\"clipboard\"]") || strings.Contains(entry, "batch =") {
-				t.Errorf("%s must require clipboard consent outside the hidden batch", name)
+			if !strings.Contains(entry, "tokens = [\"clipboard\"]") || !strings.Contains(entry, "batch = \"clipboard\"") || !strings.Contains(entry, "reset = \"verified\"") {
+				t.Errorf("%s must be in the clipboard batch, with its token and a verified reset", name)
 			}
 		} else if !strings.Contains(entry, "batch = \"hidden\"") || !strings.Contains(entry, "reset = \"verified\"") {
 			t.Errorf("%s lacks a verified hidden reset", name)
