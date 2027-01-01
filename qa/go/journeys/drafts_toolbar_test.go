@@ -430,6 +430,22 @@ func TestSourceBarKeepsOneRowAndShowsTheRestOnRequest(t *testing.T) {
 	})
 }
 
+// TestBarIsCentredUnderAPage: the bar with a web page's address was pushed against the right edge.
+func TestBarIsCentredUnderAPage(t *testing.T) {
+	vr.Run(t, vr.Options{Width: 1900, Height: 1000}, func(s *vr.Session) {
+		centred := func() bool {
+			dock, bar := s.One("[data-vr-dock]").Box, s.One("[data-vr-doc-bar]").Box
+			return math.Abs((bar.X-dock.X)-(dock.X+dock.Width-bar.X-bar.Width)) <= 2
+		}
+		htmlPreviewOpen(s, map[string][]byte{"page.html": []byte(htmlPreviewOtherHTML)})
+		s.WaitFor(`[data-vr-doc-bar] [data-vr-dock-tools] button`, "visible", 20*time.Second)
+		s.Eventually("the address bar is centred", 10*time.Second, centred)
+		s.OpenFile(s.Write("docs/note.txt", []byte("one line\n")))
+		s.WaitFor("[data-vr-edit-toggle]", "visible", 20*time.Second)
+		s.Eventually("a text file's bar is centred", 10*time.Second, centred)
+	})
+}
+
 // TestWordDoneSitsBesideTheTools: Done took a row of its own under Word's tools.
 func TestWordDoneSitsBesideTheTools(t *testing.T) {
 	vr.Run(t, vr.Options{}, func(s *vr.Session) {

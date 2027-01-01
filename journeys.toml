@@ -127,6 +127,17 @@ reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestBarButtonsStayPutWhileToolsComeAndGo" }
 
 [[journey]]
+id = "TestBarIsCentredUnderAPage"
+title = "TestBarIsCentredUnderAPage"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestBarIsCentredUnderAPage" }
+
+[[journey]]
 id = "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest"
 title = "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest"
 platforms = ["macos", "windows"]
@@ -377,6 +388,17 @@ class = "core"
 batch = "hidden"
 reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLBlockEditsUndoAndRedoReachTheFile" }
+
+[[journey]]
+id = "TestHTMLDoubleClickEditsWhileScriptsRun"
+title = "TestHTMLDoubleClickEditsWhileScriptsRun"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestHTMLDoubleClickEditsWhileScriptsRun" }
 
 [[journey]]
 id = "TestImageControlsShowAFocusRingByKeyboard"
@@ -923,6 +945,7 @@ members = [
   "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape",
   "TestMarkdownBarKeepsOneRowWithTheRestInAMenu",
   "TestBarButtonsStayPutWhileToolsComeAndGo",
+  "TestBarIsCentredUnderAPage",
   "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest",
   "TestWordDoneSitsBesideTheTools",
   "TestRegexFindWorksInTheInteractiveHTMLPreview",
@@ -945,6 +968,7 @@ members = [
   "TestHTMLListInsertKeepsTheRestOfTheFile",
   "TestHTMLImageReplaceChangesOnlyTheSrc",
   "TestHTMLBlockEditsUndoAndRedoReachTheFile",
+  "TestHTMLDoubleClickEditsWhileScriptsRun",
   "TestImageControlsShowAFocusRingByKeyboard",
   "TestImageToolPanelsShowAFocusRingByKeyboard",
   "TestImageBrightnessSaveAndReopen",

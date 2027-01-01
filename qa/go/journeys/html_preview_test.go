@@ -350,3 +350,32 @@ func TestHTMLRelativeAssetsResolveInSafeFrame(t *testing.T) {
 		s.Unchanged(page, []byte(htmlPreviewAssetHTML))
 	})
 }
+
+// TestHTMLDoubleClickEditsWhileScriptsRun: a page opens with scripts on, and a double-click on its text
+// edits it. A page with its own Content-Security-Policy ignored the double-click without a word.
+func TestHTMLDoubleClickEditsWhileScriptsRun(t *testing.T) {
+	const body = `<style>body{margin:0}#para{margin:0;font:40px/80px sans-serif}</style></head><body><p id="para">Draft target paragraph</p></body></html>`
+	const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`
+	vr.Run(t, vr.Options{}, func(s *vr.Session) {
+		for _, head := range []string{"", policy} {
+			s.ResetWorkspace()
+			page := htmlPreviewOpen(s, map[string][]byte{"page.html": []byte("<!doctype html><html><head>" + head + body)})
+			s.StartEditing()
+			opened := false
+			for range 3 {
+				// The page is a closed frame to the tester, so the click goes by place: the first line's first word.
+				frame := s.One(htmlPreviewInteractiveFrame).Box
+				s.ClickAt(frame.X+40, frame.Y+40, 2)
+				if opened = s.Within(8*time.Second, func() bool { return s.Exists(htmlPreviewDraft) }); opened {
+					break
+				}
+			}
+			s.Require(opened, "a double-click opens the text for editing (own policy %q)", head)
+			s.Type(htmlPreviewEditMarker)
+			s.Key(vr.Mod() + "+s")
+			text, ok := htmlPreviewWaitDisk(s, page, htmlPreviewEditMarker, 30*time.Second)
+			s.Require(ok, "the typed text reaches the file (own policy %q)", head)
+			s.Require(strings.Contains(text, head), "the page's own policy is kept: %s", text)
+		}
+	})
+}

@@ -1581,9 +1581,9 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
   flex-wrap: nowrap;
   align-items: flex-end;
 }
-/* The tools load a moment after the page. The view buttons and Edit/Done keep their place meanwhile, so a
-   click meant for one of them never lands on a tool that moved under it. */
-[data-vr-dock]:has([data-vr-edit-toggle]) {
+/* Markdown's tools load a moment after the page. Source and Edit/Done keep their place meanwhile, so a
+   click meant for one of them never lands on a tool that moved under it. Other formats stay centred. */
+:is([data-vr-dock="md"], [data-vr-dock="mdx"]):has([data-vr-edit-toggle]) {
   grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) 0;
 }
 [data-vr-edit-toggle] {
