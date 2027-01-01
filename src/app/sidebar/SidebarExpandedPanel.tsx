@@ -99,7 +99,7 @@ export function SidebarExpandedPanel({
       <div
         data-vr-sidebar-titlebar
         data-tauri-drag-region
-        className="relative flex h-[52px] items-center justify-end gap-1 px-3"
+        className="relative flex h-(--rk-titlebar-height) items-center justify-end gap-1 px-3"
       >
         {titlebarSlot && <div className="mr-auto flex min-w-0 items-center">{titlebarSlot}</div>}
         <IconButton
@@ -188,7 +188,7 @@ export function SidebarExpandedPanel({
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             onKeyDown={onSearchKeyDown}
-            className="min-w-0 flex-1 bg-transparent py-1.5 font-sans text-xs text-paper placeholder:text-muted focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-copper-hi"
+            className="min-w-0 flex-1 bg-transparent py-1.5 font-sans text-xs text-paper placeholder:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-(--rk-focus)"
           />
           <IconButton
             label="Close document search"

@@ -45,7 +45,7 @@ export function SidebarRail({
       style={{ width: RAIL_WIDTH }}
     >
       {/* Titlebar band: the native traffic lights sit here on macOS; it stays a drag region. */}
-      <div data-tauri-drag-region className="flex h-[52px] w-full shrink-0 items-center justify-center">
+      <div data-tauri-drag-region className="flex h-(--rk-titlebar-height) w-full shrink-0 items-center justify-center">
         {titlebarSlot}
       </div>
       <div className="flex flex-col items-center gap-1">

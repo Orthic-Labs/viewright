@@ -86,9 +86,9 @@
   width: 200px;
   /* A tab always shows its name; past that the strip scrolls. */
   min-width: 128px;
-  height: 36px;
-  /* Level with the open tab's name and the icons beside it. */
-  margin-bottom: 8px;
+  height: 32px;
+  /* Level with the open tab's name and the icons beside it: the middle of the 40px bar. */
+  margin-bottom: 4px;
   /* Narrow tabs hide their name, dirty dot and close (mockup container query). */
   container: tab / inline-size;
   display: flex;
@@ -122,7 +122,7 @@
   font-weight: 550;
   z-index: 36;
   /* Nearly the whole row, so its name is centred in the tab and level with the rest of the row. */
-  height: 49px;
+  height: 37px;
   margin-bottom: 0;
   padding-bottom: 3px;
   min-width: 150px;
@@ -141,16 +141,16 @@
   }
 }
 .vr-tab:focus-visible {
-  outline: 2px solid var(--copper);
-  outline-offset: -5px;
+  outline: var(--rk-focus-width, 1px) solid var(--rk-focus);
+  outline-offset: -2px;
 }
 .vr-tab-dragging {
   opacity: 0.55;
   transform: scale(0.99);
 }
 
-/* The file type: a coloured strip filling the tab's left edge from top to bottom, with the letters
-   running up it. FileTypeIcon sets its size inline, hence the !important. */
+/* The file type: a coloured strip filling the tab's left edge from top to bottom, with upright letters
+   one under another. FileTypeIcon sets its size inline, hence the !important. */
 .vr-tab-ficon {
   position: absolute;
   inset: 0 auto 0 0;
@@ -158,17 +158,30 @@
   overflow: hidden;
   border-radius: 10px 0 0 10px;
 }
+/* Inside the active tab's 1px outline, with the corner that fits in its 12px one. It ends as on the other
+   tabs, above the page, so the page's edge does not cut it. */
 .vr-tab-active .vr-tab-ficon {
-  border-radius: 12px 0 0 0;
+  inset: 1px auto 4px 1px;
+  width: 16px;
+  border-radius: 11px 0 0 10px;
 }
+/* A text column one letter wide. Vertical writing (writing-mode) would be simpler, but WebKit on macOS 27
+   paints no letters for it with these styles. */
 .vr-tab-ficon > * {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
   width: 100% !important;
   height: 100% !important;
+  padding: 0 calc((100% - 1.4ch) / 2);
   border-radius: 0 !important;
-  font-size: 11px !important;
+  /* Four letters (DOCX, HTML) fit the height of a tab. */
+  font-size: 8px !important;
+  line-height: 7.25px !important;
   letter-spacing: 0 !important;
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
+  white-space: normal !important;
+  word-break: break-all;
+  text-align: center;
 }
 
 /* The name fades at its right edge (mask), never ellipsis — the fade leaves room for

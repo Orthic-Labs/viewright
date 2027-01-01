@@ -180,6 +180,16 @@ jobs:
             ./right-ctl qa close --app viewright
           EOF
 
+      # Windows gives the front to any program when nobody holds it, and the tester ends a hidden app that is
+      # in front. On a person's desk something always is, so the runner gets an ordinary window too.
+      - name: Put an ordinary window in front (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $window = Start-Process notepad -PassThru
+          $shell = New-Object -ComObject WScript.Shell
+          for ($i = 0; $i -lt 40 -and -not $shell.AppActivate($window.Id); $i++) { Start-Sleep -Milliseconds 250 }
+          Get-Process notepad | Select-Object Id, MainWindowTitle
       - name: Run Go E2E journeys and RSS memory soak against viewright-dev
         id: journeys
         env:
@@ -192,10 +202,6 @@ jobs:
           args=(-test.v -test.timeout 0)
           if [ -n "$JOURNEYS_FILTER" ]; then
             args+=(-test.run "$JOURNEYS_FILTER")
-          elif [ "$SYSTEM" = "mac" ]; then
-            # Headless macos-26 runners have no key-window AppKit responder, so hidden-window Cmd+C/Cmd+V
-            # Edit shortcuts do not transfer to NSPasteboard (reported as NOT RUN in step summary; requires local Mac run).
-            args+=(-test.skip '^(TestHTMLBlockDraftCopyStillCopies|TestMarkdownNewlinePasteAndUndoInALargeDocument)$')
           fi
           set +e
           "$JOURNEYS_BIN" "${args[@]}" 2>&1 | tee "$EVIDENCE_POSIX/journeys.log"
@@ -232,9 +238,6 @@ jobs:
             echo "- **Downloadable dev binary artifact:** \`viewright-dev-$SYSTEM\` (unsigned, workflow artifact only, never published to Releases)"
             echo ""
             echo "### Not Run on GitHub CI Runner"
-            if [ "$SYSTEM" = "mac" ]; then
-              echo "- macOS hidden-window Cmd+C/Cmd+V clipboard journeys (\`TestHTMLBlockDraftCopyStillCopies\`, \`TestMarkdownNewlinePasteAndUndoInALargeDocument\`): **NOT RUN** (AppKit requires a key window for Edit menu shortcuts; requires local Mac run)"
-            fi
             echo "- macOS TCC permission prompts: **NOT RUN** (requires local Mac run)"
             echo "- Real hardware GPU/Metal/Direct3D compositing: **NOT RUN** (requires local Mac & Dell run)"
             echo "- Paste to external apps & printing on paper: **NOT RUN** (requires local Mac & Dell run)"

@@ -24,7 +24,6 @@
   --rk-accent: var(--copper);
   --rk-accent-ink: var(--ink);
   --rk-accent-soft: rgb(var(--copper-rgb) / 0.14);
-  --rk-focus: rgb(var(--copper-rgb) / 0.4);
   --rk-bad: var(--danger-hi);
   --rk-danger: var(--danger-hi);
   --rk-bad-soft: rgb(var(--danger-rgb) / 0.12);

@@ -179,7 +179,9 @@ func imageSaveFocusBlur(s *vr.Session) {
 	inHost := func(x, y float64) bool {
 		return x >= host.X && x < host.X+host.Width && y >= host.Y && y < host.Y+host.Height
 	}
-	for _, p := range [][2]float64{{4, 4}, {s.Width - 4, s.Height - 4}, {4, s.Height - 4}, {s.Width - 4, 4}} {
+	// Not the top corners: they are the title bar, where a press starts a move of the native window and
+	// can bring the hidden app to the front.
+	for _, p := range [][2]float64{{4, s.Height - 4}, {s.Width - 4, s.Height - 4}} {
 		if inHost(p[0], p[1]) {
 			continue
 		}
@@ -208,8 +210,9 @@ func imageSaveFocusReach(s *vr.Session) {
 	s.T.Fatal("reach the image viewer by Tab: focus never entered the image viewer in 120 Tab presses")
 }
 
-// imageSaveFocusRing checks that the focused stop holds keyboard focus and shows the copper ring:
-// a box-shadow in --copper (light: 36, 111, 96; dark: 146, 217, 200) with a 2px spread.
+// imageSaveFocusRing checks that the focused stop holds keyboard focus and shows the shared
+// light ring: a 1px box-shadow in the accent at 35% (light: 36, 111, 96) or 50% (dark: 146, 217, 200).
+// The browser reports a mixed colour as parts of one: 36/255 is 0.1411, 146/255 is 0.5725.
 // On macOS, hidden rightkit-control windows never activate the app (!NSWindow.isKeyWindow), so
 // WKWebView suppresses :focus-visible even though real Tab focus lands on the element; when
 // :focus-visible is suppressed on darwin, verify focus alone and let Windows WebView2 (plus
@@ -229,10 +232,11 @@ func imageSaveFocusRing(s *vr.Session, what string, stop imageSaveFocusStop) {
 		if runtime.GOOS == "darwin" && !fv {
 			return true
 		}
-		hasCopper := strings.Contains(shadow, "36, 111, 96") || strings.Contains(shadow, "146, 217, 200")
-		return fv && hasCopper && strings.Contains(shadow, "2px")
+		light := strings.Contains(shadow, "0.1411") && strings.Contains(shadow, "/ 0.35)")
+		dark := strings.Contains(shadow, "0.5725") && strings.Contains(shadow, "/ 0.5)")
+		return fv && (light || dark) && strings.Contains(shadow, " 1px")
 	})
-	s.Require(ok, "%s: focus ring on %s: no copper focus ring (focused=%v focusVisible=%v shadow=%q)", what, stop.Label, lastFocused, lastVisible, lastShadow)
+	s.Require(ok, "%s: focus ring on %s: no shared focus ring (focused=%v focusVisible=%v shadow=%q)", what, stop.Label, lastFocused, lastVisible, lastShadow)
 }
 
 // imageSaveFocusWalk walks every tab stop of the viewer in order by keyboard, checks the focus ring

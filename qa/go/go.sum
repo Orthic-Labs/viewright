@@ -1,7 +1,5 @@
-github.com/bogusyogi/rightkit/qa/go v0.0.0-20261229132653-cc31bc7bbbba h1:tphaAYCizTr74MSJXtF/rV5xsW9EkBJlJfc/2VeF98g=
-github.com/bogusyogi/rightkit/qa/go v0.0.0-20261229132653-cc31bc7bbbba/go.mod h1:U4djjaw75Pcv7JK2QmEYpRphfjsJXrwgSEhy5L2q02g=
-github.com/bogusyogi/rightkit/qa/go v0.1.3 h1:sSzhIhAgZZVsQVs0KYl2cZ/2yfB0C+WccDwpDaqxcZw=
-github.com/bogusyogi/rightkit/qa/go v0.1.3/go.mod h1:U4djjaw75Pcv7JK2QmEYpRphfjsJXrwgSEhy5L2q02g=
+github.com/bogusyogi/rightkit/qa/go v0.1.6 h1:hwnXMvSH0PDc0q3RO5l7GYDHMbVYivpkgvr1JPnqvUw=
+github.com/bogusyogi/rightkit/qa/go v0.1.6/go.mod h1:U4djjaw75Pcv7JK2QmEYpRphfjsJXrwgSEhy5L2q02g=
 github.com/ledongthuc/pdf v0.0.0-20261209143936-5d80f2d4399e h1:nXvnmJNcm60iz4emU8LX9U/iZKLKoRaq0sLpwRda0nE=
 github.com/ledongthuc/pdf v0.0.0-20261209143936-5d80f2d4399e/go.mod h1:GW53H3KZb8WPKruA/spT54n8bX+OsxTseeOomsB3/GU=
 golang.org/x/text v0.34.0 h1:oL/Qq0Kdaqxa1KbNeMKwQq0reLCCaFtqu2eNuSeNHbk=

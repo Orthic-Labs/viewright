@@ -65,7 +65,7 @@ function AppearancePopover({
 
   return (
     <>
-      <div ref={scrimRef} className="no-print fixed inset-0 z-[55]" aria-hidden />
+      <div ref={scrimRef} className="rk-clear-caption no-print fixed inset-0 z-[55]" aria-hidden />
       <div
         ref={panelRef}
         id="vr-aa-popover"

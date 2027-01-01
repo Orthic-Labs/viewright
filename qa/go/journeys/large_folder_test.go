@@ -35,6 +35,8 @@ type largeFolderReport struct {
 type slowFrame struct {
 	StartTime           float64           `json:"startTime"`
 	Duration            float64           `json:"duration"`
+	BlockingDuration    float64           `json:"blockingDuration"` // the page was busy; the rest is waiting to be drawn
+	RenderStart         float64           `json:"renderStart"`
 	StyleAndLayoutStart float64           `json:"styleAndLayoutStart"`
 	Scripts             []slowFrameScript `json:"scripts"`
 }

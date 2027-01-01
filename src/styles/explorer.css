@@ -42,7 +42,7 @@
 }
 .vr-x-sec-h:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--copper);
+  box-shadow: 0 0 0 var(--rk-focus-width, 1px) var(--rk-focus);
 }
 .vr-x-sec-caret {
   flex: none;
@@ -103,7 +103,7 @@
 }
 .vr-x-row:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--copper);
+  box-shadow: 0 0 0 var(--rk-focus-width, 1px) var(--rk-focus);
 }
 /* Unsupported files: real path but no broker grant — dimmed, inert. */
 .vr-x-row.vr-x-dim {
@@ -169,7 +169,7 @@
 }
 .vr-x-dots:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--copper);
+  box-shadow: 0 0 0 var(--rk-focus-width, 1px) var(--rk-focus);
 }
 
 /* ── Quiet lines (empty sections/folders, notes, truncation, "show more") ─── */
@@ -202,7 +202,7 @@
 }
 .vr-x-more:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--copper);
+  box-shadow: 0 0 0 var(--rk-focus-width, 1px) var(--rk-focus);
 }
 
 /* ── Search field at the top of the sidebar (mockup .find) ─────────────────── */
@@ -230,7 +230,7 @@
 }
 .vr-sidebar-shell .vr-x-find:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--copper);
+  box-shadow: 0 0 0 var(--rk-focus-width, 1px) var(--rk-focus);
 }
 
 /* ── Collapsed rail: selected item is a rounded --pick square (mockup .rail .ico.on) ── */

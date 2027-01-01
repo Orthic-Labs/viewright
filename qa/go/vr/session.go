@@ -210,7 +210,11 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 		}
 		// The reset was read back above: tell the suite, so the batch may reuse the data.
 		if failedBeforeReset {
-			s.app.RecoveryVerified()
+			// Only Gate's managed runner keeps this record. Without it, as in CI, the call fails the
+			// cleanup, and one failed journey blocked every later one.
+			if os.Getenv("RIGHTKIT_JOURNEY_SESSION_FILE") != "" {
+				s.app.RecoveryVerified()
+			}
 		} else {
 			s.app.BaselineVerified()
 		}
@@ -228,12 +232,32 @@ func Run(t *testing.T, options Options, journey func(*Session)) {
 }
 
 // ResetWorkspace clears the workspace store, settings and browser storage and reloads `/` in place.
+// A save of the open tabs that the page sent just before the reset can land after the clearing, and the
+// reloaded page then opens them again. The next reset has nothing in flight, so a second one is allowed.
 func (s *Session) ResetWorkspace() {
 	s.T.Helper()
-	s.Eventually("viewright.reset_workspace", 30*time.Second, func() bool {
-		_, err := s.app.Command("command", "viewright.reset_workspace")
+	noTabs := func() bool {
+		m, err := s.Find("[data-vr-tab-path]")
+		return err == nil && len(m) == 0
+	}
+	s.resetOnce()
+	if s.Within(10*time.Second, noTabs) {
+		return
+	}
+	s.T.Log("a document tab came back after the reset; resetting once more")
+	s.resetOnce()
+	s.Eventually("reset leaves no open document tabs", 30*time.Second, noTabs)
+}
+
+func (s *Session) resetOnce() {
+	s.T.Helper()
+	var err error
+	if !s.Within(30*time.Second, func() bool {
+		_, err = s.app.Command("command", "viewright.reset_workspace")
 		return err == nil
-	})
+	}) {
+		s.T.Fatalf("not within 30s: viewright.reset_workspace: %v", err)
+	}
 	s.Eventually("reloaded after viewright.reset_workspace", 30*time.Second, func() bool {
 		if m, err := s.Find(`html[data-vr-resetting="1"]`); err != nil || len(m) > 0 {
 			return false
@@ -244,28 +268,31 @@ func (s *Session) ResetWorkspace() {
 		m, err := s.Find(Workspace)
 		return err == nil && len(m) > 0
 	})
-	s.Eventually("reset leaves no open document tabs", 30*time.Second, func() bool {
-		m, err := s.Find("[data-vr-tab-path]")
-		return err == nil && len(m) == 0
-	})
 }
 
 // VerifyClosedFiles checks the scratch files before deletion.
 func (s *Session) VerifyClosedFiles() {
 	s.T.Helper()
+	var files []string
 	err := filepath.WalkDir(s.Dir, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if entry.Type()&os.ModeSymlink != 0 {
-			return fmt.Errorf("scratch contains a symlink")
+		// A link, made by a journey about folder loops, is neither walked nor followed by the removal; on
+		// Windows it is a junction, which is irregular.
+		if entry.Type().IsRegular() {
+			files = append(files, path)
 		}
-		// A Windows junction is irregular: neither a folder nor a file that can be opened.
-		if entry.IsDir() || entry.Type()&os.ModeIrregular != 0 {
-			return nil
-		}
-		return fileClosed(path)
+		return nil
 	})
+	if err == nil {
+		// The app still runs, so it or the system's indexer may be reading a file for a moment. A handle
+		// that stays open still fails.
+		s.Within(15*time.Second, func() bool {
+			err = filesClosed(files)
+			return err == nil
+		})
+	}
 	if err != nil {
 		s.T.Fatalf("scratch file handles were not verified closed: %v", err)
 	}

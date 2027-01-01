@@ -7,6 +7,7 @@ import type { LoadedDocument } from "@rightkit/document-core/documents/types";
 import { contentPlaneState, tabDomId, shortcutHint } from "@rightkit/document-workspace";
 import { DocStatus } from "./shell/DocStatus";
 import { DocumentTools } from "./shell/DocumentTools";
+import { MoreTools } from "./shell/MoreTools";
 import { InfoInspector } from "./shell/InfoInspector";
 import { StartPage } from "./shell/StartPage";
 import { OpeningProgress } from "./OpeningProgress";
@@ -143,6 +144,7 @@ export function DocumentPane(p: DocumentPaneProps) {
             />
             <div data-vr-doc-bar>
               <div ref={p.setDocBarSlot} data-vr-dock-tools />
+              <MoreTools />
               {p.modeSlot}
               <DocumentTools doc={active} view={p.view} />
               {p.activeEditable && (

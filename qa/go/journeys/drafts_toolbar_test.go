@@ -3,6 +3,7 @@ package journeys
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -343,5 +344,104 @@ func TestToolbarPopoversOpenInTheViewportAndCloseWithEscape(t *testing.T) {
 			}
 			s.Require(closed, "%s: Escape closes the popover: still open", name)
 		}
+	})
+}
+
+// TestMarkdownBarKeepsOneRowWithTheRestInAMenu: the bar under a Markdown page used to break into two rows
+// in an ordinary window. Its less used tools are behind "More tools", with their names.
+func TestMarkdownBarKeepsOneRowWithTheRestInAMenu(t *testing.T) {
+	vr.Run(t, vr.Options{}, func(s *vr.Session) {
+		const (
+			more  = `[data-vr-doc-bar] button[aria-label="More tools"]`
+			group = `[data-vr-doc-bar] [role="toolbar"][aria-label="Markdown tools"]`
+			table = `[data-vr-content-plane] td`
+		)
+		draftsToolbarStart(s, "bar.md", "# Bar\n\nText.\n\n| A | B |\n|---|---|\n| one | two |\n")
+		oneRow := func(when string) {
+			bar := s.One("[data-vr-doc-bar]").Box
+			s.Require(bar.Height <= 52, "%s: the bar is one row, got %.0f px high", when, bar.Height)
+			done := s.One(`[data-vr-edit-toggle="done"]`).Box
+			s.Require(done.X+done.Width <= bar.X+bar.Width, "%s: Done lies inside the bar", when)
+		}
+		for _, width := range []int{1440, 1200, 1000} {
+			s.SetViewport(width, 900)
+			s.WaitFor(more, "visible", 20*time.Second)
+			oneRow(fmt.Sprintf("%d px wide", width))
+		}
+		s.Click(table)
+		oneRow("caret in a table")
+		bar := s.One("[data-vr-doc-bar]").Box
+		for _, menu := range []string{"Table", "Row", "Column", "Align"} {
+			b := s.One(fmt.Sprintf(`[data-vr-doc-bar] [title=%q]`, menu)).Box
+			s.Require(b.X >= bar.X && b.X+b.Width <= s.One(more).Box.X, "the table's %s menu is in view: %+v", menu, b)
+		}
+
+		s.SetViewport(1440, 900)
+		s.Click(more)
+		s.WaitFor(group, "visible", 10*time.Second)
+		s.Require(draftsToolbarInside(s, s.One(group).Box), "the menu lies inside the window")
+		s.Key("escape")
+		s.Eventually("Escape closes the menu", 10*time.Second, func() bool { return !s.One(group).Visible })
+
+		s.Click(more)
+		s.WaitFor(group, "visible", 10*time.Second)
+		s.Click(group + ` button[aria-label="Outline"]`)
+		s.Eventually("a tool opens and the menu closes", 10*time.Second, func() bool {
+			return !s.One(group).Visible && s.Attr(group+` button[aria-label="Outline"]`, "aria-pressed") == "true"
+		})
+	})
+}
+
+// TestBarButtonsStayPutWhileToolsComeAndGo: the bar used to slide sideways when the tools loaded, and a click
+// meant for Source landed on Quote and changed the document.
+func TestBarButtonsStayPutWhileToolsComeAndGo(t *testing.T) {
+	vr.Run(t, vr.Options{}, func(s *vr.Session) {
+		const (
+			bold   = `[data-vr-doc-bar] button[aria-label="Bold"], [data-vr-doc-bar] button[title^="Bold"]`
+			toggle = `[data-vr-edit-toggle]`
+		)
+		path := draftsToolbarStart(s, "still.md", draftsToolbarMDOriginal)
+		s.WaitFor(bold, "visible", 20*time.Second)
+		source, done := s.One(draftsToolbarSource).Box, s.One(toggle).Box
+		s.Click(toggle)
+		s.WaitFor(bold, "absent", 10*time.Second)
+		same := func(a, b vr.Box) bool { return math.Abs(a.X-b.X) <= 1 && math.Abs(a.Y-b.Y) <= 1 }
+		s.Require(same(source, s.One(draftsToolbarSource).Box), "Source moved from %+v to %+v", source, s.One(draftsToolbarSource).Box)
+		s.Require(same(done, s.One(toggle).Box), "Done and Edit share a place: %+v and %+v", done, s.One(toggle).Box)
+		s.Unchanged(path, []byte(draftsToolbarMDOriginal))
+	})
+}
+
+// TestSourceBarKeepsOneRowAndShowsTheRestOnRequest: the Markdown source's tools broke into three rows.
+func TestSourceBarKeepsOneRowAndShowsTheRestOnRequest(t *testing.T) {
+	vr.Run(t, vr.Options{}, func(s *vr.Session) {
+		const more = `[data-vr-doc-bar] button[aria-label="More tools"]`
+		height := func() float64 { return s.One("[data-vr-doc-bar]").Box.Height }
+		draftsToolbarStart(s, "source.md", draftsToolbarMDOriginal)
+		draftsToolbarShowSource(s)
+		s.WaitFor(more, "visible", 10*time.Second)
+		s.Require(height() <= 52, "the source bar is one row, got %.0f px high", height())
+		outline := s.One(markdownFindOutline).Box
+		s.Require(outline.X+outline.Width < s.One(more).Box.X, "the outline menu is in view: %+v", outline)
+		s.Click(more)
+		s.Eventually("every source tool shows", 10*time.Second, func() bool { return height() > 60 })
+		s.Key("escape")
+		s.Eventually("Escape brings back the one row", 10*time.Second, func() bool { return height() <= 52 })
+	})
+}
+
+// TestWordDoneSitsBesideTheTools: Done took a row of its own under Word's tools.
+func TestWordDoneSitsBesideTheTools(t *testing.T) {
+	vr.Run(t, vr.Options{}, func(s *vr.Session) {
+		for _, f := range benchFormats() {
+			if f.Name == "docx" {
+				s.OpenFile(f.Make(s, "docs/word.docx"))
+			}
+		}
+		s.WaitFor(`[data-vr-doc-bar] [data-vr-edit-toggle="done"]`, "visible", 60*time.Second)
+		s.Eventually("Word's tools load and Done lies level with them", 30*time.Second, func() bool {
+			tools, done := s.One("[data-vr-dock-tools]").Box, s.One(`[data-vr-edit-toggle="done"]`).Box
+			return tools.Height > 20 && done.Y < tools.Y+tools.Height && done.X >= tools.X+tools.Width-1
+		})
 	})
 }

@@ -37,7 +37,7 @@ tauri-plugin-process = "2.4.0"
 rightkit-document-workspace = { version = "=0.5.3", features = ["docs-backend", "remote-images", "tauri-host"] }
 rightkit-roots = "=0.3.7"
 # The local service behind `viewright-cli open` (src/document_host.rs).
-rightkit-agent-tools = { version = "=0.5.4", default-features = false }
+rightkit-agent-tools = { version = "=0.5.5", default-features = false }
 # The native legal receipt document (`legal_host.rs`); the shell takes `Document` from it but does not re-export it.
 rightkit-app-settings = { version = "=0.4.9", default-features = false }
 # Document format table and encoding-faithful text IO.
@@ -49,7 +49,7 @@ dirs = "7.0.0"
 # Panic capture: the shared hook hands each redacted report to ViewRight's diagnostics log.
 rightkit-crash = { version = "=0.4.7", default-features = false, features = ["window-errors"] }
 # Low-level single-instance arbitration; ViewRight keeps its own lifecycle policy.
-rightkit-tauri-shell = { version = "=0.10.9", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "update", "update-free"] }
+rightkit-tauri-shell = { version = "=0.10.13", default-features = false, features = ["wv2-0_39", "viewer", "content-devtools", "host-services", "logs", "crash", "pdf-host", "update", "update-free"] }
 rightkit-logs = "=0.4.12"
 # PDF editor core (inspect/compose/font-subset/save-staging), owned by RightKit. Replaced the
 # local `viewright-pdf` crate after corpus parity on 2026-10-11 (see docs/TESTING.md).

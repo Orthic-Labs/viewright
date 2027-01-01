@@ -316,7 +316,7 @@ func TestMarkdownNewlinePasteAndUndoInALargeDocument(t *testing.T) {
 		})
 		s.ClickTimes(vr.FindInput, 3)
 		s.Screenshot("find-selected")
-		s.Key(vr.Mod() + "+c")
+		s.ClipboardKey(vr.Mod() + "+c")
 		markdownFindClose(s)
 
 		markdownFindPlaceCaret(s)

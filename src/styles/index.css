@@ -194,9 +194,11 @@
 /* `:root` is part of the selector because pdf.js loads `:root { color-scheme: light dark }` with the first
    PDF, which would hand native controls and scrollbars to the OS theme. */
 :root[data-theme="light"] {
+  --rk-focus: color-mix(in srgb, var(--copper) 35%, transparent);
   color-scheme: light;
 }
 :root[data-theme="dark"] {
+  --rk-focus: color-mix(in srgb, var(--copper) 50%, transparent);
   color-scheme: dark;
 }
 /* ViewRight's first-run legal gate uses a fixed light palette (src/workspace.ts) regardless of
@@ -256,7 +258,7 @@ body {
 
 :where(button, [role="button"], a[href], input, select, textarea):focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--copper);
+  box-shadow: 0 0 0 var(--rk-focus-width, 1px) var(--rk-focus);
 }
 
 /* Forced colors drop box-shadow, so the focus ring needs a real outline there. */
@@ -572,6 +574,9 @@ body {
 }
 .vr-reading-container {
   container-type: inline-size;
+  /* WebKit keeps the old 100cqi when a scrollbar comes or goes, which made the reading column 13px too narrow or
+     too wide. With its place always kept the width never changes. */
+  scrollbar-gutter: stable;
 }
 
 /* Breakout blocks: the live editor's native table wrapper and code fence are top-level PM
@@ -814,7 +819,7 @@ body {
 html[data-keyboard-nav] .vr-skip-link:focus-visible {
   left: 8px;
   top: 44px;
-  outline: 2px solid color-mix(in srgb, var(--copper) 40%, transparent);
+  outline: var(--rk-focus-width, 1px) solid var(--rk-focus);
   outline-offset: 2px;
 }
 
@@ -968,7 +973,7 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
 /* The focusable image stage shows the copper focus ring (inset so the stage edge does not clip it). */
 [data-vr-image-host] .rk-iv-stage:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--copper);
+  box-shadow: inset 0 0 0 var(--rk-focus-width, 1px) var(--rk-focus);
 }
 
 /* @rightkit/media-ui image viewer — the host app look. Tokens map the viewer onto the host app
@@ -1081,7 +1086,7 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
 }
 :is([data-vr-image-host], .vr-image-capsule) .rk-iv-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--copper);
+  box-shadow: 0 0 0 var(--rk-focus-width, 1px) var(--rk-focus);
 }
 :is([data-vr-image-host], .vr-image-capsule) .rk-iv-sep {
   flex-shrink: 0;
@@ -1224,7 +1229,7 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
 }
 .rk-iv-crop .ReactCrop__crop-selection:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--copper), 0 0 0 9999em rgba(0, 0, 0, 0.52);
+  box-shadow: 0 0 0 var(--rk-focus-width, 1px) var(--rk-focus), 0 0 0 9999em rgba(0, 0, 0, 0.52);
 }
 .rk-iv-crop .ReactCrop__drag-handle::after {
   width: 10px;
@@ -1302,7 +1307,7 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
 }
 
 .vr-focus:focus-visible {
-  box-shadow: 0 0 0 2px var(--copper);
+  box-shadow: 0 0 0 var(--rk-focus-width, 1px) var(--rk-focus);
 }
 
 @media (forced-colors: active) {
@@ -1440,7 +1445,7 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
     var(--vr-elev-1);
 }
 /* The bar under the page: one rounded bar holding the format's tools, the view controls and
-   Edit/Done. Tools wrap to a second row when the pane is narrow, so none is hidden. */
+   Edit/Done. Word's tools wrap to a second row when the pane is narrow; Markdown keeps one row. */
 [data-vr-dock] {
   position: relative;
   z-index: 30;
@@ -1572,9 +1577,133 @@ html[data-keyboard-nav] .vr-skip-link:focus-visible {
   flex: 1 1 auto;
 }
 /* Tools and Done alone (Word): Done stays on the tools' last row instead of taking a row itself. */
-[data-vr-doc-bar]:has(.vr-capsule-scroll):not(:has(> :nth-child(3))) {
+[data-vr-doc-bar]:has(.vr-capsule-scroll):not(:has(> :not([data-vr-dock-tools], [data-vr-more-tools], [data-vr-edit-toggle]))) {
   flex-wrap: nowrap;
   align-items: flex-end;
+}
+/* The tools load a moment after the page. The view buttons and Edit/Done keep their place meanwhile, so a
+   click meant for one of them never lands on a tool that moved under it. */
+[data-vr-dock]:has([data-vr-edit-toggle]) {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) 0;
+}
+[data-vr-edit-toggle] {
+  justify-content: center;
+  min-width: 78px;
+}
+/* Markdown: one row in all but a narrow window. What does not fit scrolls sideways under a fade. Behind the
+   "…" button (MoreTools) are the page's less used tools, as a menu, and the rest of the source tools. A
+   table's menus and the source's outline come first, so they always show. */
+[data-vr-doc-bar]:not(:has([aria-label="Markdown tools"], [data-vr-overflows])) > [data-vr-more-tools]:not([aria-expanded="true"]) {
+  display: none;
+}
+@media (min-width: 901px) {
+  :is([data-vr-dock="md"], [data-vr-dock="mdx"]) :is([data-vr-doc-bar], .vr-capsule, .vr-document-toolbar-main) {
+    flex-wrap: nowrap;
+  }
+  :is([data-vr-dock="md"], [data-vr-dock="mdx"]) .vr-capsule-scroll:not([data-vr-more-open]) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-right: 12px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
+  }
+}
+[data-vr-doc-bar] .vr-capsule-scroll > div:has([title="Jump to heading"]) {
+  display: contents;
+}
+[data-vr-doc-bar] .vr-capsule-scroll [title="Jump to heading"],
+[data-vr-doc-bar] .vr-capsule-scroll > div > :has(> [title="Jump to heading"]) {
+  order: -1;
+}
+[data-vr-doc-bar]:has([aria-label="Markdown tools"])
+  .vr-capsule-scroll
+  > :is([title="Table"], [title="Row"], [title="Column"], [title="Align"], :has(> :is([title="Table"], [title="Row"], [title="Column"], [title="Align"]))) {
+  order: -1;
+}
+/* Page and source side by side: the page's tools are the bar, the source's are a panel beside the menu. */
+[data-vr-doc-bar]:has([aria-label="Markdown tools"]) .vr-chrome.vr-capsule-scroll:not([data-vr-more-open]) {
+  display: none;
+}
+[data-vr-doc-bar]:has([aria-label="Markdown tools"]) .vr-chrome.vr-capsule-scroll[data-vr-more-open] {
+  position: absolute;
+  right: 150px;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: min(520px, 60vw);
+  padding: 6px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+}
+/* In a narrow window the tools need the room of the word count and the autosave switch. */
+@media (max-width: 1180px) {
+  [data-vr-dock]:has([aria-label="Markdown tools"]) > [data-vr-doc-status] {
+    display: none;
+  }
+}
+/* Small enough to stay on the tools' row instead of taking one of its own. */
+[data-vr-doc-bar] [title$="is experimental"] {
+  margin-inline: 2px;
+  padding-inline: 5px;
+  font-size: 9.5px;
+  letter-spacing: 0;
+}
+/* A menu button is told by its arrow; its outline lay right beside a divider and read as two lines. */
+[data-vr-doc-bar] .vr-capsule-scroll [aria-haspopup] {
+  border-color: transparent;
+}
+[data-vr-more-tools] {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--muted-2);
+}
+[data-vr-more-tools]:is(:hover, [aria-expanded="true"]) {
+  background: var(--chrome-hover);
+  color: var(--paper);
+}
+[data-vr-doc-bar] [aria-label="Markdown tools"]:not([data-vr-more-open]) {
+  display: none;
+}
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] {
+  position: absolute;
+  /* Ends level with the "…" button, which follows the tools. */
+  right: -38px;
+  bottom: calc(100% + 8px);
+  flex-direction: column;
+  align-items: stretch;
+  width: 180px;
+  padding: 6px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+}
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100% !important;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--paper);
+  font-size: 13px;
+}
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button:hover {
+  background: var(--chrome-hover);
+}
+/* Focus and Typewriter have no icon: their names line up with the others'. */
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button:not(:has(> svg)) {
+  padding-left: 36px;
+}
+/* The icon-only tools show their name here. */
+[data-vr-doc-bar] [aria-label="Markdown tools"][data-vr-more-open] > button:has(> svg)::after {
+  content: attr(aria-label);
 }
 /* A web page without a background of its own shows on white, as in a browser. */
 [data-vr-sheet]:has([data-vr-dock="html"]) [data-vr-content-plane] iframe {

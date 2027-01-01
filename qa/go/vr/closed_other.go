@@ -4,4 +4,4 @@ package vr
 
 import "errors"
 
-func fileClosed(string) error { return errors.New("unsupported file handle inspection") }
+func filesClosed([]string) error { return errors.New("unsupported file handle inspection") }

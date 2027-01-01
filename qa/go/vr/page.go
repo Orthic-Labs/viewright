@@ -372,6 +372,13 @@ func (s *Session) Key(chord string) {
 	s.Do("key", map[string]any{"key": chord})
 }
 
+// ClipboardKey presses a chord that writes the computer's clipboard, such as Mod()+"+c". A plain Key refuses
+// one on a Mac. Only for a journey that called takeClipboard first.
+func (s *Session) ClipboardKey(chord string) {
+	s.T.Helper()
+	s.Do("key", map[string]any{"key": chord, "clipboard": true})
+}
+
 // Type types text where the focus is.
 func (s *Session) Type(text string) {
 	s.T.Helper()

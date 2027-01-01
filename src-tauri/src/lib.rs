@@ -9,6 +9,7 @@ mod native_menu;
 mod native_pdf;
 mod preview_protocol;
 mod r2_upgrade;
+mod saved_tabs;
 mod settings_host;
 mod site_root;
 pub mod startup;
@@ -251,6 +252,9 @@ fn run_with(
             std::process::exit(1);
         }
     };
+    if let Err(err) = saved_tabs::forget_unopenable(&database) {
+        logs::record_detail("saved_tabs", rightkit_logs::Level::Warn, &err);
+    }
 
     let builder = builder
         .plugin(tauri_plugin_dialog::init())

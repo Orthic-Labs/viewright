@@ -105,6 +105,50 @@ reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape" }
 
 [[journey]]
+id = "TestMarkdownBarKeepsOneRowWithTheRestInAMenu"
+title = "TestMarkdownBarKeepsOneRowWithTheRestInAMenu"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestMarkdownBarKeepsOneRowWithTheRestInAMenu" }
+
+[[journey]]
+id = "TestBarButtonsStayPutWhileToolsComeAndGo"
+title = "TestBarButtonsStayPutWhileToolsComeAndGo"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestBarButtonsStayPutWhileToolsComeAndGo" }
+
+[[journey]]
+id = "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest"
+title = "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest" }
+
+[[journey]]
+id = "TestWordDoneSitsBesideTheTools"
+title = "TestWordDoneSitsBesideTheTools"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestWordDoneSitsBesideTheTools" }
+
+[[journey]]
 id = "TestRegexFindWorksInTheInteractiveHTMLPreview"
 title = "TestRegexFindWorksInTheInteractiveHTMLPreview"
 platforms = ["macos", "windows"]
@@ -806,6 +850,28 @@ reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestCaptionButtonsSitSideBySide" }
 
 [[journey]]
+id = "TestTabFileTypesArePainted"
+title = "TestTabFileTypesArePainted"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestTabFileTypesArePainted" }
+
+[[journey]]
+id = "TestCaptionButtonsStayReachableUnderADropdown"
+title = "TestCaptionButtonsStayReachableUnderADropdown"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestCaptionButtonsStayReachableUnderADropdown" }
+
+[[journey]]
 id = "TestManyTabsKeepTheirNames"
 title = "TestManyTabsKeepTheirNames"
 platforms = ["macos", "windows"]
@@ -843,6 +909,8 @@ title = "All hidden journeys"
 platforms = ["macos", "windows"]
 members = [
   "TestCaptionButtonsSitSideBySide",
+  "TestTabFileTypesArePainted",
+  "TestCaptionButtonsStayReachableUnderADropdown",
   "TestManyTabsKeepTheirNames",
   "TestAFileOpensReadyToEdit",
   "TestDistractionFreeHidesAndRestoresChrome",
@@ -853,6 +921,10 @@ members = [
   "TestClosePromptSaveWritesTheFile",
   "TestUnsavedTextEditIsRestoredAfterRelaunch",
   "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape",
+  "TestMarkdownBarKeepsOneRowWithTheRestInAMenu",
+  "TestBarButtonsStayPutWhileToolsComeAndGo",
+  "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest",
+  "TestWordDoneSitsBesideTheTools",
   "TestRegexFindWorksInTheInteractiveHTMLPreview",
   "TestFormatsOpenEditAndSaveInTheRealApp",
   "TestAConditionThatNeverComesTrueFailsTheJourney",

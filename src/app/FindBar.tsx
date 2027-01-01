@@ -68,7 +68,7 @@ export function FindBar({
     "flex h-8 min-w-[120px] flex-1 basis-[160px] items-center gap-2 rounded-lg border border-line bg-panel pl-3 pr-2 transition-colors focus-within:border-copper/60";
   // The input keeps a visible keyboard focus ring; the copper-hi tone is the one used for active text here.
   const inputCls =
-    "min-w-0 flex-1 bg-transparent text-chrome-md text-paper placeholder:text-muted-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-copper-hi";
+    "min-w-0 flex-1 bg-transparent text-chrome-md text-paper placeholder:text-muted-2 focus-visible:outline focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-(--rk-focus)";
   const iconBtnCls = (on: boolean, disabled = false) =>
     `vr-press vr-focus flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-chrome-xs ${
       on

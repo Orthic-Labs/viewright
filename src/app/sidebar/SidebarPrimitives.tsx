@@ -29,7 +29,7 @@ export function Popover({
   const { panelRef, backdropRef, closing, onKeyDown, onFocus } = usePopoverModel(onClose);
   return (
     <>
-      <div ref={backdropRef} className="no-print fixed inset-0 z-30" aria-hidden="true" />
+      <div ref={backdropRef} className="rk-clear-caption no-print fixed inset-0 z-30" aria-hidden="true" />
       <div
         ref={panelRef}
         onKeyDown={onKeyDown}
