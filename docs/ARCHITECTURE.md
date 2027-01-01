@@ -20,15 +20,15 @@ OS entry points / dialogs / drag-drop / recents
 
 Major layers:
 
-The split: RightKit owns the viewers and editors (`documents/*`), the state and rules of the workspace as hooks, and the native document host. ViewRight owns the screens, menus, settings pages, styles, themes, font list and wording (`src/app`, `src/settings`, `src/styles`, `src/theme/appearance.ts`, `src/copy`), and `src-tauri/src/document_host.rs`, which passes its values to the host. A bare `src/…` path that is not in this repository is a RightKit path in the package that owns it, for example `src/documents/…` in `rightkit/packages/{document-core,document-workspace,html-editor,markdown-editor,docx-editor}/src`. The native host is `rightkit/crates/rightkit-document-workspace/src/tauri_host/` (feature `tauri-host`): saving, library, watching, search, Markdown assets, the path broker and the IPC commands. PDF work is in `rightkit-pdf`, windows and menus in `rightkit-tauri-shell`. `configureViewRight()` in `src/workspace.ts` hands the workspace ViewRight's name, legal text, first run & update check. Fix workspace behaviour in the package, publish it, then move the pin here.
+The split: RightKit owns the viewers and editors (`documents/*`), the state and rules of the workspace as hooks, and the native document host. ViewRight owns the screens, menus, settings pages, styles, themes, font list and wording (`src/app`, `src/settings`, `src/styles`, `src/theme/appearance.ts`, `src/copy`), and `src-tauri/src/document_host.rs`, which passes its values to the host. A bare `src/…` path that is not in this repository is a RightKit path in the package that owns it, for example `src/documents/…` in `rightkit/packages/{document-core,document-workspace,html-editor,markdown-editor,docx-editor}/src`. The native host is `src-tauri/document-workspace/src/tauri_host/` (feature `tauri-host`): saving, library, watching, search, Markdown assets, the path broker and the IPC commands. PDF work is in `rightkit-pdf`, windows and menus in `rightkit-tauri-shell`. `configureViewRight()` in `src/workspace.ts` hands the workspace ViewRight's name, legal text, first run & update check. Fix workspace behaviour in the package, publish it, then move the pin here.
 
 | Layer | Owner | Responsibility |
 |---|---|---|
 | Desktop shell | Tauri and Rust | windows, menus, file associations, dialogs, commands |
-| File authority | `rightkit/crates/rightkit-document-workspace/src/tauri_host/path_broker.rs` | canonicalize and grant file access, stream binary files, reject arbitrary renderer paths |
-| Document IO | `rightkit/crates/rightkit-document-workspace/src/tauri_host/document_io.rs` over `rightkit-document-workspace` and `rightkit-docs` | classify, decode, read, write, backup-safe saves |
+| File authority | `src-tauri/document-workspace/src/tauri_host/path_broker.rs` | canonicalize and grant file access, stream binary files, reject arbitrary renderer paths |
+| Document IO | `src-tauri/document-workspace/src/tauri_host/document_io.rs` over `rightkit-document-workspace` and `rightkit-docs` | classify, decode, read, write, backup-safe saves |
 | Persistence | `rightkit-document-workspace`, configured by `src-tauri/src/document_host.rs` | recents, pinned files, session tabs, view state |
-| Settings | `src-tauri/src/settings_host.rs` over the shell's settings bridge; the older settings document is read in `rightkit/crates/rightkit-document-workspace/src/tauri_host/settings.rs` | user settings |
+| Settings | `src-tauri/src/settings_host.rs` over the shell's settings bridge; the older settings document is read in `src-tauri/document-workspace/src/tauri_host/settings.rs` | user settings |
 | Renderer bridge | `@rightkit/document-core` `state/tauriBridge` | typed frontend boundary for Tauri commands |
 | App shell | ViewRight: `src/app`, `src/settings`, `src/styles`, `src/theme/appearance.ts`, `src/copy`, `src/main.tsx`, `src/workspace.ts`. Hooks and rules: `@rightkit/document-workspace` `app/use*` | screens, menus, settings pages, styles, tabs, sidebar, command palette, session restore |
 | Format panes | `@rightkit/{document-workspace,markdown-editor,html-editor,docx-editor,pdf-ui,media-ui}` `documents/*` | Markdown, TXT/source, HTML, PDF, DOCX, image, web preview |
@@ -61,7 +61,7 @@ Allowed entry points:
 
 Security invariants:
 
-- The renderer receives opaque broker grants, not arbitrary authority. There is no generic "grant any existing path" command; grants are minted only through purpose-scoped Rust commands (`rightkit/crates/rightkit-document-workspace/src/tauri_host/dialogs.rs`) that each state their own precondition:
+- The renderer receives opaque broker grants, not arbitrary authority. There is no generic "grant any existing path" command; grants are minted only through purpose-scoped Rust commands (`src-tauri/document-workspace/src/tauri_host/dialogs.rs`) that each state their own precondition:
   - `open_linked_document(from, target)` — when `from` is present it must already be a granted path (anchors the new grant to an existing one, e.g. a link resolved from an open document); when `from` is absent, `target` is a path the user explicitly typed or pasted into a ViewRight-owned surface, the same trust level as a native open-dialog result. A call from a page script in the preview (`Origin: null`) is always refused.
   - `regrant_saved_target(path)` — refuses any path outside the last few paths written by `write_document`/`write_document_base64` (tracked in a small ring on `PathBroker`), so it cannot be used to grant an arbitrary file.
 - Binary documents are served through revocable `viewright-stream` tokens.
@@ -130,7 +130,7 @@ Search is provider-based. The shared Find bar talks to whichever provider the ac
 | DOCX | yes | yes |
 
 Find accepts patterns (regex). Search also runs across open tabs and through the text files of a folder
-(`rightkit/crates/rightkit-document-workspace/src/tauri_host/folder_search.rs`). Searching the whole disk is out of scope (#91).
+(`src-tauri/document-workspace/src/tauri_host/folder_search.rs`). Searching the whole disk is out of scope (#91).
 
 ## Updates
 

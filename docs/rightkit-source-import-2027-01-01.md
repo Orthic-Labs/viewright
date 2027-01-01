@@ -1,4 +1,6 @@
-# RightKit ownership source import — HOLD
+# RightKit ownership source import
+
+> Now in use: the crate moved to `src-tauri/document-workspace` and ViewRight builds from it. The text below is the record of the import (#417).
 
 This draft preserves the exact current source of 1 reviewed ViewRight crates (60 tracked files) from [`bogusyogi/rightkit@68454ca1e3ec`](https://github.com/bogusyogi/rightkit/tree/68454ca1e3ec2355a1d68340f8d9daab83cb8d5a). All source, tests, assets, manifests and existing license notices match the source Git blobs. No source history is transplanted.
 

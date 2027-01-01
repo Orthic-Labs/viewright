@@ -48,6 +48,7 @@ for (const cargoFile of [
   "src-tauri/cli/Cargo.toml",
   "src-tauri/viewright-dev/Cargo.toml",
   "src-tauri/env/Cargo.toml",
+  "src-tauri/document-workspace/Cargo.toml",
 ]) {
   const cargo = text(cargoFile);
   for (const line of cargo.split(/\r?\n/)) {
@@ -56,6 +57,8 @@ for (const cargoFile of [
     const m = trimmed.match(/^(rightkit-[a-z0-9-]+)\s*=\s*(.+)$/);
     if (!m) continue;
     const [, crate, rhs] = m;
+    // ViewRight owns this crate's source (imported from RightKit in #417); every other RightKit crate is a published pin.
+    if (crate === "rightkit-document-workspace" && /\bpath\s*=\s*"document-workspace"/.test(rhs)) continue;
     if (/\b(path|git)\s*=/.test(rhs)) {
       failures.push(`${cargoFile}: ${crate} uses a path/git override (${rhs})`);
     }

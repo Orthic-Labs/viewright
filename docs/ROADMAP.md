@@ -38,7 +38,7 @@ Ranked by differentiation-per-effort:
 ### P3 — nits / notes
 
 - Pause the PDF page IntersectionObserver (and canvas retention) while a tab is hidden (SOL M3). Not confirmed in source; `PdfViewer.tsx` releases page rasters while hidden for view-only panes (`rightkit/packages/document-workspace/src/documents/pdf/PdfViewer.tsx:316`), and editor panes keep layers.
-- Sync `canonicalize` before `spawn_blocking` in the path broker can stall on network, removable or dead paths (SOL M5) — deliberate while local disks are the norm; revisit if network-drive complaints appear. The broker source is `rightkit/crates/rightkit-document-workspace/src/tauri_host/path_broker.rs`; the synchronous canonicalize cited in the 2026-07 audit was not found there on 2026-12-23, so locate the current call before acting.
+- Sync `canonicalize` before `spawn_blocking` in the path broker can stall on network, removable or dead paths (SOL M5) — deliberate while local disks are the norm; revisit if network-drive complaints appear. The broker source is `src-tauri/document-workspace/src/tauri_host/path_broker.rs`; the synchronous canonicalize cited in the 2026-07 audit was not found there on 2026-12-23, so locate the current call before acting.
 - True DOM windowing of PDF page slots — only if huge-PDF DOM size still shows up in profiles. Slots still use `content-visibility: auto` (`rightkit/packages/document-workspace/src/documents/pdf/PdfViewerBody.tsx:112`).
 
 ---

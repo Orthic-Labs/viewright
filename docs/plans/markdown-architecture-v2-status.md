@@ -13,7 +13,7 @@ Unit tests and the `scripts/qa-*.mjs` Markdown journeys named in the August ledg
 ## Open items
 
 1. Packet 13 (performance budgets) is not closed. Installed Mac and Windows QA for paste, drop, print, Safe HTML and the continuous-editing matrix has no recorded run on the current tree (`docs/contracts/markdown-and-mdx.md` G5).
-2. Packet 06 and 07: installed-build paste QA is pending. No journey asserts the folder index (`index_markdown_folder`); the Rust side is `rightkit/crates/rightkit-document-workspace/src/markdown_index.rs`, called from `rightkit/packages/markdown-editor/src/documents/markdown/references/folderIndex.ts`.
+2. Packet 06 and 07: installed-build paste QA is pending. No journey asserts the folder index (`index_markdown_folder`); the Rust side is `src-tauri/document-workspace/src/markdown_index.rs`, called from `rightkit/packages/markdown-editor/src/documents/markdown/references/folderIndex.ts`.
 3. Packet 08: outline rename, move and promote have no journey. Focus tracking is deferred.
 4. Packet 03: the React key still uses `doc.path` (`DocumentRouter`), not the revision.
 5. Packet 11: Safe HTML anchor click routing, the sanitizer-removal count and Copy sanitized HTML are not implemented.
