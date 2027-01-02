@@ -8,8 +8,8 @@ HOME_DIR=D:/RustRightGate/home
 # The `open` command reaches the signed-in person's own ViewRight. Nothing may run it here.
 python - <<'PY' || exit 3
 import json, re, sys
-text = open("qa/go/flows/terminal/cli_journeys_test.go", encoding="utf8").read()
-bad = [f.split("(")[0] for f in text.split("\nfunc ")[1:] if re.search(r'text: "(open|contract --open)"', f) and "holds: []string" not in f]
+text = "".join(open(f"qa/go/flows/terminal/cli_journeys{x}_test.go", encoding="utf8").read() for x in ("", "_windows"))
+bad = [f.split("(")[0] for f in text.split("\nfunc ")[1:] if re.search(r'text: "(open|contract --open)"', f) and not re.search(r"\n\t\tholds:\s+\[\]string\{.", f)]
 sys.exit(f"would run open: {bad}" if bad else 0)
 PY
 for w in qa-go viewright-cli qa-flowkit; do
