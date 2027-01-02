@@ -123,6 +123,34 @@ type hold struct {
 	Journey string `json:"journey"`
 	Step    int    `json:"step"`
 	Reason  string `json:"reason"`
+	// Partial holds one outcome only: the rest of the journey runs, & its result is "partial", never a pass.
+	Partial bool `json:"partial,omitempty"`
+}
+
+// commandWords splits a typed command line; double quotes hold a name with spaces together.
+func commandWords(line string) ([]string, bool) {
+	var out []string
+	var word strings.Builder
+	open, started := false, false
+	for _, r := range line {
+		switch {
+		case r == '"':
+			open, started = !open, true
+		case r == ' ' && !open:
+			if started {
+				out = append(out, word.String())
+			}
+			word.Reset()
+			started = false
+		default:
+			word.WriteRune(r)
+			started = true
+		}
+	}
+	if started {
+		out = append(out, word.String())
+	}
+	return out, !open
 }
 
 // commandArgs turns a run command value into arguments, without the program's own name.
@@ -130,18 +158,20 @@ func commandArgs(v value, product string) (value, string) {
 	out := value{kind: "list", list: slices.Clone(v.list)}
 	switch v.kind {
 	case "text":
-		if strings.ContainsAny(v.text, "\"'") {
-			return out, "the command line has quotes; give the arguments as a list"
+		words, ok := commandWords(v.text)
+		if !ok {
+			return out, "the command line has a quote that does not end"
 		}
-		for _, f := range strings.Fields(v.text) {
-			out.list = append(out.list, arg{text: f})
+		for _, w := range words {
+			out.list = append(out.list, arg{text: w})
 		}
 	case "file":
 		out.list = []arg{{text: v.text, file: true}}
 	case "number", "bool":
 		return out, "the command's arguments are not text"
 	}
-	if len(out.list) > 0 && !out.list[0].file && strings.EqualFold(out.list[0].text, product) {
+	// A person types the program's name first: "viewright-cli info a.md" for the product ViewRight.
+	if len(out.list) > 0 && !out.list[0].file && strings.HasPrefix(strings.ToLower(out.list[0].text), strings.ToLower(product)) {
 		out.list = out.list[1:]
 	}
 	return out, ""
@@ -260,7 +290,7 @@ func emit(a *Area, j Journey, b Bindings, terminal bool) (string, []hold, Digest
 	var holds []hold
 	add := func(step int, reason string) {
 		if reason != "" {
-			holds = append(holds, hold{j.ID, step, reason})
+			holds = append(holds, hold{Journey: j.ID, Step: step, Reason: reason})
 		}
 	}
 	bound := func(step int, key string, m map[string]Held) {
@@ -363,16 +393,26 @@ func emit(a *Area, j Journey, b Bindings, terminal bool) (string, []hold, Digest
 				key = fmt.Sprintf("%s/%d", j.ID, extra)
 				extra++
 			}
-			bound(n, key, b.Outcomes)
-			if o.See == "looks" {
-				add(n, "only a person's eye can judge: "+sentence(o))
-			}
-			if terminal && screenOutcome(o.See) {
-				add(n, "a command line journey cannot see the screen: "+sentence(o))
+			unseen := ""
+			if terminal {
+				if h, ok := b.Outcomes[key]; ok {
+					used.Holds[a.Area+"/"+key] = h.Hold
+					unseen = h.Hold
+				} else if screenOutcome(o.See) {
+					unseen = "a command line journey cannot see the screen: " + sentence(o)
+				}
+				if unseen != "" {
+					holds = append(holds, hold{Journey: j.ID, Step: n, Reason: unseen, Partial: true})
+				}
+			} else {
+				bound(n, key, b.Outcomes)
+				if o.See == "looks" {
+					add(n, "only a person's eye can judge: "+sentence(o))
+				}
 			}
 			targetHold(o.Target)
 			s.WriteString("{\n")
-			fields(&s, "see", o.See, "says", sentence(o), "file", o.File, "field", o.Field)
+			fields(&s, "see", o.See, "says", sentence(o), "file", o.File, "field", o.Field, "held", unseen)
 			if v := parseValue(o.Value); v.kind != "" {
 				fmt.Fprintf(&s, "value: %s,\n", goValue(v))
 			}
@@ -392,11 +432,13 @@ func emit(a *Area, j Journey, b Bindings, terminal bool) (string, []hold, Digest
 		return "", nil, digests, err
 	}
 	fields(&s, "binding", digests.Binding)
-	if len(holds) > 0 {
-		var reasons []string
-		for _, h := range holds {
+	var reasons []string
+	for _, h := range holds {
+		if !h.Partial {
 			reasons = append(reasons, fmt.Sprintf("step %d: %s", h.Step, h.Reason))
 		}
+	}
+	if len(reasons) > 0 {
 		fmt.Fprintf(&s, "holds: []string{%s},\n", quoted(reasons))
 	}
 	code := fmt.Sprintf("\nfunc %s(t *testing.T) {\nplay(t, journey{\n%s})\n}\n", testName(j.ID), s.String())

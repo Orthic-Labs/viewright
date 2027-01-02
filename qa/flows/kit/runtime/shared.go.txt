@@ -56,6 +56,7 @@ type target struct {
 
 type outcome struct {
 	see, says, file, field string
+	held                   string // why this one outcome cannot be seen
 	value                  value
 	target                 *target
 	timed                  bool
@@ -185,6 +186,7 @@ type record struct {
 	Reason     string    `json:"reason"`
 	Error      string    `json:"error"`
 	Outcomes   []checked `json:"outcomes"`
+	Unseen     []string  `json:"unseen,omitempty"`
 }
 
 func digest(data []byte) string {
@@ -234,7 +236,7 @@ func begin(t *testing.T, j journey) *record {
 		switch {
 		case t.Failed():
 			r.Result = "fail"
-		case t.Skipped():
+		case t.Skipped() && r.Result != "partial":
 			r.Result = "hold"
 		}
 		ended := time.Now()

@@ -130,6 +130,10 @@ func play(t *testing.T, j journey) {
 			stop(t, r, unsupported("not a command line step: "+s.do))
 		}
 		for _, o := range s.outcomes {
+			if o.held != "" {
+				r.Unseen = append(r.Unseen, fmt.Sprintf("step %d: %s", r.Step, o.held))
+				continue
+			}
 			var observed seen
 			var ok bool
 			switch {
@@ -149,5 +153,10 @@ func play(t *testing.T, j journey) {
 			}
 		}
 	}
-	r.Step, r.Result = 0, "pass"
+	r.Step = 0
+	if len(r.Unseen) > 0 {
+		r.Result, r.Reason = "partial", "every outcome that can be seen held; not seen: "+strings.Join(r.Unseen, "; ")
+		t.Skip("HOLD (partial): " + r.Reason)
+	}
+	r.Result = "pass"
 }

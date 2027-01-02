@@ -44,6 +44,7 @@ type Line struct {
 	Reason     string        `json:"reason"`
 	Error      string        `json:"error"`
 	Outcomes   []LineOutcome `json:"outcomes"`
+	Unseen     []string      `json:"unseen,omitempty"`
 }
 
 // readLines reads an evidence file: one JSON object per line.
@@ -63,7 +64,7 @@ func readLines(path string) (map[string][]Line, error) {
 			p.add("%s line %d: %v", filepath.Base(path), i+1, err)
 			continue
 		}
-		if l.Journey == "" || l.Attempt == "" || (l.Result != "pass" && l.Result != "fail" && l.Result != "hold") {
+		if l.Journey == "" || l.Attempt == "" || !slices.Contains([]string{"pass", "partial", "fail", "hold"}, l.Result) {
 			p.add("%s line %d: journey, attempt or result is missing", filepath.Base(path), i+1)
 		}
 		out[l.Journey] = append(out[l.Journey], l)
@@ -71,8 +72,10 @@ func readLines(path string) (map[string][]Line, error) {
 	return out, p.err()
 }
 
-func allPass(lines []Line) bool {
-	return len(lines) > 0 && !slices.ContainsFunc(lines, func(l Line) bool { return l.Result != "pass" })
+func allPass(lines []Line) bool { return all(lines, "pass") }
+
+func all(lines []Line, results ...string) bool {
+	return len(lines) > 0 && !slices.ContainsFunc(lines, func(l Line) bool { return !slices.Contains(results, l.Result) })
 }
 
 // refuted is a failure because a check was false. A program that did not start or an element
@@ -89,7 +92,7 @@ func controlled(real Line, lines []Line) (passed, failed bool) {
 			l.Platform != real.Platform || l.Artifact == real.Artifact {
 			continue
 		}
-		passed = passed || l.Result == "pass"
+		passed = passed || l.Result == "pass" || l.Result == "partial"
 		n++
 		if refuted(l) {
 			refutations++
@@ -101,6 +104,7 @@ func controlled(real Line, lines []Line) (passed, failed bool) {
 type Verdict struct {
 	Journey    string   `json:"journey"`
 	Definition string   `json:"definition"`
+	Result     string   `json:"result"` // "pass" or "partial" on the real program
 	Verdict    string   `json:"verdict"`
 	PassedOn   []string `json:"passed_on,omitempty"`
 }
@@ -116,11 +120,11 @@ func controls(real, refuse, accept map[string][]Line) Controls {
 		ids = append(ids, id)
 	}
 	for _, id := range sorted(ids) {
-		if !allPass(real[id]) {
+		if !all(real[id], "pass", "partial") {
 			continue
 		}
 		first := real[id][0]
-		v := Verdict{Journey: id, Definition: first.Definition, Verdict: "no control"}
+		v := Verdict{Journey: id, Definition: first.Definition, Result: first.Result, Verdict: "no control"}
 		failsBoth := true
 		for _, s := range []struct {
 			name  string
@@ -161,6 +165,7 @@ func controlsFile(real, refuse, accept, out string) error {
 type Counts struct {
 	Defined    int `json:"defined"`
 	Executable int `json:"executable"`
+	Partial    int `json:"partial"` // ran, but an outcome could not be seen
 	Observed   int `json:"observed"`
 	Verified   int `json:"verified"`
 }
@@ -209,6 +214,9 @@ func levels(l *Links, holds []hold, real, repeat map[string][]Line, c Controls) 
 		var n Counts
 		n.Defined = 1
 		first, second := current(j, real[id]), current(j, repeat[id])
+		if all(first, "partial") {
+			n.Partial = 1
+		}
 		if j.State == "current" && !held[id] {
 			n.Executable = 1
 			if slices.ContainsFunc(first, func(x Line) bool { return x.Result != "hold" }) {
@@ -219,7 +227,7 @@ func levels(l *Links, holds []hold, real, repeat map[string][]Line, c Controls) 
 			}
 		}
 		add := func(to Counts) Counts {
-			return Counts{to.Defined + n.Defined, to.Executable + n.Executable, to.Observed + n.Observed, to.Verified + n.Verified}
+			return Counts{to.Defined + n.Defined, to.Executable + n.Executable, to.Partial + n.Partial, to.Observed + n.Observed, to.Verified + n.Verified}
 		}
 		parts := strings.Split(id, "-")
 		area := parts[min(1, len(parts)-1)]
