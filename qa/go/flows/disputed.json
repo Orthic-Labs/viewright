@@ -1,0 +1,232 @@
+[
+  {
+    "id": "UJ-CLI-013",
+    "title": "Info on an unsupported or over-limit file",
+    "question": "Should `viewright-cli info` refuse a file of a format ViewRight does not open, or over the open size limits, or describe it?"
+  },
+  {
+    "id": "UJ-CLI-014",
+    "title": "Another program hands a file to the app",
+    "question": "Must the app's local open service refuse every caller but right-ctl and viewright-cli, given the rule that engines must not refuse other callers?"
+  },
+  {
+    "id": "UJ-DOCX-017",
+    "title": "Copy a Word document as Markdown",
+    "question": "Is 'Copy as Markdown' for a Word document a current feature, and what Markdown must it produce?"
+  },
+  {
+    "id": "UJ-DOCX-018",
+    "title": "Open a damaged or protected Word file",
+    "question": "What must the person see for a DOCX that is not a valid package or is password-encrypted?"
+  },
+  {
+    "id": "UJ-FILES-006",
+    "title": "A recent file that no longer exists",
+    "question": "When a file listed under Recent has been deleted or moved, is it still listed, and what does the person see on clicking it?"
+  },
+  {
+    "id": "UJ-FILES-012",
+    "title": "Folder search skips and limits",
+    "question": "Are the folder-search skips and limits (hidden, node_modules, target, files over 8 MiB, 2,000 matches, 20,000 files, drive root refused) intended, and what is the person told when one applies?"
+  },
+  {
+    "id": "UJ-FILES-019",
+    "title": "A saved tab of a type no longer opened",
+    "question": "Should a saved tab of a file type this version no longer opens be silently forgotten at startup?"
+  },
+  {
+    "id": "UJ-FILES-020",
+    "title": "Hide and show the sidebar from the keyboard",
+    "question": "Does Ctrl/Cmd+E toggle the sidebar (PRODUCT.md:143) or start and stop editing (FEATURES.md:34), and what toggles the sidebar if it is editing?"
+  },
+  {
+    "id": "UJ-HTML-031",
+    "title": "Which view a page first opens in",
+    "question": "Does an HTML file open in the Interactive view, the Safe view or the last used view?"
+  },
+  {
+    "id": "UJ-HTML-032",
+    "title": "Module scripts and scripts above the folder",
+    "question": "In Interactive view, must a module script or a ../ script inside the site root run, or show a blocked placeholder?"
+  },
+  {
+    "id": "UJ-HTML-033",
+    "title": "Links to pages above the entry folder",
+    "question": "Is in-preview page navigation limited to the entry file's folder or to the whole site root like other links?"
+  },
+  {
+    "id": "UJ-HTML-034",
+    "title": "Live web pages in hidden tabs",
+    "question": "Must a live http(s) web tab be muted and throttled when hidden, and what is observed?"
+  },
+  {
+    "id": "UJ-HTML-035",
+    "title": "An address that is not a web address",
+    "question": "What does the person see when Open URL is given a non-http address (such as file: or ftp:) or the app's own address?"
+  },
+  {
+    "id": "UJ-HTML-036",
+    "title": "Choosing a site root that does not hold the page",
+    "question": "What does the person see when the chosen site root folder does not contain the page?"
+  },
+  {
+    "id": "UJ-HTML-037",
+    "title": "View a web page at a device width",
+    "question": "What device-width controls does a web page tab offer, with which labels and widths?"
+  },
+  {
+    "id": "UJ-IMAGE-015",
+    "title": "Pictures between the two size limits",
+    "question": "What byte and pixel limits apply to pictures, including HEIC and TIFF: 50 MiB, or 256 MiB and 200 million pixels?"
+  },
+  {
+    "id": "UJ-IMAGE-016",
+    "title": "What Save writes for an edited picture",
+    "question": "When an edited picture is saved, does it overwrite the file in its own format with its Exif, and what is written for HEIC, TIFF, SVG and animated GIF?"
+  },
+  {
+    "id": "UJ-IMAGE-017",
+    "title": "When the photo's location appears",
+    "question": "Must a picture's GPS position be shown only after the person asks for it?"
+  },
+  {
+    "id": "UJ-IMAGE-018",
+    "title": "Open a damaged picture",
+    "question": "What does the person see when a picture file is damaged or cannot be decoded?"
+  },
+  {
+    "id": "UJ-MD-030",
+    "title": "Picture pasted into the source view",
+    "question": "When an image is pasted in the source view of a saved Markdown file, is a data URI inserted into the text or a file stored in <doc>.assets and linked?"
+  },
+  {
+    "id": "UJ-MD-031",
+    "title": "Replace words on the rendered page",
+    "question": "Does Find on the rendered Markdown page offer Replace and Replace all (FEATURES.md) or find only (ARCHITECTURE.md and PRODUCT.md)?"
+  },
+  {
+    "id": "UJ-MD-032",
+    "title": "A link address the app will not accept",
+    "question": "When the link popover rejects an unsafe address such as javascript:, what does the person see?"
+  },
+  {
+    "id": "UJ-MD-033",
+    "title": "Pick a note from a very large folder",
+    "question": "Over 1,000 files, 20 MiB total or 2 MiB for one file, does the link picker refuse the listing or show a partial list saying so?"
+  },
+  {
+    "id": "UJ-MD-034",
+    "title": "Title of a note without a first-level heading",
+    "question": "Should a file with no H1 take its first H2 as its title in the link picker, or have none?"
+  },
+  {
+    "id": "UJ-MD-035",
+    "title": "An MDX page with a very large import graph",
+    "question": "What are the maximum module count and total bytes for one MDX preview, and what does the person see when exceeded?"
+  },
+  {
+    "id": "UJ-MD-036",
+    "title": "A remote picture beyond the safety limits",
+    "question": "Which limits apply to allowed remote pictures (public addresses, redirects, size, pixels, time), and what does the person see when one is exceeded?"
+  },
+  {
+    "id": "UJ-PDF-014",
+    "title": "Redo a PDF text edit",
+    "question": "After undoing a PDF source-text edit (alone or mixed with annotations), should Redo bring it back, or is redo deferred and what should the person see?"
+  },
+  {
+    "id": "UJ-PDF-024",
+    "title": "Fill a signed or XFA form",
+    "question": "Should ViewRight refuse to fill XFA forms and digitally signed PDFs, and with what message?"
+  },
+  {
+    "id": "UJ-PDF-029",
+    "title": "Add pages from another PDF",
+    "question": "Is merging another PDF into the open one a ViewRight feature (page insert is listed as not built), and what would the person see?"
+  },
+  {
+    "id": "UJ-PDF-033",
+    "title": "Make searchable over the original",
+    "question": "Does 'make searchable' write over the original PDF or only into a new file the person chooses?"
+  },
+  {
+    "id": "UJ-PDF-038",
+    "title": "Which engine shows a read-only PDF on Mac",
+    "question": "On an installed Mac, is a read-only PDF shown by the system PDFKit pane (handing off to pdf.js for editing) or by pdf.js as on Windows, and so which toolbar and behaviour does the person see?"
+  },
+  {
+    "id": "UJ-SAVE-021",
+    "title": "Choosing what to do about an outside change",
+    "question": "What are the labels and results of the choices in the 'file changed on disk' question (keep mine, load theirs, save as)?"
+  },
+  {
+    "id": "UJ-SAVE-022",
+    "title": "Quitting with an unsaved Markdown file",
+    "question": "On quit with a changed Markdown or MDX file, does the app ask, or keep it silently as a draft like a TXT file?"
+  },
+  {
+    "id": "UJ-SAVE-023",
+    "title": "The file changed while a draft was waiting",
+    "question": "If the file changes on disk while the app is closed with an unsaved draft, what does the person see, and is the draft kept?"
+  },
+  {
+    "id": "UJ-SAVE-024",
+    "title": "Line endings and byte-order mark after editing a text file",
+    "question": "After an edit to a plain text file, must Save keep its CRLF line endings and UTF-8 byte-order mark?"
+  },
+  {
+    "id": "UJ-SAVE-025",
+    "title": "Backup copy beside a saved file",
+    "question": "Must a save leave a .bak copy of the previous file beside it?"
+  },
+  {
+    "id": "UJ-SAVE-026",
+    "title": "Open a file with an unlisted extension",
+    "question": "Is a plain-text file with an unlisted extension such as notes.xyz refused or opened as text?"
+  },
+  {
+    "id": "UJ-SAVE-027",
+    "title": "Update on macOS with unsaved work",
+    "question": "On macOS, must an in-app update preserve unsaved edits, and what does the person see?"
+  },
+  {
+    "id": "UJ-SET-006",
+    "title": "Older settings that cannot be read",
+    "question": "When the older settings file cannot be read and settings are read-only for the session, what must the person see, both on screen and when they try to change a setting?"
+  },
+  {
+    "id": "UJ-SHELL-008",
+    "title": "What the start page offers",
+    "question": "What does the start page (no tab open) show, and which actions and labels does it offer?"
+  },
+  {
+    "id": "UJ-SHELL-012",
+    "title": "Run a command from the palette",
+    "question": "Which commands does the palette list, under what labels, how does typing narrow them, and what closes it?"
+  },
+  {
+    "id": "UJ-SHELL-016",
+    "title": "Blurred glass surfaces in the chrome",
+    "question": "Is in-page CSS glass (backdrop-filter) on menus, toasts and the palette allowed, or does 'no glass for us' ban it too?"
+  },
+  {
+    "id": "UJ-SHELL-020",
+    "title": "Pin a tab",
+    "question": "Can tabs be pinned (CHANGELOG.md:23) or not (FEATURES.md:231), and if so how, and what does a pinned tab do?"
+  },
+  {
+    "id": "UJ-SHELL-021",
+    "title": "Two documents side by side",
+    "question": "How does a person put two documents side by side and go back to one, and what do they see?"
+  },
+  {
+    "id": "UJ-SHELL-033",
+    "title": "A copied network path",
+    "question": "Should a UNC path taken from the clipboard be refused, or opened as today?"
+  },
+  {
+    "id": "UJ-TEXT-012",
+    "title": "What Ctrl/Cmd+E does",
+    "question": "Does Ctrl/Cmd+E start editing (FEATURES.md) or toggle the sidebar (PRODUCT.md shortcut list)?"
+  }
+]

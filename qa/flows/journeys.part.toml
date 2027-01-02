@@ -33,7 +33,7 @@ go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", 
 ] }
 
 [[journey]]
-id = "TestUJ_DOCX_001"
+id = "flow-uj-docx-001"
 title = "Read a Word file, then edit and save it"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -44,7 +44,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_001" }
 
 [[journey]]
-id = "TestUJ_DOCX_002"
+id = "flow-uj-docx-002"
 title = "Save a Word file under a new name"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -55,7 +55,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_002" }
 
 [[journey]]
-id = "TestUJ_DOCX_005"
+id = "flow-uj-docx-005"
 title = "The file changed elsewhere before saving"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -66,7 +66,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_005" }
 
 [[journey]]
-id = "TestUJ_DOCX_006"
+id = "flow-uj-docx-006"
 title = "Find while reading, replace all while editing"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -77,7 +77,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_006" }
 
 [[journey]]
-id = "TestUJ_DOCX_007"
+id = "flow-uj-docx-007"
 title = "Format, insert and undo"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -88,7 +88,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_007" }
 
 [[journey]]
-id = "TestUJ_DOCX_009"
+id = "flow-uj-docx-009"
 title = "Start a list that Word will keep"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -99,7 +99,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_009" }
 
 [[journey]]
-id = "TestUJ_DOCX_010"
+id = "flow-uj-docx-010"
 title = "Print or save a Word file as PDF"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -110,7 +110,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_010" }
 
 [[journey]]
-id = "TestUJ_DOCX_011"
+id = "flow-uj-docx-011"
 title = "See review marks and headers"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -121,7 +121,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_011" }
 
 [[journey]]
-id = "TestUJ_DOCX_012"
+id = "flow-uj-docx-012"
 title = "Read a file whose pages come out blank"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -132,20 +132,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_012" }
 
 [[journey]]
-id = "flow-terminal-files"
-title = "User flows, terminal: Sidebar, folders, folder search, pins, recents and reopening tabs"
-platforms = ["windows"]
-surface = "engine"
-tier = "fast"
-class = "core"
-batch = "flows-terminal"
-reset = "read-only"
-go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = [
-  "TestUJ_FILES_003",
-] }
-
-[[journey]]
-id = "TestUJ_FILES_001"
+id = "flow-uj-files-001"
 title = "Browse a folder and open a file"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -156,7 +143,18 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_001" }
 
 [[journey]]
-id = "TestUJ_FILES_005"
+id = "flow-uj-files-003"
+title = "Mapped network drives are not listed"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_003" }
+
+[[journey]]
+id = "flow-uj-files-005"
 title = "Reopen a file from Recent"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -167,7 +165,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_005" }
 
 [[journey]]
-id = "TestUJ_FILES_007"
+id = "flow-uj-files-007"
 title = "Pin a file and a folder and keep them"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -178,7 +176,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_007" }
 
 [[journey]]
-id = "TestUJ_FILES_008"
+id = "flow-uj-files-008"
 title = "Unpin an item"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -189,7 +187,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_008" }
 
 [[journey]]
-id = "TestUJ_FILES_010"
+id = "flow-uj-files-010"
 title = "Filter the sidebar by name"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -200,7 +198,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_010" }
 
 [[journey]]
-id = "TestUJ_FILES_011"
+id = "flow-uj-files-011"
 title = "Search the text files of a folder"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -211,7 +209,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_011" }
 
 [[journey]]
-id = "TestUJ_FILES_013"
+id = "flow-uj-files-013"
 title = "Show a file in File Explorer"
 platforms = ["windows"]
 surface = "dev"
@@ -222,7 +220,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_013" }
 
 [[journey]]
-id = "TestUJ_FILES_014"
+id = "flow-uj-files-014"
 title = "Show a file in Finder"
 platforms = ["macos"]
 surface = "dev"
@@ -233,7 +231,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_014" }
 
 [[journey]]
-id = "TestUJ_FILES_015"
+id = "flow-uj-files-015"
 title = "Tabs come back after a restart"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -244,7 +242,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_015" }
 
 [[journey]]
-id = "TestUJ_FILES_016"
+id = "flow-uj-files-016"
 title = "With session restore off, file tabs stay closed"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -255,7 +253,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_016" }
 
 [[journey]]
-id = "TestUJ_FILES_017"
+id = "flow-uj-files-017"
 title = "An untitled draft survives a restart"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -266,7 +264,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_017" }
 
 [[journey]]
-id = "TestUJ_HTML_001"
+id = "flow-uj-html-001"
 title = "Read a page interactively, safely and as source"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -277,7 +275,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_001" }
 
 [[journey]]
-id = "TestUJ_HTML_002"
+id = "flow-uj-html-002"
 title = "A page's own script file and web library run"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -288,7 +286,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_002" }
 
 [[journey]]
-id = "TestUJ_HTML_003"
+id = "flow-uj-html-003"
 title = "A hostile page stays walled off"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -299,7 +297,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_003" }
 
 [[journey]]
-id = "TestUJ_HTML_004"
+id = "flow-uj-html-004"
 title = "Project pictures above the page's folder show"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -310,7 +308,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_004" }
 
 [[journey]]
-id = "TestUJ_HTML_005"
+id = "flow-uj-html-005"
 title = "Give a loose page its site root"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -321,7 +319,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_005" }
 
 [[journey]]
-id = "TestUJ_HTML_006"
+id = "flow-uj-html-006"
 title = "The home folder is never opened up to a page"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -332,7 +330,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_006" }
 
 [[journey]]
-id = "TestUJ_HTML_007"
+id = "flow-uj-html-007"
 title = "Play a large local video"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -343,7 +341,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_007" }
 
 [[journey]]
-id = "TestUJ_HTML_008"
+id = "flow-uj-html-008"
 title = "An oversized picture is refused in the Safe view"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -354,7 +352,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_008" }
 
 [[journey]]
-id = "TestUJ_HTML_009"
+id = "flow-uj-html-009"
 title = "Fix a paragraph in the page and save"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -365,7 +363,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_009" }
 
 [[journey]]
-id = "TestUJ_HTML_010"
+id = "flow-uj-html-010"
 title = "Format a word, then think better of it"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -376,7 +374,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_010" }
 
 [[journey]]
-id = "TestUJ_HTML_011"
+id = "flow-uj-html-011"
 title = "Script-made content is edited in the source"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -387,7 +385,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_011" }
 
 [[journey]]
-id = "TestUJ_HTML_012"
+id = "flow-uj-html-012"
 title = "Edit the source, paste a picture and save"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -398,7 +396,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_012" }
 
 [[journey]]
-id = "TestUJ_HTML_013"
+id = "flow-uj-html-013"
 title = "Start editing from the Interactive view"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -409,7 +407,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_013" }
 
 [[journey]]
-id = "TestUJ_HTML_015"
+id = "flow-uj-html-015"
 title = "Follow links to the web and to a sibling page"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -420,7 +418,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_015" }
 
 [[journey]]
-id = "TestUJ_HTML_016"
+id = "flow-uj-html-016"
 title = "A link to a file outside the page's folder tree does nothing"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -431,7 +429,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_016" }
 
 [[journey]]
-id = "TestUJ_HTML_017"
+id = "flow-uj-html-017"
 title = "Right-click a link on Windows"
 platforms = ["windows"]
 surface = "dev"
@@ -442,7 +440,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_017" }
 
 [[journey]]
-id = "TestUJ_HTML_019"
+id = "flow-uj-html-019"
 title = "A hidden page goes quiet and resumes"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -453,7 +451,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_019" }
 
 [[journey]]
-id = "TestUJ_HTML_020"
+id = "flow-uj-html-020"
 title = "A frozen page does not freeze the next start"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -464,7 +462,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_020" }
 
 [[journey]]
-id = "TestUJ_HTML_021"
+id = "flow-uj-html-021"
 title = "Inspect an interactive page"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -475,7 +473,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_021" }
 
 [[journey]]
-id = "TestUJ_HTML_023"
+id = "flow-uj-html-023"
 title = "Open a local development server and reload it"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -486,7 +484,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_023" }
 
 [[journey]]
-id = "TestUJ_HTML_024"
+id = "flow-uj-html-024"
 title = "Open a public site by bare name"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -497,7 +495,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_024" }
 
 [[journey]]
-id = "TestUJ_HTML_025"
+id = "flow-uj-html-025"
 title = "A new-window link stays in the app on Windows"
 platforms = ["windows"]
 surface = "dev"
@@ -508,7 +506,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_025" }
 
 [[journey]]
-id = "TestUJ_HTML_026"
+id = "flow-uj-html-026"
 title = "Find a word in a rendered page"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -519,7 +517,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_026" }
 
 [[journey]]
-id = "TestUJ_IMAGE_001"
+id = "flow-uj-image-001"
 title = "Look closely at a picture"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -530,7 +528,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_001" }
 
 [[journey]]
-id = "TestUJ_IMAGE_002"
+id = "flow-uj-image-002"
 title = "Page through a folder in natural order"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -541,7 +539,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_002" }
 
 [[journey]]
-id = "TestUJ_IMAGE_003"
+id = "flow-uj-image-003"
 title = "Paging never leaves the folder through a link"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -552,7 +550,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_003" }
 
 [[journey]]
-id = "TestUJ_IMAGE_004"
+id = "flow-uj-image-004"
 title = "Open a phone photo and read its details"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -563,7 +561,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_004" }
 
 [[journey]]
-id = "TestUJ_IMAGE_005"
+id = "flow-uj-image-005"
 title = "Rotate, flip, label and export a copy"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -574,7 +572,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_005" }
 
 [[journey]]
-id = "TestUJ_IMAGE_006"
+id = "flow-uj-image-006"
 title = "Crop and export at a smaller size"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -585,7 +583,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_006" }
 
 [[journey]]
-id = "TestUJ_IMAGE_007"
+id = "flow-uj-image-007"
 title = "Adjust colour and take a step back"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -596,7 +594,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_007" }
 
 [[journey]]
-id = "TestUJ_IMAGE_008"
+id = "flow-uj-image-008"
 title = "Closing an edited picture asks first"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -607,7 +605,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_008" }
 
 [[journey]]
-id = "TestUJ_IMAGE_009"
+id = "flow-uj-image-009"
 title = "Saving over a picture changed elsewhere"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -618,7 +616,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_009" }
 
 [[journey]]
-id = "TestUJ_IMAGE_010"
+id = "flow-uj-image-010"
 title = "An edit too large to save says why"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -629,7 +627,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_010" }
 
 [[journey]]
-id = "TestUJ_IMAGE_011"
+id = "flow-uj-image-011"
 title = "Print a large picture at actual size"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -640,7 +638,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_011" }
 
 [[journey]]
-id = "TestUJ_IMAGE_012"
+id = "flow-uj-image-012"
 title = "Edit a picture in another program"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -651,7 +649,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_012" }
 
 [[journey]]
-id = "TestUJ_IMAGE_013"
+id = "flow-uj-image-013"
 title = "A huge picture is refused with the limit"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -662,7 +660,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_013" }
 
 [[journey]]
-id = "TestUJ_MD_001"
+id = "flow-uj-md-001"
 title = "Read a Markdown file of each extension"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -673,7 +671,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_001" }
 
 [[journey]]
-id = "TestUJ_MD_002"
+id = "flow-uj-md-002"
 title = "Edit on the page and save only what was typed"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -684,7 +682,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_002" }
 
 [[journey]]
-id = "TestUJ_MD_003"
+id = "flow-uj-md-003"
 title = "Move between page and source with one undo history"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -695,7 +693,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_003" }
 
 [[journey]]
-id = "TestUJ_MD_004"
+id = "flow-uj-md-004"
 title = "Format text with the toolbar"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -706,7 +704,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_004" }
 
 [[journey]]
-id = "TestUJ_MD_005"
+id = "flow-uj-md-005"
 title = "Add a web link to words"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -717,7 +715,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_005" }
 
 [[journey]]
-id = "TestUJ_MD_006"
+id = "flow-uj-md-006"
 title = "Follow a link to a neighbouring note"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -728,7 +726,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_006" }
 
 [[journey]]
-id = "TestUJ_MD_007"
+id = "flow-uj-md-007"
 title = "Edit a table cell"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -739,7 +737,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_007" }
 
 [[journey]]
-id = "TestUJ_MD_009"
+id = "flow-uj-md-009"
 title = "Pictures beside the note show, missing ones say so"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -750,7 +748,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_009" }
 
 [[journey]]
-id = "TestUJ_MD_010"
+id = "flow-uj-md-010"
 title = "Insert a picture from the computer"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -761,7 +759,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_010" }
 
 [[journey]]
-id = "TestUJ_MD_011"
+id = "flow-uj-md-011"
 title = "Paste a copied picture onto the page"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -772,7 +770,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_011" }
 
 [[journey]]
-id = "TestUJ_MD_013"
+id = "flow-uj-md-013"
 title = "Edit a diagram block and finish"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -783,7 +781,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_013" }
 
 [[journey]]
-id = "TestUJ_MD_014"
+id = "flow-uj-md-014"
 title = "Cancel a block edit"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -794,7 +792,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_014" }
 
 [[journey]]
-id = "TestUJ_MD_015"
+id = "flow-uj-md-015"
 title = "A broken diagram keeps its source"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -805,7 +803,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_015" }
 
 [[journey]]
-id = "TestUJ_MD_016"
+id = "flow-uj-md-016"
 title = "Read code, math, callouts, footnotes and typography"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -816,7 +814,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_016" }
 
 [[journey]]
-id = "TestUJ_MD_017"
+id = "flow-uj-md-017"
 title = "See the document outline"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -827,7 +825,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_017" }
 
 [[journey]]
-id = "TestUJ_MD_018"
+id = "flow-uj-md-018"
 title = "Page and source side by side"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -838,7 +836,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_018" }
 
 [[journey]]
-id = "TestUJ_MD_019"
+id = "flow-uj-md-019"
 title = "Find with a regular expression on the page"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -849,7 +847,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_019" }
 
 [[journey]]
-id = "TestUJ_MD_020"
+id = "flow-uj-md-020"
 title = "Right-click shows ViewRight's menu"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -860,7 +858,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_020" }
 
 [[journey]]
-id = "TestUJ_MD_021"
+id = "flow-uj-md-021"
 title = "Allow a remote picture for this document only"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -871,7 +869,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_021" }
 
 [[journey]]
-id = "TestUJ_MD_022"
+id = "flow-uj-md-022"
 title = "Print includes only approved web pictures"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -882,7 +880,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_022" }
 
 [[journey]]
-id = "TestUJ_MD_023"
+id = "flow-uj-md-023"
 title = "Raw HTML stays hidden until Safe HTML is on"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -893,7 +891,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_023" }
 
 [[journey]]
-id = "TestUJ_MD_024"
+id = "flow-uj-md-024"
 title = "Export as a standalone HTML file"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -904,7 +902,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_024" }
 
 [[journey]]
-id = "TestUJ_MD_025"
+id = "flow-uj-md-025"
 title = "Export as plain text"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -915,7 +913,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_025" }
 
 [[journey]]
-id = "TestUJ_MD_026"
+id = "flow-uj-md-026"
 title = "Preview an MDX page"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -926,7 +924,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_026" }
 
 [[journey]]
-id = "TestUJ_PDF_001"
+id = "flow-uj-pdf-001"
 title = "Read a PDF and move around it"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -937,7 +935,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_001" }
 
 [[journey]]
-id = "TestUJ_PDF_002"
+id = "flow-uj-pdf-002"
 title = "Come back to the same place"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -948,7 +946,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_002" }
 
 [[journey]]
-id = "TestUJ_PDF_003"
+id = "flow-uj-pdf-003"
 title = "Present a PDF full screen"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -959,7 +957,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_003" }
 
 [[journey]]
-id = "TestUJ_PDF_004"
+id = "flow-uj-pdf-004"
 title = "Follow a web link in a PDF"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -970,7 +968,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_004" }
 
 [[journey]]
-id = "TestUJ_PDF_006"
+id = "flow-uj-pdf-006"
 title = "Open a protected PDF"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -981,7 +979,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_006" }
 
 [[journey]]
-id = "TestUJ_PDF_007"
+id = "flow-uj-pdf-007"
 title = "A protected PDF cannot be edited"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -992,7 +990,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_007" }
 
 [[journey]]
-id = "TestUJ_PDF_008"
+id = "flow-uj-pdf-008"
 title = "Find words in a PDF"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1003,7 +1001,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_008" }
 
 [[journey]]
-id = "TestUJ_PDF_010"
+id = "flow-uj-pdf-010"
 title = "Fix a line of existing text and save"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1014,7 +1012,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_010" }
 
 [[journey]]
-id = "TestUJ_PDF_011"
+id = "flow-uj-pdf-011"
 title = "Add a line of styled text"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1025,7 +1023,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_011" }
 
 [[journey]]
-id = "TestUJ_PDF_012"
+id = "flow-uj-pdf-012"
 title = "Leave editing without writing the file"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1036,7 +1034,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_012" }
 
 [[journey]]
-id = "TestUJ_PDF_013"
+id = "flow-uj-pdf-013"
 title = "Undo back to the saved document"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1047,7 +1045,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_013" }
 
 [[journey]]
-id = "TestUJ_PDF_015"
+id = "flow-uj-pdf-015"
 title = "Text that does not fit is refused"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1058,7 +1056,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_015" }
 
 [[journey]]
-id = "TestUJ_PDF_016"
+id = "flow-uj-pdf-016"
 title = "A letter the font lacks is refused"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1069,7 +1067,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_016" }
 
 [[journey]]
-id = "TestUJ_PDF_017"
+id = "flow-uj-pdf-017"
 title = "Right-to-left text is refused"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1080,7 +1078,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_017" }
 
 [[journey]]
-id = "TestUJ_PDF_018"
+id = "flow-uj-pdf-018"
 title = "Uneditable content says why"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1091,7 +1089,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_018" }
 
 [[journey]]
-id = "TestUJ_PDF_019"
+id = "flow-uj-pdf-019"
 title = "Save when another program changed the PDF"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1102,7 +1100,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_019" }
 
 [[journey]]
-id = "TestUJ_PDF_020"
+id = "flow-uj-pdf-020"
 title = "Save As an unedited PDF gives an exact copy"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1113,7 +1111,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_020" }
 
 [[journey]]
-id = "TestUJ_PDF_021"
+id = "flow-uj-pdf-021"
 title = "Mark up a PDF"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1124,7 +1122,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_021" }
 
 [[journey]]
-id = "TestUJ_PDF_022"
+id = "flow-uj-pdf-022"
 title = "Review the notes in a PDF"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1135,7 +1133,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_022" }
 
 [[journey]]
-id = "TestUJ_PDF_023"
+id = "flow-uj-pdf-023"
 title = "Fill in a form and save"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1146,7 +1144,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_023" }
 
 [[journey]]
-id = "TestUJ_PDF_025"
+id = "flow-uj-pdf-025"
 title = "Sign a page with a drawn signature"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1157,7 +1155,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_025" }
 
 [[journey]]
-id = "TestUJ_PDF_026"
+id = "flow-uj-pdf-026"
 title = "Redact a line"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1168,7 +1166,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_026" }
 
 [[journey]]
-id = "TestUJ_PDF_027"
+id = "flow-uj-pdf-027"
 title = "Rearrange and delete pages"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1179,7 +1177,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_027" }
 
 [[journey]]
-id = "TestUJ_PDF_028"
+id = "flow-uj-pdf-028"
 title = "Extract pages into a new PDF"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1190,7 +1188,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_028" }
 
 [[journey]]
-id = "TestUJ_PDF_030"
+id = "flow-uj-pdf-030"
 title = "Recognise a scanned page and search it"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1201,7 +1199,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_030" }
 
 [[journey]]
-id = "TestUJ_PDF_031"
+id = "flow-uj-pdf-031"
 title = "Recognise a whole scanned document"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1212,7 +1210,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_031" }
 
 [[journey]]
-id = "TestUJ_PDF_032"
+id = "flow-uj-pdf-032"
 title = "Save a searchable copy of a scan"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1223,7 +1221,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_032" }
 
 [[journey]]
-id = "TestUJ_PDF_034"
+id = "flow-uj-pdf-034"
 title = "Clicking scanned words explains they cannot be rewritten"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1234,7 +1232,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_034" }
 
 [[journey]]
-id = "TestUJ_PDF_036"
+id = "flow-uj-pdf-036"
 title = "Print a PDF"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1245,7 +1243,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_036" }
 
 [[journey]]
-id = "TestUJ_SAVE_001"
+id = "flow-uj-save-001"
 title = "Autosave writes after a pause"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1256,7 +1254,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_001" }
 
 [[journey]]
-id = "TestUJ_SAVE_002"
+id = "flow-uj-save-002"
 title = "With autosave off nothing is written until Save"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1267,7 +1265,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_002" }
 
 [[journey]]
-id = "TestUJ_SAVE_003"
+id = "flow-uj-save-003"
 title = "A new note waits for its first Save"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1278,7 +1276,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_003" }
 
 [[journey]]
-id = "TestUJ_SAVE_004"
+id = "flow-uj-save-004"
 title = "A file changed elsewhere is not overwritten"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1289,7 +1287,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_004" }
 
 [[journey]]
-id = "TestUJ_SAVE_005"
+id = "flow-uj-save-005"
 title = "Autosave does not overwrite an outside change"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1300,7 +1298,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_005" }
 
 [[journey]]
-id = "TestUJ_SAVE_006"
+id = "flow-uj-save-006"
 title = "Deleted file with edits offers Save as"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1311,7 +1309,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_006" }
 
 [[journey]]
-id = "TestUJ_SAVE_007"
+id = "flow-uj-save-007"
 title = "Closing a tab with unsaved work asks first"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1322,7 +1320,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_007" }
 
 [[journey]]
-id = "TestUJ_SAVE_008"
+id = "flow-uj-save-008"
 title = "Discard changes when closing"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1333,7 +1331,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_008" }
 
 [[journey]]
-id = "TestUJ_SAVE_009"
+id = "flow-uj-save-009"
 title = "Unsaved text file comes back after quitting"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1344,7 +1342,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_009" }
 
 [[journey]]
-id = "TestUJ_SAVE_010"
+id = "flow-uj-save-010"
 title = "An untitled note survives a relaunch"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1355,7 +1353,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_010" }
 
 [[journey]]
-id = "TestUJ_SAVE_012"
+id = "flow-uj-save-012"
 title = "A character the encoding cannot hold saves as UTF-8 and says so"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1366,7 +1364,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_012" }
 
 [[journey]]
-id = "TestUJ_SAVE_015"
+id = "flow-uj-save-015"
 title = "A binary file named as text is refused"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1377,7 +1375,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_015" }
 
 [[journey]]
-id = "TestUJ_SAVE_017"
+id = "flow-uj-save-017"
 title = "A Windows update keeps unsaved work"
 platforms = ["windows"]
 surface = "dev"
@@ -1388,7 +1386,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_017" }
 
 [[journey]]
-id = "TestUJ_SAVE_018"
+id = "flow-uj-save-018"
 title = "A failed Windows update gives back the old app and the work"
 platforms = ["windows"]
 surface = "dev"
@@ -1399,7 +1397,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_018" }
 
 [[journey]]
-id = "TestUJ_SAVE_019"
+id = "flow-uj-save-019"
 title = "A damaged app database does not stop the app"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1410,7 +1408,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_019" }
 
 [[journey]]
-id = "TestUJ_SET_001"
+id = "flow-uj-set-001"
 title = "A new install follows the computer's look"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1421,7 +1419,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_001" }
 
 [[journey]]
-id = "TestUJ_SET_002"
+id = "flow-uj-set-002"
 title = "Choose a look and keep it"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1432,7 +1430,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_002" }
 
 [[journey]]
-id = "TestUJ_SET_004"
+id = "flow-uj-set-004"
 title = "A retired font choice moves to its replacement"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1443,7 +1441,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_004" }
 
 [[journey]]
-id = "TestUJ_SET_005"
+id = "flow-uj-set-005"
 title = "Older settings carry over on first start"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1454,7 +1452,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_005" }
 
 [[journey]]
-id = "TestUJ_SET_008"
+id = "flow-uj-set-008"
 title = "Read the legal documents from About"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1465,7 +1463,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_008" }
 
 [[journey]]
-id = "TestUJ_SET_009"
+id = "flow-uj-set-009"
 title = "Check for an update by hand"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1476,7 +1474,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_009" }
 
 [[journey]]
-id = "TestUJ_SET_010"
+id = "flow-uj-set-010"
 title = "Check for updates with no network"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1487,7 +1485,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_010" }
 
 [[journey]]
-id = "TestUJ_SET_011"
+id = "flow-uj-set-011"
 title = "Be told of updates at start"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1498,7 +1496,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_011" }
 
 [[journey]]
-id = "TestUJ_SET_013"
+id = "flow-uj-set-013"
 title = "Turn diagnostics off and have it stay off"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1509,7 +1507,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_013" }
 
 [[journey]]
-id = "TestUJ_SET_014"
+id = "flow-uj-set-014"
 title = "Send the log to support"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1520,7 +1518,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_014" }
 
 [[journey]]
-id = "TestUJ_SET_016"
+id = "flow-uj-set-016"
 title = "Make ViewRight the default on Mac"
 platforms = ["macos"]
 surface = "dev"
@@ -1531,7 +1529,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_016" }
 
 [[journey]]
-id = "TestUJ_SET_017"
+id = "flow-uj-set-017"
 title = "Make ViewRight the default on Windows"
 platforms = ["windows"]
 surface = "dev"
@@ -1542,21 +1540,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_017" }
 
 [[journey]]
-id = "flow-terminal-shell"
-title = "User flows, terminal: First start, terms, tabs, title bar, start page, palette, find across tabs, second start and drops"
-platforms = ["macos", "windows"]
-surface = "engine"
-tier = "fast"
-class = "core"
-batch = "flows-terminal"
-reset = "read-only"
-go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = [
-  "TestUJ_SHELL_014",
-  "TestUJ_SHELL_019",
-] }
-
-[[journey]]
-id = "TestUJ_SHELL_001"
+id = "flow-uj-shell-001"
 title = "First start asks for the privacy notice once"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1567,7 +1551,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_001" }
 
 [[journey]]
-id = "TestUJ_SHELL_002"
+id = "flow-uj-shell-002"
 title = "A file cannot be read past the first-run screen"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1578,7 +1562,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_002" }
 
 [[journey]]
-id = "TestUJ_SHELL_003"
+id = "flow-uj-shell-003"
 title = "Changed terms ask again"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1589,7 +1573,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_003" }
 
 [[journey]]
-id = "TestUJ_SHELL_004"
+id = "flow-uj-shell-004"
 title = "Open several files and move between tabs"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1600,7 +1584,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_004" }
 
 [[journey]]
-id = "TestUJ_SHELL_005"
+id = "flow-uj-shell-005"
 title = "Closing a tab returns to the one used last, and it can be reopened"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1611,7 +1595,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_005" }
 
 [[journey]]
-id = "TestUJ_SHELL_007"
+id = "flow-uj-shell-007"
 title = "Closing the only tab shows the start page"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1622,7 +1606,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_007" }
 
 [[journey]]
-id = "TestUJ_SHELL_009"
+id = "flow-uj-shell-009"
 title = "More tabs than are kept live"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1633,7 +1617,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_009" }
 
 [[journey]]
-id = "TestUJ_SHELL_010"
+id = "flow-uj-shell-010"
 title = "Write a new note"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1644,7 +1628,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_010" }
 
 [[journey]]
-id = "TestUJ_SHELL_011"
+id = "flow-uj-shell-011"
 title = "Open the command palette"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1655,7 +1639,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_011" }
 
 [[journey]]
-id = "TestUJ_SHELL_013"
+id = "flow-uj-shell-013"
 title = "Look up the keyboard shortcuts"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1666,7 +1650,18 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_013" }
 
 [[journey]]
-id = "TestUJ_SHELL_017"
+id = "flow-uj-shell-014"
+title = "Tabs sit in the title bar"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_014" }
+
+[[journey]]
+id = "flow-uj-shell-017"
 title = "The smallest window on Windows"
 platforms = ["windows"]
 surface = "dev"
@@ -1677,7 +1672,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_017" }
 
 [[journey]]
-id = "TestUJ_SHELL_018"
+id = "flow-uj-shell-018"
 title = "The smallest window on macOS"
 platforms = ["macos"]
 surface = "dev"
@@ -1688,7 +1683,18 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_018" }
 
 [[journey]]
-id = "TestUJ_SHELL_022"
+id = "flow-uj-shell-019"
+title = "Preview a tab by hovering"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_019" }
+
+[[journey]]
+id = "flow-uj-shell-022"
 title = "Find a word across open tabs"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1699,7 +1705,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_022" }
 
 [[journey]]
-id = "TestUJ_SHELL_023"
+id = "flow-uj-shell-023"
 title = "Find with a pattern"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1710,7 +1716,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_023" }
 
 [[journey]]
-id = "TestUJ_SHELL_025"
+id = "flow-uj-shell-025"
 title = "Open a second file while the app runs"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1721,7 +1727,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_025" }
 
 [[journey]]
-id = "TestUJ_SHELL_026"
+id = "flow-uj-shell-026"
 title = "Start the app again with nothing"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1732,7 +1738,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_026" }
 
 [[journey]]
-id = "TestUJ_SHELL_027"
+id = "flow-uj-shell-027"
 title = "Drop supported and unsupported files together"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1743,7 +1749,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_027" }
 
 [[journey]]
-id = "TestUJ_SHELL_029"
+id = "flow-uj-shell-029"
 title = "Open copied text as a draft"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1754,7 +1760,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_029" }
 
 [[journey]]
-id = "TestUJ_SHELL_030"
+id = "flow-uj-shell-030"
 title = "Open a copied web address"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1765,7 +1771,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_030" }
 
 [[journey]]
-id = "TestUJ_SHELL_031"
+id = "flow-uj-shell-031"
 title = "Open a copied file"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1776,7 +1782,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_031" }
 
 [[journey]]
-id = "TestUJ_SHELL_032"
+id = "flow-uj-shell-032"
 title = "Pasting into a field stays a normal paste"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1787,7 +1793,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_032" }
 
 [[journey]]
-id = "TestUJ_SHELL_034"
+id = "flow-uj-shell-034"
 title = "A damaged database does not stop the app"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1798,7 +1804,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_034" }
 
 [[journey]]
-id = "TestUJ_TEXT_001"
+id = "flow-uj-text-001"
 title = "Change a settings file and save it"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1809,7 +1815,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_001" }
 
 [[journey]]
-id = "TestUJ_TEXT_002"
+id = "flow-uj-text-002"
 title = "Read coloured, foldable code"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1820,7 +1826,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_002" }
 
 [[journey]]
-id = "TestUJ_TEXT_003"
+id = "flow-uj-text-003"
 title = "See a CSV as a table"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1831,7 +1837,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_003" }
 
 [[journey]]
-id = "TestUJ_TEXT_004"
+id = "flow-uj-text-004"
 title = "See JSON as a tree"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1842,7 +1848,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_004" }
 
 [[journey]]
-id = "TestUJ_TEXT_005"
+id = "flow-uj-text-005"
 title = "Watch a log as it grows"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1853,7 +1859,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_005" }
 
 [[journey]]
-id = "TestUJ_TEXT_006"
+id = "flow-uj-text-006"
 title = "Find with match case and whole word"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1864,7 +1870,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_006" }
 
 [[journey]]
-id = "TestUJ_TEXT_007"
+id = "flow-uj-text-007"
 title = "Replace one, then all"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1875,7 +1881,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_007" }
 
 [[journey]]
-id = "TestUJ_TEXT_008"
+id = "flow-uj-text-008"
 title = "An invalid regular expression is rejected"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1886,7 +1892,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_008" }
 
 [[journey]]
-id = "TestUJ_TEXT_009"
+id = "flow-uj-text-009"
 title = "Wrap long lines and enlarge the text"
 platforms = ["macos", "windows"]
 surface = "dev"
@@ -1897,7 +1903,7 @@ reset = "verified"
 go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_009" }
 
 [[journey]]
-id = "TestUJ_TEXT_011"
+id = "flow-uj-text-011"
 title = "Paste a picture into HTML source"
 platforms = ["macos", "windows"]
 surface = "dev"

@@ -1,0 +1,186 @@
+[
+  {
+    "id": "UJ-CLI-011",
+    "title": "Ask whether the app is running"
+  },
+  {
+    "id": "UJ-CLI-012",
+    "title": "Info reports the text encoding"
+  },
+  {
+    "id": "UJ-DOCX-003",
+    "title": "Close a Word file with unsaved changes"
+  },
+  {
+    "id": "UJ-DOCX-004",
+    "title": "A failed save keeps the file and the edits"
+  },
+  {
+    "id": "UJ-DOCX-008",
+    "title": "Zoom has limits"
+  },
+  {
+    "id": "UJ-DOCX-013",
+    "title": "No blank-page panel over Chinese that rendered"
+  },
+  {
+    "id": "UJ-DOCX-014",
+    "title": "A file that unpacks too large is refused"
+  },
+  {
+    "id": "UJ-DOCX-015",
+    "title": "Start a new Word document"
+  },
+  {
+    "id": "UJ-DOCX-016",
+    "title": "Experimental label while reading"
+  },
+  {
+    "id": "UJ-FILES-002",
+    "title": "A folder lists folders first and hides system clutter"
+  },
+  {
+    "id": "UJ-FILES-004",
+    "title": "A very large folder says it was cut short"
+  },
+  {
+    "id": "UJ-FILES-009",
+    "title": "A pin whose file is gone is left out"
+  },
+  {
+    "id": "UJ-FILES-018",
+    "title": "A deleted file is skipped at restart"
+  },
+  {
+    "id": "UJ-FILES-021",
+    "title": "An open file is deleted by another program"
+  },
+  {
+    "id": "UJ-HTML-014",
+    "title": "Be told when a double-click switches to Safe"
+  },
+  {
+    "id": "UJ-HTML-018",
+    "title": "Right-click a link on a Mac"
+  },
+  {
+    "id": "UJ-HTML-022",
+    "title": "The inspector shows the page in front of me"
+  },
+  {
+    "id": "UJ-HTML-027",
+    "title": "Undo an in-place edit"
+  },
+  {
+    "id": "UJ-HTML-028",
+    "title": "Finishing an edit keeps the page's scripts"
+  },
+  {
+    "id": "UJ-HTML-029",
+    "title": "A local page cannot probe local services"
+  },
+  {
+    "id": "UJ-HTML-030",
+    "title": "No dead developer tools button on web pages"
+  },
+  {
+    "id": "UJ-IMAGE-014",
+    "title": "See keyboard focus on picture controls"
+  },
+  {
+    "id": "UJ-MD-008",
+    "title": "A table row added on the page reaches the file"
+  },
+  {
+    "id": "UJ-MD-012",
+    "title": "A picture file with script in it is refused"
+  },
+  {
+    "id": "UJ-MD-027",
+    "title": "An MDX import outside the folder is refused"
+  },
+  {
+    "id": "UJ-MD-028",
+    "title": "An import shown in a code sample is not run"
+  },
+  {
+    "id": "UJ-MD-029",
+    "title": "A hostile MDX page cannot act in the app"
+  },
+  {
+    "id": "UJ-PDF-005",
+    "title": "A link to a local file or script does nothing"
+  },
+  {
+    "id": "UJ-PDF-009",
+    "title": "Highlights stay on the matched letters"
+  },
+  {
+    "id": "UJ-PDF-035",
+    "title": "No recognise button without recognition support"
+  },
+  {
+    "id": "UJ-PDF-037",
+    "title": "Open a very large PDF"
+  },
+  {
+    "id": "UJ-SAVE-011",
+    "title": "Quit asks when a draft could not be stored"
+  },
+  {
+    "id": "UJ-SAVE-013",
+    "title": "Saving an unedited old-encoding file keeps its bytes"
+  },
+  {
+    "id": "UJ-SAVE-014",
+    "title": "A damaged file is not saved without confirmation"
+  },
+  {
+    "id": "UJ-SAVE-016",
+    "title": "A text file over the size limit is refused with the limit"
+  },
+  {
+    "id": "UJ-SAVE-020",
+    "title": "An update with a changed PDF not yet saved"
+  },
+  {
+    "id": "UJ-SET-003",
+    "title": "Change the document font"
+  },
+  {
+    "id": "UJ-SET-007",
+    "title": "Find every settings section"
+  },
+  {
+    "id": "UJ-SET-012",
+    "title": "A failed install offers a manual download"
+  },
+  {
+    "id": "UJ-SET-015",
+    "title": "Clear the log"
+  },
+  {
+    "id": "UJ-SHELL-006",
+    "title": "Only the last ten closed tabs can be reopened"
+  },
+  {
+    "id": "UJ-SHELL-015",
+    "title": "Windows title bar and menus are polished"
+  },
+  {
+    "id": "UJ-SHELL-024",
+    "title": "Search says which tabs it did not search"
+  },
+  {
+    "id": "UJ-SHELL-028",
+    "title": "A dropped folder or unsupported file says why"
+  },
+  {
+    "id": "UJ-SHELL-035",
+    "title": "A database that cannot be opened is explained"
+  },
+  {
+    "id": "UJ-TEXT-010",
+    "title": "Format tidies trailing spaces"
+  }
+]

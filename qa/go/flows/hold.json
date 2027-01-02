@@ -1,0 +1,3279 @@
+[
+  {
+    "journey": "UJ-CLI-001",
+    "step": 0,
+    "reason": "the start fact app = closed cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-001",
+    "step": 1,
+    "reason": "a command line journey cannot see the screen: window \"ViewRight main window\" is not shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-002",
+    "step": 0,
+    "reason": "the start fact app = closed cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-002",
+    "step": 1,
+    "reason": "a command line journey cannot see the screen: window \"ViewRight main window\" is not shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-003",
+    "step": 0,
+    "reason": "sample: a valid 1x1 pixel PNG picture named p.png"
+  },
+  {
+    "journey": "UJ-CLI-003",
+    "step": 0,
+    "reason": "the sample file p.png must be supplied: A valid 1x1 pixel PNG picture"
+  },
+  {
+    "journey": "UJ-CLI-005",
+    "step": 0,
+    "reason": "runner: `open` reaches the signed-in person's own ViewRight; the command has no tester identity that keeps it on a test profile"
+  },
+  {
+    "journey": "UJ-CLI-005",
+    "step": 0,
+    "reason": "the start fact app = running cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-005",
+    "step": 0,
+    "reason": "the start fact terms_accepted = true cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-005",
+    "step": 2,
+    "reason": "a command line journey cannot see the screen: window \"ViewRight main window\" is shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-005",
+    "step": 2,
+    "reason": "a command line journey cannot see the screen: tab \"a.md\" is shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-005",
+    "step": 2,
+    "reason": "a command line journey cannot see the screen: window \"ViewRight main window\": count is \"1\"",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-006",
+    "step": 0,
+    "reason": "runner: `open` starts the signed-in person's own ViewRight; the command has no tester identity that keeps it on a test profile"
+  },
+  {
+    "journey": "UJ-CLI-006",
+    "step": 0,
+    "reason": "the start fact app = closed cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-006",
+    "step": 0,
+    "reason": "the start fact terms_accepted = true cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-006",
+    "step": 2,
+    "reason": "a command line journey cannot take a picture"
+  },
+  {
+    "journey": "UJ-CLI-006",
+    "step": 2,
+    "reason": "a command line journey cannot see the screen: window \"ViewRight main window\" is shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-006",
+    "step": 2,
+    "reason": "a command line journey cannot see the screen: tab \"a.md\" is shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-007",
+    "step": 0,
+    "reason": "runner: `open` may reach the signed-in person's own ViewRight if a refusal fails; the command has no tester identity that keeps it on a test profile"
+  },
+  {
+    "journey": "UJ-CLI-007",
+    "step": 0,
+    "reason": "the start fact app = running cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-007",
+    "step": 0,
+    "reason": "the start fact open_tabs = 0 cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-007",
+    "step": 0,
+    "reason": "the start fact terms_accepted = true cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-007",
+    "step": 5,
+    "reason": "a command line journey cannot see the screen: window \"ViewRight main window\" is shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-007",
+    "step": 5,
+    "reason": "a command line journey cannot see the screen: tab \"a.md\" is not shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-007",
+    "step": 5,
+    "reason": "a command line journey cannot see the screen: tab \"x.bat\" is not shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-008",
+    "step": 0,
+    "reason": "runner: `open` reaches the signed-in person's own ViewRight, whose terms are accepted; the command has no tester identity that keeps it on a test profile"
+  },
+  {
+    "journey": "UJ-CLI-008",
+    "step": 0,
+    "reason": "the start fact app = fresh data, first-run screen unanswered cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-008",
+    "step": 2,
+    "reason": "a command line journey cannot see the screen: window \"ViewRight main window\" is shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-008",
+    "step": 2,
+    "reason": "a command line journey cannot see the screen: tab \"a.md\" is not shown",
+    "partial": true
+  },
+  {
+    "journey": "UJ-CLI-009",
+    "step": 0,
+    "reason": "runner: installing the product (Windows installer or Homebrew cask) and reading the PATH of a new terminal"
+  },
+  {
+    "journey": "UJ-CLI-009",
+    "step": 0,
+    "reason": "the start fact installed = Windows installer, or Homebrew cask on macOS cannot be arranged"
+  },
+  {
+    "journey": "UJ-CLI-010",
+    "step": 0,
+    "reason": "runner: installing and uninstalling the product"
+  },
+  {
+    "journey": "UJ-CLI-010",
+    "step": 0,
+    "reason": "the start fact installed_then_uninstalled = true cannot be arranged"
+  },
+  {
+    "journey": "UJ-DOCX-001",
+    "step": 0,
+    "reason": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  {
+    "journey": "UJ-DOCX-001",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-DOCX-001",
+    "step": 0,
+    "reason": "the sample file letter.docx must be supplied: A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+  },
+  {
+    "journey": "UJ-DOCX-001",
+    "step": 2,
+    "reason": "runner: the step clicks in the page text then types; it names no target to click"
+  },
+  {
+    "journey": "UJ-DOCX-001",
+    "step": 4,
+    "reason": "runner: the step clicks after the last word then types; it names no spot"
+  },
+  {
+    "journey": "UJ-DOCX-001",
+    "step": 5,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-DOCX-002",
+    "step": 0,
+    "reason": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  {
+    "journey": "UJ-DOCX-002",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-DOCX-002",
+    "step": 0,
+    "reason": "the sample file letter.docx must be supplied: A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+  },
+  {
+    "journey": "UJ-DOCX-002",
+    "step": 3,
+    "reason": "runner: the step clicks after the last word then types; it names no spot"
+  },
+  {
+    "journey": "UJ-DOCX-002",
+    "step": 4,
+    "reason": "runner: the system Save As dialog"
+  },
+  {
+    "journey": "UJ-DOCX-002",
+    "step": 5,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-DOCX-005",
+    "step": 0,
+    "reason": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.); other.docx (A Word file reading \"Changed elsewhere\".)"
+  },
+  {
+    "journey": "UJ-DOCX-005",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-DOCX-005",
+    "step": 0,
+    "reason": "the sample file letter.docx must be supplied: A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+  },
+  {
+    "journey": "UJ-DOCX-005",
+    "step": 0,
+    "reason": "the sample file other.docx must be supplied: A Word file reading \"Changed elsewhere\"."
+  },
+  {
+    "journey": "UJ-DOCX-005",
+    "step": 3,
+    "reason": "runner: the step clicks after the last word then types; it names no spot"
+  },
+  {
+    "journey": "UJ-DOCX-005",
+    "step": 4,
+    "reason": "another program writes needs the step's file and a text value"
+  },
+  {
+    "journey": "UJ-DOCX-005",
+    "step": 5,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-DOCX-005",
+    "step": 5,
+    "reason": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  {
+    "journey": "UJ-DOCX-006",
+    "step": 0,
+    "reason": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  {
+    "journey": "UJ-DOCX-006",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-DOCX-006",
+    "step": 0,
+    "reason": "the sample file letter.docx must be supplied: A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+  },
+  {
+    "journey": "UJ-DOCX-006",
+    "step": 2,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-DOCX-006",
+    "step": 2,
+    "reason": "not found in the UI: no element or attribute marks a Word find match that the source shows"
+  },
+  {
+    "journey": "UJ-DOCX-006",
+    "step": 3,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-DOCX-006",
+    "step": 5,
+    "reason": "not found in the UI: the shortcut opens Find; Replace needs a further click on \"Replace\", which the flow step does not name"
+  },
+  {
+    "journey": "UJ-DOCX-006",
+    "step": 5,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-DOCX-006",
+    "step": 6,
+    "reason": "type has no text value"
+  },
+  {
+    "journey": "UJ-DOCX-007",
+    "step": 0,
+    "reason": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  {
+    "journey": "UJ-DOCX-007",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-DOCX-007",
+    "step": 0,
+    "reason": "the sample file letter.docx must be supplied: A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+  },
+  {
+    "journey": "UJ-DOCX-007",
+    "step": 3,
+    "reason": "not found in the UI: several toolbar operations (select, Bold, table, page break) in one step"
+  },
+  {
+    "journey": "UJ-DOCX-007",
+    "step": 3,
+    "reason": "only a person's eye can judge: document \"the page\" looks: the word is bold, a table and a new page are there"
+  },
+  {
+    "journey": "UJ-DOCX-007",
+    "step": 4,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-DOCX-007",
+    "step": 4,
+    "reason": "only a person's eye can judge: document \"the page\" looks: the page break goes away and then comes back"
+  },
+  {
+    "journey": "UJ-DOCX-009",
+    "step": 0,
+    "reason": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  {
+    "journey": "UJ-DOCX-009",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-DOCX-009",
+    "step": 0,
+    "reason": "the sample file letter.docx must be supplied: A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+  },
+  {
+    "journey": "UJ-DOCX-009",
+    "step": 3,
+    "reason": "not found in the UI: clicking \"Bulleted list\" and typing two items are more than one step"
+  },
+  {
+    "journey": "UJ-DOCX-009",
+    "step": 3,
+    "reason": "only a person's eye can judge: document \"the page\" looks: two bulleted items; the existing numbered list is unchanged"
+  },
+  {
+    "journey": "UJ-DOCX-009",
+    "step": 4,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-DOCX-010",
+    "step": 0,
+    "reason": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  {
+    "journey": "UJ-DOCX-010",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-DOCX-010",
+    "step": 0,
+    "reason": "the sample file letter.docx must be supplied: A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+  },
+  {
+    "journey": "UJ-DOCX-010",
+    "step": 2,
+    "reason": "runner: the system print dialog"
+  },
+  {
+    "journey": "UJ-DOCX-010",
+    "step": 2,
+    "reason": "not found in the UI: no Print button; \"Print\" is an item in the document menu behind the \"Menu\" button"
+  },
+  {
+    "journey": "UJ-DOCX-010",
+    "step": 2,
+    "reason": "runner: reading the system print dialog"
+  },
+  {
+    "journey": "UJ-DOCX-010",
+    "step": 3,
+    "reason": "runner: the system save dialog"
+  },
+  {
+    "journey": "UJ-DOCX-010",
+    "step": 3,
+    "reason": "not found in the UI: no button; \"Save as PDF…\" is an item in the document menu behind the \"Menu\" button"
+  },
+  {
+    "journey": "UJ-DOCX-011",
+    "step": 0,
+    "reason": "sample: review.docx (A Word file with one comment, one tracked insertion, a header and a footer.)"
+  },
+  {
+    "journey": "UJ-DOCX-011",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-DOCX-011",
+    "step": 0,
+    "reason": "the sample file review.docx must be supplied: A Word file with one comment, one tracked insertion, a header and a footer."
+  },
+  {
+    "journey": "UJ-DOCX-011",
+    "step": 2,
+    "reason": "not found in the UI: not one element: comments and changes are in review panels that have to be opened from the toolbar"
+  },
+  {
+    "journey": "UJ-DOCX-012",
+    "step": 0,
+    "reason": "sample: blank-render.docx (A Word file known to paint only empty pages while its body holds the text \"Minutes of the garden club\".)"
+  },
+  {
+    "journey": "UJ-DOCX-012",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-DOCX-012",
+    "step": 0,
+    "reason": "the sample file blank-render.docx must be supplied: A Word file known to paint only empty pages while its body holds the text \"Minutes of the garden club\"."
+  },
+  {
+    "journey": "UJ-FILES-001",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-001",
+    "step": 2,
+    "reason": "runner: the step names the folder only in its value, and the journey's scratch folder is not a sidebar location"
+  },
+  {
+    "journey": "UJ-FILES-001",
+    "step": 3,
+    "reason": "runner: the step names the file only in its value; the binding's one target cannot pick it"
+  },
+  {
+    "journey": "UJ-FILES-003",
+    "step": 0,
+    "reason": "runner: mapping a network drive on the machine"
+  },
+  {
+    "journey": "UJ-FILES-003",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-005",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-007",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-007",
+    "step": 1,
+    "reason": "runner: the step right-clicks and then chooses 'Pin', a menu item the step does not name; the item is also only in the value"
+  },
+  {
+    "journey": "UJ-FILES-007",
+    "step": 2,
+    "reason": "runner: the step names the folder only in its value, and the journey's scratch folder is not a sidebar location"
+  },
+  {
+    "journey": "UJ-FILES-007",
+    "step": 3,
+    "reason": "runner: the step right-clicks and then chooses 'Pin', a menu item the step does not name; the item is also only in the value"
+  },
+  {
+    "journey": "UJ-FILES-008",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-008",
+    "step": 1,
+    "reason": "runner: the step right-clicks and then chooses 'Unpin', a menu item the step does not name"
+  },
+  {
+    "journey": "UJ-FILES-010",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-010",
+    "step": 1,
+    "reason": "not found in the UI: a filter field shown in the sidebar. 'Search documents…' appears only after the 'Search documents' button and gives a flat document list; the flow has no step for the button"
+  },
+  {
+    "journey": "UJ-FILES-011",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-011",
+    "step": 1,
+    "reason": "not found in the UI: a button that searches a chosen folder. 'Search in this folder' is an item in a folder row's right-click menu; the header button 'Search text in this folder' searches the open document's folder and is off with no document open"
+  },
+  {
+    "journey": "UJ-FILES-013",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-013",
+    "step": 1,
+    "reason": "runner: a right-click step does not choose its menu item, and File Explorer cannot be read"
+  },
+  {
+    "journey": "UJ-FILES-013",
+    "step": 1,
+    "reason": "runner: reading another program's window"
+  },
+  {
+    "journey": "UJ-FILES-014",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-014",
+    "step": 1,
+    "reason": "runner: a right-click step does not choose its menu item, and Finder cannot be read"
+  },
+  {
+    "journey": "UJ-FILES-014",
+    "step": 1,
+    "reason": "runner: reading another program's window"
+  },
+  {
+    "journey": "UJ-FILES-015",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-016",
+    "step": 0,
+    "reason": "runner: session restore off is set in Settings, and the journey has no step for it"
+  },
+  {
+    "journey": "UJ-FILES-016",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-FILES-017",
+    "step": 0,
+    "reason": "runner: the untitled draft is a start fact with no step that types it"
+  },
+  {
+    "journey": "UJ-FILES-017",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-001",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-001",
+    "step": 2,
+    "reason": "not found in the UI: a selected Safe choice; one 'scripts' switch whose checked state means Interactive, so Safe reads as not checked"
+  },
+  {
+    "journey": "UJ-HTML-002",
+    "step": 0,
+    "reason": "runner: answer network requests for https://scripts.example"
+  },
+  {
+    "journey": "UJ-HTML-002",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-003",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-003",
+    "step": 1,
+    "reason": "runner: see a system print dialog"
+  },
+  {
+    "journey": "UJ-HTML-004",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-005",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-005",
+    "step": 2,
+    "reason": "runner: answer the native folder picker"
+  },
+  {
+    "journey": "UJ-HTML-006",
+    "step": 0,
+    "reason": "runner: make a test folder the app's home folder"
+  },
+  {
+    "journey": "UJ-HTML-006",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-007",
+    "step": 0,
+    "reason": "sample: v/clip.mp4, 50 MB, 60 seconds, with a running clock"
+  },
+  {
+    "journey": "UJ-HTML-007",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-007",
+    "step": 0,
+    "reason": "the sample file v/clip.mp4 must be supplied: A 50 MB H.264 MP4, 60 seconds long, with a visible running clock"
+  },
+  {
+    "journey": "UJ-HTML-007",
+    "step": 2,
+    "reason": "runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+  },
+  {
+    "journey": "UJ-HTML-007",
+    "step": 2,
+    "reason": "click has no target"
+  },
+  {
+    "journey": "UJ-HTML-007",
+    "step": 2,
+    "reason": "runner: the target names no element, so any selector would pass without the click"
+  },
+  {
+    "journey": "UJ-HTML-008",
+    "step": 0,
+    "reason": "sample: b/huge.png, 9 MiB"
+  },
+  {
+    "journey": "UJ-HTML-008",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-008",
+    "step": 0,
+    "reason": "the sample file b/huge.png must be supplied: A valid PNG of random pixels, 9 MiB on disk"
+  },
+  {
+    "journey": "UJ-HTML-008",
+    "step": 1,
+    "reason": "not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further press of the 'scripts' switch"
+  },
+  {
+    "journey": "UJ-HTML-009",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-009",
+    "step": 1,
+    "reason": "not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further press of the 'scripts' switch"
+  },
+  {
+    "journey": "UJ-HTML-010",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-010",
+    "step": 1,
+    "reason": "not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further press of the 'scripts' switch"
+  },
+  {
+    "journey": "UJ-HTML-010",
+    "step": 3,
+    "reason": "runner: select a word inside the preview frame before pressing Bold"
+  },
+  {
+    "journey": "UJ-HTML-011",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-012",
+    "step": 0,
+    "reason": "runner: put a picture on the system clipboard and place the cursor in the empty paragraph"
+  },
+  {
+    "journey": "UJ-HTML-012",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-012",
+    "step": 1,
+    "reason": "not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further press of the 'scripts' switch"
+  },
+  {
+    "journey": "UJ-HTML-012",
+    "step": 3,
+    "reason": "runner: replace one part of the editor text; the step's value describes the change and is not the text to type"
+  },
+  {
+    "journey": "UJ-HTML-012",
+    "step": 4,
+    "reason": "runner: put a picture on the system clipboard"
+  },
+  {
+    "journey": "UJ-HTML-013",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-013",
+    "step": 2,
+    "reason": "not found in the UI: a selected Safe choice; Safe is the unchecked state of the 'scripts' switch"
+  },
+  {
+    "journey": "UJ-HTML-015",
+    "step": 0,
+    "reason": "runner: answer network requests for https://docs.example"
+  },
+  {
+    "journey": "UJ-HTML-015",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-015",
+    "step": 2,
+    "reason": "runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+  },
+  {
+    "journey": "UJ-HTML-015",
+    "step": 2,
+    "reason": "click has no target"
+  },
+  {
+    "journey": "UJ-HTML-015",
+    "step": 2,
+    "reason": "runner: the target names no element, so any selector would pass without the click"
+  },
+  {
+    "journey": "UJ-HTML-015",
+    "step": 3,
+    "reason": "runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+  },
+  {
+    "journey": "UJ-HTML-015",
+    "step": 3,
+    "reason": "click has no target"
+  },
+  {
+    "journey": "UJ-HTML-016",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-016",
+    "step": 2,
+    "reason": "runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+  },
+  {
+    "journey": "UJ-HTML-016",
+    "step": 2,
+    "reason": "click has no target"
+  },
+  {
+    "journey": "UJ-HTML-017",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-017",
+    "step": 2,
+    "reason": "runner: the flow's right-click has no target, and the menu it opens is a native Windows menu"
+  },
+  {
+    "journey": "UJ-HTML-017",
+    "step": 2,
+    "reason": "right-click has no target"
+  },
+  {
+    "journey": "UJ-HTML-017",
+    "step": 2,
+    "reason": "runner: read and choose items of the native Windows context menu"
+  },
+  {
+    "journey": "UJ-HTML-017",
+    "step": 2,
+    "reason": "runner: read items of the native Windows context menu"
+  },
+  {
+    "journey": "UJ-HTML-017",
+    "step": 2,
+    "reason": "runner: read items of the native Windows context menu"
+  },
+  {
+    "journey": "UJ-HTML-017",
+    "step": 3,
+    "reason": "runner: choose an item of the native context menu"
+  },
+  {
+    "journey": "UJ-HTML-017",
+    "step": 3,
+    "reason": "runner: read and choose items of the native Windows context menu"
+  },
+  {
+    "journey": "UJ-HTML-019",
+    "step": 0,
+    "reason": "sample: m/tone.wav, 60 second audible tone"
+  },
+  {
+    "journey": "UJ-HTML-019",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-019",
+    "step": 0,
+    "reason": "the sample file m/tone.wav must be supplied: A 60 second audible tone, WAV"
+  },
+  {
+    "journey": "UJ-HTML-019",
+    "step": 2,
+    "reason": "runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+  },
+  {
+    "journey": "UJ-HTML-019",
+    "step": 2,
+    "reason": "click has no target"
+  },
+  {
+    "journey": "UJ-HTML-019",
+    "step": 2,
+    "reason": "runner: the target names no element, so any selector would pass without the click"
+  },
+  {
+    "journey": "UJ-HTML-019",
+    "step": 3,
+    "reason": "runner: open a second tab, wait ten seconds and return, as one step; the flow gives no second file"
+  },
+  {
+    "journey": "UJ-HTML-019",
+    "step": 3,
+    "reason": "runner: the flow opens no second tab to go to"
+  },
+  {
+    "journey": "UJ-HTML-020",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-020",
+    "step": 2,
+    "reason": "runner: force-quit a frozen app and start it again on the same profile"
+  },
+  {
+    "journey": "UJ-HTML-021",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-021",
+    "step": 2,
+    "reason": "runner: put focus inside the preview frame before pressing F12 (Cmd+Opt+I on macOS)"
+  },
+  {
+    "journey": "UJ-HTML-021",
+    "step": 2,
+    "reason": "runner: see and count a second (developer tools) window"
+  },
+  {
+    "journey": "UJ-HTML-021",
+    "step": 3,
+    "reason": "runner: move focus from the developer tools window back into the page"
+  },
+  {
+    "journey": "UJ-HTML-021",
+    "step": 3,
+    "reason": "runner: see and count a second (developer tools) window"
+  },
+  {
+    "journey": "UJ-HTML-023",
+    "step": 0,
+    "reason": "sample: a test web server on localhost:4173 whose second answer differs"
+  },
+  {
+    "journey": "UJ-HTML-023",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-023",
+    "step": 1,
+    "reason": "runner: one step needs three actions: press 'Open URL…', type in the dialog, press 'Open'"
+  },
+  {
+    "journey": "UJ-HTML-024",
+    "step": 0,
+    "reason": "runner: answer network requests for https://docs.example"
+  },
+  {
+    "journey": "UJ-HTML-024",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-024",
+    "step": 1,
+    "reason": "runner: one step needs three actions: press 'Open URL…', type in the dialog, press 'Open'"
+  },
+  {
+    "journey": "UJ-HTML-025",
+    "step": 0,
+    "reason": "sample: a test web server on localhost:4173 with a target=_blank link"
+  },
+  {
+    "journey": "UJ-HTML-025",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-025",
+    "step": 1,
+    "reason": "runner: one step needs three actions: press 'Open URL…', type in the dialog, press 'Open'"
+  },
+  {
+    "journey": "UJ-HTML-025",
+    "step": 2,
+    "reason": "runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+  },
+  {
+    "journey": "UJ-HTML-025",
+    "step": 2,
+    "reason": "click has no target"
+  },
+  {
+    "journey": "UJ-HTML-025",
+    "step": 2,
+    "reason": "runner: count the app's windows"
+  },
+  {
+    "journey": "UJ-HTML-026",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-HTML-026",
+    "step": 2,
+    "reason": "runner: press Ctrl+F and then type, as one step; the Find field exists only after the press"
+  },
+  {
+    "journey": "UJ-HTML-026",
+    "step": 2,
+    "reason": "not found in the UI: an element marking the found word; looked in the preview find code for a mark or highlight node"
+  },
+  {
+    "journey": "UJ-IMAGE-001",
+    "step": 0,
+    "reason": "sample: shot.png, 3000x2000 with a letter in each corner"
+  },
+  {
+    "journey": "UJ-IMAGE-001",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-001",
+    "step": 0,
+    "reason": "the sample file shot.png must be supplied: A 3000 by 2000 PNG with a different letter in each corner"
+  },
+  {
+    "journey": "UJ-IMAGE-001",
+    "step": 2,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: Larger than before and not distorted"
+  },
+  {
+    "journey": "UJ-IMAGE-001",
+    "step": 3,
+    "reason": "runner: drag by a distance; the step gives no second target"
+  },
+  {
+    "journey": "UJ-IMAGE-001",
+    "step": 3,
+    "reason": "drag needs a target and a to_target"
+  },
+  {
+    "journey": "UJ-IMAGE-001",
+    "step": 3,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: A different part of the picture is in view"
+  },
+  {
+    "journey": "UJ-IMAGE-001",
+    "step": 4,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: The whole picture is inside the view again"
+  },
+  {
+    "journey": "UJ-IMAGE-002",
+    "step": 0,
+    "reason": "sample: f/p1.png, f/p2.png, f/p10.png showing their numbers"
+  },
+  {
+    "journey": "UJ-IMAGE-002",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-002",
+    "step": 0,
+    "reason": "the sample file f/p2.png must be supplied: A small PNG showing a large 2"
+  },
+  {
+    "journey": "UJ-IMAGE-002",
+    "step": 0,
+    "reason": "the sample file f/p10.png must be supplied: A small PNG showing a large 10"
+  },
+  {
+    "journey": "UJ-IMAGE-002",
+    "step": 0,
+    "reason": "the sample file f/p1.png must be supplied: A small PNG showing a large 1"
+  },
+  {
+    "journey": "UJ-IMAGE-003",
+    "step": 0,
+    "reason": "sample: d/a.png, d/b.png, out/secret.png and a symbolic link d/z.png"
+  },
+  {
+    "journey": "UJ-IMAGE-003",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-003",
+    "step": 0,
+    "reason": "the sample file d/a.png must be supplied: A small PNG showing A"
+  },
+  {
+    "journey": "UJ-IMAGE-003",
+    "step": 0,
+    "reason": "the sample file d/b.png must be supplied: A small PNG showing B"
+  },
+  {
+    "journey": "UJ-IMAGE-003",
+    "step": 0,
+    "reason": "the sample file out/secret.png must be supplied: A small PNG showing S"
+  },
+  {
+    "journey": "UJ-IMAGE-004",
+    "step": 0,
+    "reason": "sample: photo.heic with made-up camera and GPS metadata"
+  },
+  {
+    "journey": "UJ-IMAGE-004",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-004",
+    "step": 0,
+    "reason": "the sample file photo.heic must be supplied: A HEIC photo with made-up camera make, model and GPS position in its metadata"
+  },
+  {
+    "journey": "UJ-IMAGE-004",
+    "step": 2,
+    "reason": "not found in the UI: location shown with the camera details; the info panel reads it only after a further press"
+  },
+  {
+    "journey": "UJ-IMAGE-005",
+    "step": 0,
+    "reason": "sample: a.png, 400x200, red left, blue right"
+  },
+  {
+    "journey": "UJ-IMAGE-005",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-005",
+    "step": 0,
+    "reason": "the sample file a.png must be supplied: A 400 by 200 PNG, left half red, right half blue"
+  },
+  {
+    "journey": "UJ-IMAGE-005",
+    "step": 2,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: Turned by 90 degrees"
+  },
+  {
+    "journey": "UJ-IMAGE-005",
+    "step": 3,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: Mirrored left to right"
+  },
+  {
+    "journey": "UJ-IMAGE-005",
+    "step": 4,
+    "reason": "runner: press 'Add text', type, and press 'Add', as one step"
+  },
+  {
+    "journey": "UJ-IMAGE-005",
+    "step": 4,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: The typed words appear on the picture"
+  },
+  {
+    "journey": "UJ-IMAGE-005",
+    "step": 5,
+    "reason": "not found in the UI: an export-to-new-file command in the image viewer"
+  },
+  {
+    "journey": "UJ-IMAGE-005",
+    "step": 5,
+    "reason": "not found in the UI: an export-to-new-file control; the viewer toolbar has 'Export size' (applied on save) and no export button"
+  },
+  {
+    "journey": "UJ-IMAGE-006",
+    "step": 0,
+    "reason": "sample: a.png, 400x200, red left, blue right"
+  },
+  {
+    "journey": "UJ-IMAGE-006",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-006",
+    "step": 0,
+    "reason": "the sample file a.png must be supplied: A 400 by 200 PNG, left half red, right half blue"
+  },
+  {
+    "journey": "UJ-IMAGE-006",
+    "step": 2,
+    "reason": "runner: drag a box over the left half and apply it; the step gives no second target"
+  },
+  {
+    "journey": "UJ-IMAGE-006",
+    "step": 2,
+    "reason": "drag needs a target and a to_target"
+  },
+  {
+    "journey": "UJ-IMAGE-006",
+    "step": 2,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: Only the left half remains"
+  },
+  {
+    "journey": "UJ-IMAGE-006",
+    "step": 3,
+    "reason": "runner: set the size, save under a new name and answer the system save dialog, as one step"
+  },
+  {
+    "journey": "UJ-IMAGE-007",
+    "step": 0,
+    "reason": "sample: a.png, 400x200, red left, blue right"
+  },
+  {
+    "journey": "UJ-IMAGE-007",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-007",
+    "step": 0,
+    "reason": "the sample file a.png must be supplied: A 400 by 200 PNG, left half red, right half blue"
+  },
+  {
+    "journey": "UJ-IMAGE-007",
+    "step": 2,
+    "reason": "runner: press 'Adjust' and then set the slider, as one step"
+  },
+  {
+    "journey": "UJ-IMAGE-007",
+    "step": 2,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: No colour is left"
+  },
+  {
+    "journey": "UJ-IMAGE-007",
+    "step": 3,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: Mirrored left to right"
+  },
+  {
+    "journey": "UJ-IMAGE-007",
+    "step": 4,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: The last change is gone and earlier ones remain"
+  },
+  {
+    "journey": "UJ-IMAGE-008",
+    "step": 0,
+    "reason": "sample: a.png, 400x200, red left, blue right"
+  },
+  {
+    "journey": "UJ-IMAGE-008",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-008",
+    "step": 0,
+    "reason": "the sample file a.png must be supplied: A 400 by 200 PNG, left half red, right half blue"
+  },
+  {
+    "journey": "UJ-IMAGE-008",
+    "step": 2,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: Turned by 90 degrees"
+  },
+  {
+    "journey": "UJ-IMAGE-009",
+    "step": 0,
+    "reason": "sample: w/a.png, 400x200, and an all green replacement"
+  },
+  {
+    "journey": "UJ-IMAGE-009",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-009",
+    "step": 0,
+    "reason": "the sample file w/a.png must be supplied: A 400 by 200 PNG, left half red, right half blue"
+  },
+  {
+    "journey": "UJ-IMAGE-009",
+    "step": 2,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: Turned by 90 degrees"
+  },
+  {
+    "journey": "UJ-IMAGE-009",
+    "step": 3,
+    "reason": "sample: an all green PNG to replace w/a.png; the step's value describes it and is not its bytes"
+  },
+  {
+    "journey": "UJ-IMAGE-009",
+    "step": 3,
+    "reason": "another program writes needs the step's file and a text value"
+  },
+  {
+    "journey": "UJ-IMAGE-010",
+    "step": 0,
+    "reason": "sample: big.png, about 45 MiB of random pixels"
+  },
+  {
+    "journey": "UJ-IMAGE-010",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-010",
+    "step": 0,
+    "reason": "the sample file big.png must be supplied: A PNG of random pixels, about 45 MiB on disk, that grows past the save limit once rotated and saved"
+  },
+  {
+    "journey": "UJ-IMAGE-010",
+    "step": 2,
+    "reason": "only a person's eye can judge: image \"the picture\" looks: Turned by 90 degrees"
+  },
+  {
+    "journey": "UJ-IMAGE-011",
+    "step": 0,
+    "reason": "sample: scan.png, 1200x600 at 300 pixels per inch, over 12 MB"
+  },
+  {
+    "journey": "UJ-IMAGE-011",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-011",
+    "step": 0,
+    "reason": "the sample file scan.png must be supplied: A 1200 by 600 PNG at 300 pixels per inch, 12 MB or more on disk"
+  },
+  {
+    "journey": "UJ-IMAGE-011",
+    "step": 2,
+    "reason": "runner: printing opens a system dialog or a second window"
+  },
+  {
+    "journey": "UJ-IMAGE-011",
+    "step": 2,
+    "reason": "runner: see a print dialog or preview window"
+  },
+  {
+    "journey": "UJ-IMAGE-012",
+    "step": 0,
+    "reason": "sample: a.png, small"
+  },
+  {
+    "journey": "UJ-IMAGE-012",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-012",
+    "step": 0,
+    "reason": "the sample file a.png must be supplied: A small PNG"
+  },
+  {
+    "journey": "UJ-IMAGE-012",
+    "step": 2,
+    "reason": "runner: open the Menu and choose the command as one step, then another program starts"
+  },
+  {
+    "journey": "UJ-IMAGE-012",
+    "step": 2,
+    "reason": "runner: the command is 'Edit image externally…' inside the Menu, two presses in one step"
+  },
+  {
+    "journey": "UJ-IMAGE-012",
+    "step": 2,
+    "reason": "runner: see another program's window"
+  },
+  {
+    "journey": "UJ-IMAGE-013",
+    "step": 0,
+    "reason": "sample: huge.png, 300 MiB"
+  },
+  {
+    "journey": "UJ-IMAGE-013",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-IMAGE-013",
+    "step": 0,
+    "reason": "the sample file huge.png must be supplied: A PNG file of 300 MiB, over both limits the sources mention"
+  },
+  {
+    "journey": "UJ-MD-001",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-002",
+    "step": 0,
+    "reason": "runner: place the caret at the end of a named paragraph"
+  },
+  {
+    "journey": "UJ-MD-002",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-003",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-003",
+    "step": 6,
+    "reason": "not found in the UI: Source does not toggle back; the return control is the separate 'Show live editor' button"
+  },
+  {
+    "journey": "UJ-MD-003",
+    "step": 7,
+    "reason": "runner: read the caret position"
+  },
+  {
+    "journey": "UJ-MD-003",
+    "step": 7,
+    "reason": "runner: read the caret position (bindings give selectors only)"
+  },
+  {
+    "journey": "UJ-MD-003",
+    "step": 8,
+    "reason": "runner: read the caret position"
+  },
+  {
+    "journey": "UJ-MD-003",
+    "step": 8,
+    "reason": "runner: read the caret position (bindings give selectors only)"
+  },
+  {
+    "journey": "UJ-MD-004",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-004",
+    "step": 3,
+    "reason": "runner: one click step cannot select a given line and then pick a format from the Insert panel or selection bubble"
+  },
+  {
+    "journey": "UJ-MD-005",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-005",
+    "step": 3,
+    "reason": "runner: a choose step cannot select words, open the Links panel, type an address and apply it"
+  },
+  {
+    "journey": "UJ-MD-006",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-007",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-009",
+    "step": 0,
+    "reason": "sample: red.png, a 64 by 64 solid red PNG"
+  },
+  {
+    "journey": "UJ-MD-009",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-009",
+    "step": 0,
+    "reason": "the sample file red.png must be supplied: A 64 by 64 solid red PNG."
+  },
+  {
+    "journey": "UJ-MD-010",
+    "step": 0,
+    "reason": "sample: photos/hill.png, a 200 by 100 green PNG"
+  },
+  {
+    "journey": "UJ-MD-010",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-010",
+    "step": 0,
+    "reason": "the sample file photos/hill.png must be supplied: A 200 by 100 green PNG under 200 KB."
+  },
+  {
+    "journey": "UJ-MD-010",
+    "step": 3,
+    "reason": "runner: picking a file in the system file dialog"
+  },
+  {
+    "journey": "UJ-MD-010",
+    "step": 3,
+    "reason": "choose has no text value"
+  },
+  {
+    "journey": "UJ-MD-011",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-011",
+    "step": 3,
+    "reason": "runner: put a picture on the system clipboard"
+  },
+  {
+    "journey": "UJ-MD-013",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-014",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-015",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-016",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-017",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-018",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-018",
+    "step": 2,
+    "reason": "runner: the control is a button and needs a click, not a choose step"
+  },
+  {
+    "journey": "UJ-MD-018",
+    "step": 2,
+    "reason": "choose has no text value"
+  },
+  {
+    "journey": "UJ-MD-019",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-019",
+    "step": 2,
+    "reason": "runner: a type step cannot also turn on the Regex toggle"
+  },
+  {
+    "journey": "UJ-MD-019",
+    "step": 2,
+    "reason": "runner: rendered-page matches are painted with the CSS Custom Highlight API and are not elements"
+  },
+  {
+    "journey": "UJ-MD-019",
+    "step": 2,
+    "reason": "runner: rendered-page matches are painted with the CSS Custom Highlight API and are not elements"
+  },
+  {
+    "journey": "UJ-MD-020",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-021",
+    "step": 0,
+    "reason": "runner: serve a still PNG at a made-up web address (network reply)"
+  },
+  {
+    "journey": "UJ-MD-021",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-021",
+    "step": 3,
+    "reason": "runner: one click step cannot click two tabs, and the second document is not opened by the journey"
+  },
+  {
+    "journey": "UJ-MD-022",
+    "step": 0,
+    "reason": "runner: serve a made-up web address and read the print output"
+  },
+  {
+    "journey": "UJ-MD-022",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-022",
+    "step": 2,
+    "reason": "runner: system print dialog or separate print preview window"
+  },
+  {
+    "journey": "UJ-MD-022",
+    "step": 2,
+    "reason": "runner: read a system print dialog or the separate print preview window"
+  },
+  {
+    "journey": "UJ-MD-022",
+    "step": 2,
+    "reason": "runner: read the separate print preview window"
+  },
+  {
+    "journey": "UJ-MD-023",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-023",
+    "step": 2,
+    "reason": "runner: a choose step cannot open Settings, turn the Safe Markdown HTML switch on and return"
+  },
+  {
+    "journey": "UJ-MD-024",
+    "step": 0,
+    "reason": "sample: dot.png, a 16 by 16 blue PNG"
+  },
+  {
+    "journey": "UJ-MD-024",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-024",
+    "step": 0,
+    "reason": "the sample file dot.png must be supplied: A 16 by 16 blue PNG."
+  },
+  {
+    "journey": "UJ-MD-024",
+    "step": 2,
+    "reason": "runner: choosing the destination in the system save dialog"
+  },
+  {
+    "journey": "UJ-MD-024",
+    "step": 2,
+    "reason": "runner: Export is a command palette entry that ends in a system save dialog"
+  },
+  {
+    "journey": "UJ-MD-025",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-MD-025",
+    "step": 2,
+    "reason": "runner: choosing the destination in the system save dialog"
+  },
+  {
+    "journey": "UJ-MD-025",
+    "step": 2,
+    "reason": "runner: Export is a command palette entry that ends in a system save dialog"
+  },
+  {
+    "journey": "UJ-MD-026",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-001",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-001",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-001",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-001",
+    "step": 4,
+    "reason": "only a person's eye can judge: page \"the page\" looks: turned a quarter turn"
+  },
+  {
+    "journey": "UJ-PDF-002",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-002",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-002",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-003",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-003",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-003",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-003",
+    "step": 3,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-PDF-004",
+    "step": 0,
+    "reason": "sample: links.pdf (A one-page PDF with a link \"Example site\" to https://example.com/.)"
+  },
+  {
+    "journey": "UJ-PDF-004",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-004",
+    "step": 0,
+    "reason": "the sample file links.pdf must be supplied: A one-page PDF with a link \"Example site\" to https://example.com/."
+  },
+  {
+    "journey": "UJ-PDF-004",
+    "step": 2,
+    "reason": "runner: the link leaves for the system browser or another program"
+  },
+  {
+    "journey": "UJ-PDF-004",
+    "step": 2,
+    "reason": "runner: reading the system browser"
+  },
+  {
+    "journey": "UJ-PDF-006",
+    "step": 0,
+    "reason": "sample: locked.pdf (A one-page encrypted PDF with user password \"river-42\" whose page reads \"Quarterly plan\".)"
+  },
+  {
+    "journey": "UJ-PDF-006",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-006",
+    "step": 0,
+    "reason": "the sample file locked.pdf must be supplied: A one-page encrypted PDF with user password \"river-42\" whose page reads \"Quarterly plan\"."
+  },
+  {
+    "journey": "UJ-PDF-006",
+    "step": 2,
+    "reason": "runner: the step types into the prompt and confirms; typing sends no Enter and the step names no confirm button"
+  },
+  {
+    "journey": "UJ-PDF-006",
+    "step": 3,
+    "reason": "runner: the step types into the prompt and confirms; typing sends no Enter and the step names no confirm button"
+  },
+  {
+    "journey": "UJ-PDF-007",
+    "step": 0,
+    "reason": "sample: locked.pdf (A one-page encrypted PDF with user password \"river-42\" whose page reads \"Quarterly plan\".)"
+  },
+  {
+    "journey": "UJ-PDF-007",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-007",
+    "step": 0,
+    "reason": "the sample file locked.pdf must be supplied: A one-page encrypted PDF with user password \"river-42\" whose page reads \"Quarterly plan\"."
+  },
+  {
+    "journey": "UJ-PDF-007",
+    "step": 2,
+    "reason": "runner: the step types into the prompt and confirms; typing sends no Enter and the step names no confirm button"
+  },
+  {
+    "journey": "UJ-PDF-008",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-008",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-008",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-008",
+    "step": 2,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-PDF-008",
+    "step": 3,
+    "reason": "only a person's eye can judge: page \"the page\" looks: every match is highlighted over exactly its letters"
+  },
+  {
+    "journey": "UJ-PDF-010",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-010",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-010",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-010",
+    "step": 3,
+    "reason": "not found in the UI: a line on the page is not an editable field: the \"Edit PDF text\" tool must be chosen and the line clicked before a text box exists; the flow has one step"
+  },
+  {
+    "journey": "UJ-PDF-010",
+    "step": 4,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-PDF-010",
+    "step": 4,
+    "reason": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  {
+    "journey": "UJ-PDF-011",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-011",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-011",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-011",
+    "step": 3,
+    "reason": "runner: clicking an empty spot of a page and then outside the box; the step names no spot"
+  },
+  {
+    "journey": "UJ-PDF-011",
+    "step": 4,
+    "reason": "choose has no text value"
+  },
+  {
+    "journey": "UJ-PDF-011",
+    "step": 4,
+    "reason": "not found in the UI: no font list identified on the PDF toolbar (looked in PdfToolbar: only \"Added text size\")"
+  },
+  {
+    "journey": "UJ-PDF-011",
+    "step": 4,
+    "reason": "only a person's eye can judge: page \"the added line\" looks: serif letters, 34 pt, red"
+  },
+  {
+    "journey": "UJ-PDF-011",
+    "step": 5,
+    "reason": "runner: the system Save As dialog"
+  },
+  {
+    "journey": "UJ-PDF-011",
+    "step": 5,
+    "reason": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  {
+    "journey": "UJ-PDF-012",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-012",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-012",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-012",
+    "step": 3,
+    "reason": "not found in the UI: needs choosing the text tool, clicking a line, typing and Escape; the flow has one step"
+  },
+  {
+    "journey": "UJ-PDF-012",
+    "step": 3,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-PDF-012",
+    "step": 4,
+    "reason": "runner: clicking an empty spot of a page and then outside the box; the step names no spot"
+  },
+  {
+    "journey": "UJ-PDF-013",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-013",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-013",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-013",
+    "step": 3,
+    "reason": "not found in the UI: a line on the page is not an editable field: the \"Edit PDF text\" tool must be chosen and the line clicked before a text box exists; the flow has one step"
+  },
+  {
+    "journey": "UJ-PDF-013",
+    "step": 4,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-PDF-015",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-015",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-015",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-015",
+    "step": 3,
+    "reason": "not found in the UI: a line on the page is not an editable field until the \"Edit PDF text\" tool is chosen and the line clicked"
+  },
+  {
+    "journey": "UJ-PDF-015",
+    "step": 3,
+    "reason": "not found in the UI: no Save button on the PDF toolbar or dock; saving is a menu item and the shortcut"
+  },
+  {
+    "journey": "UJ-PDF-015",
+    "step": 3,
+    "reason": "only a person's eye can judge: page \"the page\" looks: neighbouring words have not moved or shrunk"
+  },
+  {
+    "journey": "UJ-PDF-016",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-016",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-016",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-016",
+    "step": 3,
+    "reason": "not found in the UI: a line on the page is not an editable field until the \"Edit PDF text\" tool is chosen and the line clicked"
+  },
+  {
+    "journey": "UJ-PDF-017",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-017",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-017",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-017",
+    "step": 3,
+    "reason": "not found in the UI: a line on the page is not an editable field until the \"Edit PDF text\" tool is chosen and the line clicked"
+  },
+  {
+    "journey": "UJ-PDF-018",
+    "step": 0,
+    "reason": "sample: skew.pdf (A one-page PDF with a line of text drawn with a skew transform.)"
+  },
+  {
+    "journey": "UJ-PDF-018",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-018",
+    "step": 0,
+    "reason": "the sample file skew.pdf must be supplied: A one-page PDF with a line of text drawn with a skew transform."
+  },
+  {
+    "journey": "UJ-PDF-019",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".); other.pdf (A different one-page PDF reading \"Written by another program\".)"
+  },
+  {
+    "journey": "UJ-PDF-019",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-019",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-019",
+    "step": 0,
+    "reason": "the sample file other.pdf must be supplied: A different one-page PDF reading \"Written by another program\"."
+  },
+  {
+    "journey": "UJ-PDF-019",
+    "step": 3,
+    "reason": "not found in the UI: a line on the page is not an editable field: the \"Edit PDF text\" tool must be chosen and the line clicked before a text box exists; the flow has one step"
+  },
+  {
+    "journey": "UJ-PDF-019",
+    "step": 4,
+    "reason": "another program writes needs the step's file and a text value"
+  },
+  {
+    "journey": "UJ-PDF-019",
+    "step": 5,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-PDF-019",
+    "step": 5,
+    "reason": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  {
+    "journey": "UJ-PDF-020",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-020",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-020",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-020",
+    "step": 2,
+    "reason": "runner: the system Save As dialog"
+  },
+  {
+    "journey": "UJ-PDF-021",
+    "step": 0,
+    "reason": "sample: review.pdf (A 2-page PDF with text, one existing link and one existing note.)"
+  },
+  {
+    "journey": "UJ-PDF-021",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-021",
+    "step": 0,
+    "reason": "the sample file review.pdf must be supplied: A 2-page PDF with text, one existing link and one existing note."
+  },
+  {
+    "journey": "UJ-PDF-021",
+    "step": 3,
+    "reason": "not found in the UI: one click does not reach it: four separate tools and gestures on the page"
+  },
+  {
+    "journey": "UJ-PDF-021",
+    "step": 4,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-PDF-022",
+    "step": 0,
+    "reason": "sample: noted.pdf (A 3-page PDF with one highlight and one note on page 3, headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-022",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-022",
+    "step": 0,
+    "reason": "the sample file noted.pdf must be supplied: A 3-page PDF with one highlight and one note on page 3, headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-022",
+    "step": 2,
+    "reason": "not found in the UI: opening the panel and choosing a note are two clicks; the flow has one step"
+  },
+  {
+    "journey": "UJ-PDF-023",
+    "step": 0,
+    "reason": "sample: form.pdf (A one-page AcroForm PDF with an unnamed text field printed beside the words \"Full name\".)"
+  },
+  {
+    "journey": "UJ-PDF-023",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-023",
+    "step": 0,
+    "reason": "the sample file form.pdf must be supplied: A one-page AcroForm PDF with an unnamed text field printed beside the words \"Full name\"."
+  },
+  {
+    "journey": "UJ-PDF-023",
+    "step": 3,
+    "reason": "not found in the UI: one click does not reach it: the form list is behind More tools, \"Fill form\""
+  },
+  {
+    "journey": "UJ-PDF-023",
+    "step": 4,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-PDF-023",
+    "step": 4,
+    "reason": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  {
+    "journey": "UJ-PDF-025",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-025",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-025",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-025",
+    "step": 3,
+    "reason": "not found in the UI: signing is a dialog with a drawing pad and \"Place signature on page\", not a drag"
+  },
+  {
+    "journey": "UJ-PDF-025",
+    "step": 3,
+    "reason": "drag needs a target and a to_target"
+  },
+  {
+    "journey": "UJ-PDF-025",
+    "step": 4,
+    "reason": "runner: the system Save As dialog"
+  },
+  {
+    "journey": "UJ-PDF-026",
+    "step": 0,
+    "reason": "sample: secret.pdf (A one-page PDF with the lines \"Code word BLUEFIN\" and \"Lunch at noon\".)"
+  },
+  {
+    "journey": "UJ-PDF-026",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-026",
+    "step": 0,
+    "reason": "the sample file secret.pdf must be supplied: A one-page PDF with the lines \"Code word BLUEFIN\" and \"Lunch at noon\"."
+  },
+  {
+    "journey": "UJ-PDF-026",
+    "step": 3,
+    "reason": "not found in the UI: one click does not reach it: More tools, then \"Black out\", draw an area, \"Black out…\", then \"Save blacked-out copy…\" to a system save dialog"
+  },
+  {
+    "journey": "UJ-PDF-026",
+    "step": 3,
+    "reason": "drag needs a target and a to_target"
+  },
+  {
+    "journey": "UJ-PDF-026",
+    "step": 3,
+    "reason": "not found in the UI: no redaction button on the toolbar; it is the \"Black out\" item inside the More tools menu"
+  },
+  {
+    "journey": "UJ-PDF-026",
+    "step": 3,
+    "reason": "runner: judging on the drawn page that an area is blacked out"
+  },
+  {
+    "journey": "UJ-PDF-026",
+    "step": 4,
+    "reason": "runner: the system Save As dialog"
+  },
+  {
+    "journey": "UJ-PDF-026",
+    "step": 4,
+    "reason": "runner: extracting text with another PDF reader"
+  },
+  {
+    "journey": "UJ-PDF-026",
+    "step": 4,
+    "reason": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  {
+    "journey": "UJ-PDF-027",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-027",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-027",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-027",
+    "step": 2,
+    "reason": "not found in the UI: one click does not reach it: More tools, then \"Pages\""
+  },
+  {
+    "journey": "UJ-PDF-027",
+    "step": 3,
+    "reason": "not found in the UI: the page organiser has Up, Down, Turn and Delete buttons and \"Save changes\", no drag"
+  },
+  {
+    "journey": "UJ-PDF-027",
+    "step": 3,
+    "reason": "drag needs a target and a to_target"
+  },
+  {
+    "journey": "UJ-PDF-027",
+    "step": 3,
+    "reason": "only a person's eye can judge: thumbnail \"the first thumbnail\" looks: the former last page, turned"
+  },
+  {
+    "journey": "UJ-PDF-027",
+    "step": 4,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-PDF-028",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-028",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-028",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-028",
+    "step": 2,
+    "reason": "not found in the UI: one click does not reach it: More tools, then \"Pages\""
+  },
+  {
+    "journey": "UJ-PDF-028",
+    "step": 3,
+    "reason": "runner: the system save dialog for the new file"
+  },
+  {
+    "journey": "UJ-PDF-028",
+    "step": 3,
+    "reason": "not found in the UI: the control is the \"Save selected pages as a new PDF\" button, which has no attribute to select it by"
+  },
+  {
+    "journey": "UJ-PDF-030",
+    "step": 0,
+    "reason": "sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  {
+    "journey": "UJ-PDF-030",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-030",
+    "step": 0,
+    "reason": "the sample file scan.pdf must be supplied: A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\"."
+  },
+  {
+    "journey": "UJ-PDF-030",
+    "step": 3,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-PDF-030",
+    "step": 4,
+    "reason": "only a person's eye can judge: page \"the page\" looks: every match is highlighted over exactly its letters"
+  },
+  {
+    "journey": "UJ-PDF-031",
+    "step": 0,
+    "reason": "sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  {
+    "journey": "UJ-PDF-031",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-031",
+    "step": 0,
+    "reason": "the sample file scan.pdf must be supplied: A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\"."
+  },
+  {
+    "journey": "UJ-PDF-031",
+    "step": 2,
+    "reason": "not found in the UI: no progress element with a stable attribute; the Live Text button only changes its label while running"
+  },
+  {
+    "journey": "UJ-PDF-032",
+    "step": 0,
+    "reason": "sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  {
+    "journey": "UJ-PDF-032",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-032",
+    "step": 0,
+    "reason": "the sample file scan.pdf must be supplied: A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\"."
+  },
+  {
+    "journey": "UJ-PDF-032",
+    "step": 2,
+    "reason": "not found in the UI: one click does not reach it: More tools, \"Make searchable\", \"Save as searchable PDF\", then a system save dialog"
+  },
+  {
+    "journey": "UJ-PDF-032",
+    "step": 2,
+    "reason": "not found in the UI: no button on the toolbar; it is the \"Make searchable\" item inside the More tools menu"
+  },
+  {
+    "journey": "UJ-PDF-032",
+    "step": 2,
+    "reason": "only a person's eye can judge: page \"the page\" looks: looks the same as the scan did"
+  },
+  {
+    "journey": "UJ-PDF-032",
+    "step": 2,
+    "reason": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  {
+    "journey": "UJ-PDF-034",
+    "step": 0,
+    "reason": "sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  {
+    "journey": "UJ-PDF-034",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-034",
+    "step": 0,
+    "reason": "the sample file scan.pdf must be supplied: A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\"."
+  },
+  {
+    "journey": "UJ-PDF-034",
+    "step": 5,
+    "reason": "runner: clicking an empty spot of a page and then outside the box; the step names no spot"
+  },
+  {
+    "journey": "UJ-PDF-036",
+    "step": 0,
+    "reason": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  {
+    "journey": "UJ-PDF-036",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-PDF-036",
+    "step": 0,
+    "reason": "the sample file deck.pdf must be supplied: A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+  },
+  {
+    "journey": "UJ-PDF-036",
+    "step": 2,
+    "reason": "runner: the system print dialog"
+  },
+  {
+    "journey": "UJ-PDF-036",
+    "step": 2,
+    "reason": "not found in the UI: no Print button on the PDF toolbar; looked in PdfToolbar (Print is a document menu item and a palette command)"
+  },
+  {
+    "journey": "UJ-PDF-036",
+    "step": 2,
+    "reason": "runner: reading the operating system print dialog"
+  },
+  {
+    "journey": "UJ-SAVE-001",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-001",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-002",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-002",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-003",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-003",
+    "step": 4,
+    "reason": "runner: naming the file in the system save dialog"
+  },
+  {
+    "journey": "UJ-SAVE-004",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-004",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-005",
+    "step": 0,
+    "reason": "runner: make the other program write within one idle second of typing"
+  },
+  {
+    "journey": "UJ-SAVE-005",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-005",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-006",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-006",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-006",
+    "step": 5,
+    "reason": "runner: naming the file in the system save dialog"
+  },
+  {
+    "journey": "UJ-SAVE-007",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-007",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-008",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-008",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-009",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-009",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-009",
+    "step": 3,
+    "reason": "runner: a person's quit that leaves the app closed; the QA library offers only restart and session close"
+  },
+  {
+    "journey": "UJ-SAVE-010",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-010",
+    "step": 3,
+    "reason": "runner: a person's quit that leaves the app closed; the QA library offers only restart and session close"
+  },
+  {
+    "journey": "UJ-SAVE-012",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-012",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-012",
+    "step": 3,
+    "reason": "not found in the UI: a message that the save switched to UTF-8; looked in the saver's toasts and errors and the encoding banner, which only says beforehand that it may switch"
+  },
+  {
+    "journey": "UJ-SAVE-015",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-017",
+    "step": 0,
+    "reason": "sample: ViewRight-setup.exe, a newer signed installer"
+  },
+  {
+    "journey": "UJ-SAVE-017",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-017",
+    "step": 0,
+    "reason": "the sample file ViewRight-setup.exe must be supplied: A newer signed Windows installer."
+  },
+  {
+    "journey": "UJ-SAVE-017",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-017",
+    "step": 3,
+    "reason": "runner: run a Windows installer over the app under test"
+  },
+  {
+    "journey": "UJ-SAVE-018",
+    "step": 0,
+    "reason": "sample: broken-setup.exe, an installer that fails part way"
+  },
+  {
+    "journey": "UJ-SAVE-018",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-018",
+    "step": 0,
+    "reason": "the sample file broken-setup.exe must be supplied: A test installer that fails part way through."
+  },
+  {
+    "journey": "UJ-SAVE-018",
+    "step": 1,
+    "reason": "runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+    "journey": "UJ-SAVE-018",
+    "step": 3,
+    "reason": "runner: run a Windows installer over the app under test"
+  },
+  {
+    "journey": "UJ-SAVE-019",
+    "step": 0,
+    "reason": "sample: a viewright.db of random bytes placed in the test profile before launch"
+  },
+  {
+    "journey": "UJ-SAVE-019",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SAVE-019",
+    "step": 0,
+    "reason": "the sample file viewright.db must be supplied: The app's database file, overwritten with random bytes, in its app data folder."
+  },
+  {
+    "journey": "UJ-SET-001",
+    "step": 0,
+    "reason": "runner: setting the computer to dark appearance"
+  },
+  {
+    "journey": "UJ-SET-001",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-002",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-002",
+    "step": 2,
+    "reason": "not found in the UI: the control is in the Theme section; Settings opens on About and the flow has no step that chooses the section"
+  },
+  {
+    "journey": "UJ-SET-002",
+    "step": 2,
+    "reason": "choose has no text value"
+  },
+  {
+    "journey": "UJ-SET-002",
+    "step": 2,
+    "reason": "only a person's eye can judge: window \"the window\" looks: dark, with the chosen accent colour"
+  },
+  {
+    "journey": "UJ-SET-002",
+    "step": 3,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-SET-004",
+    "step": 0,
+    "reason": "sample: app data holding a saved Sentient font choice from an earlier version"
+  },
+  {
+    "journey": "UJ-SET-004",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-005",
+    "step": 0,
+    "reason": "sample: an older-format settings.json in the app data folder with the Dark look and no settings-v2.json (the runner cannot place it there or set the computer to light)"
+  },
+  {
+    "journey": "UJ-SET-005",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-005",
+    "step": 0,
+    "reason": "the sample file settings.json must be supplied: An older-format settings file in the app data folder, with no settings-v2.json, that sets the Dark look."
+  },
+  {
+    "journey": "UJ-SET-005",
+    "step": 1,
+    "reason": "only a person's eye can judge: window \"the window\" looks: dark, as the older settings said"
+  },
+  {
+    "journey": "UJ-SET-008",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-008",
+    "step": 2,
+    "reason": "runner: the link opens in the system browser"
+  },
+  {
+    "journey": "UJ-SET-008",
+    "step": 2,
+    "reason": "runner: reading the system browser"
+  },
+  {
+    "journey": "UJ-SET-009",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-010",
+    "step": 0,
+    "reason": "runner: cutting the network"
+  },
+  {
+    "journey": "UJ-SET-010",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-010",
+    "step": 2,
+    "reason": "not found in the UI: the status sentence is one element for every answer; no selector exists only when it claims the version is current"
+  },
+  {
+    "journey": "UJ-SET-011",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-011",
+    "step": 3,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-SET-011",
+    "step": 4,
+    "reason": "runner: a network reply that announces a newer version"
+  },
+  {
+    "journey": "UJ-SET-011",
+    "step": 4,
+    "reason": "not found in the UI: no attribute identifies the update toast in the pack"
+  },
+  {
+    "journey": "UJ-SET-011",
+    "step": 4,
+    "reason": "runner: seeing an installer window or a process restart"
+  },
+  {
+    "journey": "UJ-SET-013",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-013",
+    "step": 2,
+    "reason": "not found in the UI: the control is in the Privacy section; Settings opens on About and the flow has no step that chooses the section"
+  },
+  {
+    "journey": "UJ-SET-013",
+    "step": 3,
+    "reason": "press has no text value"
+  },
+  {
+    "journey": "UJ-SET-013",
+    "step": 6,
+    "reason": "not found in the UI: the off sentence is a plain paragraph with no attribute to tell it from other text"
+  },
+  {
+    "journey": "UJ-SET-014",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-014",
+    "step": 2,
+    "reason": "runner: the mail program"
+  },
+  {
+    "journey": "UJ-SET-014",
+    "step": 2,
+    "reason": "runner: reading the mail program"
+  },
+  {
+    "journey": "UJ-SET-016",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-016",
+    "step": 2,
+    "reason": "runner: changing and reading the signed-in user's file associations"
+  },
+  {
+    "journey": "UJ-SET-016",
+    "step": 2,
+    "reason": "not found in the UI: the \"opens every selected format\" text has no attribute to select it by"
+  },
+  {
+    "journey": "UJ-SET-017",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SET-017",
+    "step": 2,
+    "reason": "runner: a system Settings window"
+  },
+  {
+    "journey": "UJ-SET-017",
+    "step": 2,
+    "reason": "runner: reading a system Settings window"
+  },
+  {
+    "journey": "UJ-SHELL-001",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-001",
+    "step": 1,
+    "reason": "not found in the UI: markup of the first-run gate is not in the interface pack"
+  },
+  {
+    "journey": "UJ-SHELL-001",
+    "step": 2,
+    "reason": "not found in the UI: the shared first-run gate component is not in the interface pack (AppRoot mounts it through Onboarding/LegalGate); looked for its accept button"
+  },
+  {
+    "journey": "UJ-SHELL-001",
+    "step": 2,
+    "reason": "not found in the UI: markup of the first-run gate is not in the interface pack"
+  },
+  {
+    "journey": "UJ-SHELL-001",
+    "step": 4,
+    "reason": "not found in the UI: markup of the first-run gate is not in the interface pack"
+  },
+  {
+    "journey": "UJ-SHELL-002",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-002",
+    "step": 1,
+    "reason": "runner: opening a file from the system (double-click in the file manager) while the app is closed"
+  },
+  {
+    "journey": "UJ-SHELL-002",
+    "step": 1,
+    "reason": "not found in the UI: markup of the first-run gate is not in the interface pack"
+  },
+  {
+    "journey": "UJ-SHELL-003",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-003",
+    "step": 1,
+    "reason": "not found in the UI: markup of the first-run gate is not in the interface pack"
+  },
+  {
+    "journey": "UJ-SHELL-003",
+    "step": 2,
+    "reason": "not found in the UI: the shared first-run gate component is not in the interface pack (AppRoot mounts it through Onboarding/LegalGate); looked for its accept button"
+  },
+  {
+    "journey": "UJ-SHELL-003",
+    "step": 2,
+    "reason": "not found in the UI: markup of the first-run gate is not in the interface pack"
+  },
+  {
+    "journey": "UJ-SHELL-004",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-004",
+    "step": 1,
+    "reason": "runner: choosing a file in the system Open dialog"
+  },
+  {
+    "journey": "UJ-SHELL-004",
+    "step": 2,
+    "reason": "runner: choosing a file in the system Open dialog"
+  },
+  {
+    "journey": "UJ-SHELL-004",
+    "step": 5,
+    "reason": "runner: the step names the tab only in its value; the binding's one target cannot pick it"
+  },
+  {
+    "journey": "UJ-SHELL-005",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-005",
+    "step": 1,
+    "reason": "runner: choosing a file in the system Open dialog"
+  },
+  {
+    "journey": "UJ-SHELL-005",
+    "step": 2,
+    "reason": "runner: choosing a file in the system Open dialog"
+  },
+  {
+    "journey": "UJ-SHELL-005",
+    "step": 3,
+    "reason": "runner: choosing a file in the system Open dialog"
+  },
+  {
+    "journey": "UJ-SHELL-005",
+    "step": 4,
+    "reason": "runner: the step names the tab only in its value; the binding's one target cannot pick it"
+  },
+  {
+    "journey": "UJ-SHELL-007",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-007",
+    "step": 1,
+    "reason": "runner: choosing a file in the system Open dialog"
+  },
+  {
+    "journey": "UJ-SHELL-009",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-009",
+    "step": 1,
+    "reason": "runner: the step names the tab only in its value; the binding's one target cannot pick it"
+  },
+  {
+    "journey": "UJ-SHELL-010",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-011",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-013",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-014",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-017",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-017",
+    "step": 1,
+    "reason": "runner: resizing the native window; only the page viewport can be set"
+  },
+  {
+    "journey": "UJ-SHELL-017",
+    "step": 1,
+    "reason": "only a person's eye can judge: window \"ViewRight main window\" looks: It stops at the minimum size and stays usable."
+  },
+  {
+    "journey": "UJ-SHELL-017",
+    "step": 1,
+    "reason": "only a person's eye can judge: window \"ViewRight main window\" looks: 640 by 480"
+  },
+  {
+    "journey": "UJ-SHELL-018",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-018",
+    "step": 1,
+    "reason": "runner: resizing the native window; only the page viewport can be set"
+  },
+  {
+    "journey": "UJ-SHELL-018",
+    "step": 1,
+    "reason": "only a person's eye can judge: window \"ViewRight main window\" looks: It stops at the minimum size and stays usable."
+  },
+  {
+    "journey": "UJ-SHELL-018",
+    "step": 1,
+    "reason": "only a person's eye can judge: window \"ViewRight main window\" looks: 360 by 420"
+  },
+  {
+    "journey": "UJ-SHELL-019",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-019",
+    "step": 1,
+    "reason": "runner: resting the pointer on an element; a 'look' step performs nothing"
+  },
+  {
+    "journey": "UJ-SHELL-022",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-022",
+    "step": 2,
+    "reason": "not found in the UI: a list of matches per document; the Find bar has only a match counter and an all-tabs scope button"
+  },
+  {
+    "journey": "UJ-SHELL-022",
+    "step": 2,
+    "reason": "not found in the UI: a list of matches per document; the Find bar has only a match counter and an all-tabs scope button"
+  },
+  {
+    "journey": "UJ-SHELL-023",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-025",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-025",
+    "step": 1,
+    "reason": "runner: opening a file from the system (double-click in the file manager) while the app is closed"
+  },
+  {
+    "journey": "UJ-SHELL-025",
+    "step": 2,
+    "reason": "runner: opening a file from the system while the app runs; a second start takes no file"
+  },
+  {
+    "journey": "UJ-SHELL-025",
+    "step": 2,
+    "reason": "runner: the number of main windows cannot be read from the page"
+  },
+  {
+    "journey": "UJ-SHELL-025",
+    "step": 2,
+    "reason": "runner: which system window is in front cannot be read"
+  },
+  {
+    "journey": "UJ-SHELL-026",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-026",
+    "step": 1,
+    "reason": "runner: which system window is in front cannot be read"
+  },
+  {
+    "journey": "UJ-SHELL-026",
+    "step": 1,
+    "reason": "runner: the number of main windows cannot be read from the page"
+  },
+  {
+    "journey": "UJ-SHELL-027",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-027",
+    "step": 1,
+    "reason": "runner: drag of files from another program"
+  },
+  {
+    "journey": "UJ-SHELL-029",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-029",
+    "step": 1,
+    "reason": "runner: putting text or files on the system clipboard"
+  },
+  {
+    "journey": "UJ-SHELL-030",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-030",
+    "step": 1,
+    "reason": "runner: putting text or files on the system clipboard"
+  },
+  {
+    "journey": "UJ-SHELL-031",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-031",
+    "step": 1,
+    "reason": "runner: putting text or files on the system clipboard"
+  },
+  {
+    "journey": "UJ-SHELL-032",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-SHELL-032",
+    "step": 2,
+    "reason": "runner: putting text on the system clipboard"
+  },
+  {
+    "journey": "UJ-SHELL-034",
+    "step": 0,
+    "reason": "runner: placing a damaged file in the app's data folder before start"
+  },
+  {
+    "journey": "UJ-SHELL-034",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-001",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-002",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-003",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-004",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-005",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-006",
+    "step": 0,
+    "reason": "runner: a type step cannot also turn on the Match case and Whole word toggles"
+  },
+  {
+    "journey": "UJ-TEXT-006",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-006",
+    "step": 4,
+    "reason": "runner: a 'looks' outcome needs a person's eye"
+  },
+  {
+    "journey": "UJ-TEXT-006",
+    "step": 4,
+    "reason": "only a person's eye can judge: status \"match count or message beside the Find field\" looks: It answers the typed query."
+  },
+  {
+    "journey": "UJ-TEXT-007",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-007",
+    "step": 4,
+    "reason": "runner: a 'looks' outcome needs a person's eye"
+  },
+  {
+    "journey": "UJ-TEXT-007",
+    "step": 4,
+    "reason": "only a person's eye can judge: status \"match count or message beside the Find field\" looks: It answers the typed query."
+  },
+  {
+    "journey": "UJ-TEXT-007",
+    "step": 5,
+    "reason": "runner: a click step cannot first show the replace field and type the replacement"
+  },
+  {
+    "journey": "UJ-TEXT-007",
+    "step": 6,
+    "reason": "runner: a click step cannot first show the replace field and type the replacement"
+  },
+  {
+    "journey": "UJ-TEXT-008",
+    "step": 0,
+    "reason": "runner: a type step cannot also turn on the Regex toggle"
+  },
+  {
+    "journey": "UJ-TEXT-008",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-008",
+    "step": 4,
+    "reason": "runner: a 'looks' outcome needs a person's eye"
+  },
+  {
+    "journey": "UJ-TEXT-008",
+    "step": 4,
+    "reason": "only a person's eye can judge: status \"match count or message beside the Find field\" looks: It answers the typed query."
+  },
+  {
+    "journey": "UJ-TEXT-009",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-009",
+    "step": 3,
+    "reason": "runner: one click step cannot open the Menu and then pick View > Word wrap"
+  },
+  {
+    "journey": "UJ-TEXT-009",
+    "step": 3,
+    "reason": "runner: a 'looks' outcome needs a person's eye"
+  },
+  {
+    "journey": "UJ-TEXT-009",
+    "step": 3,
+    "reason": "only a person's eye can judge: editor \"text editor\" looks: The long line folds inside the window with no sideways scrolling."
+  },
+  {
+    "journey": "UJ-TEXT-009",
+    "step": 4,
+    "reason": "runner: one click step cannot open the 'Text size' popover and then enlarge"
+  },
+  {
+    "journey": "UJ-TEXT-009",
+    "step": 4,
+    "reason": "runner: a 'looks' outcome needs a person's eye"
+  },
+  {
+    "journey": "UJ-TEXT-009",
+    "step": 4,
+    "reason": "only a person's eye can judge: editor \"text editor\" looks: The text is visibly larger."
+  },
+  {
+    "journey": "UJ-TEXT-011",
+    "step": 0,
+    "reason": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+  },
+  {
+    "journey": "UJ-TEXT-011",
+    "step": 3,
+    "reason": "runner: put a picture on the system clipboard"
+  }
+]
