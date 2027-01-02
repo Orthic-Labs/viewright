@@ -29,7 +29,7 @@ END = "# blind benchmark: end\n"
 text = START
 for (batch, area), names in sorted(groups.items()):
     text += (f'[[journey]]\nid = "{batch}-{area}"\ntitle = "Blind contracts, {area}"\nplatforms = ["macos", "windows"]\n'
-             'surface = "engine"\ntier = "fast"\nclass = "core"\nbatch = "{batch}"\nreset = "read-only"\n'
+             f'surface = "engine"\ntier = "fast"\nclass = "core"\nbatch = "{batch}"\nreset = "read-only"\n'
              'go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [\n'
              + "".join(f'  "{n}",\n' for n in names) + "] }\n\n")
 text += END

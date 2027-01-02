@@ -1175,7 +1175,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_ACCESS_001",
@@ -1191,7 +1191,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_CLI_001",
@@ -1206,7 +1206,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_DOCX_002",
@@ -1221,7 +1221,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_EXPLORER_006",
@@ -1236,7 +1236,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_HTML_007",
@@ -1253,7 +1253,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_IMAGE_001",
@@ -1267,7 +1267,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_LIB_001",
@@ -1281,7 +1281,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_MD_040",
@@ -1299,7 +1299,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_SAVE_004",
@@ -1316,7 +1316,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_SHELL_021",
@@ -1329,7 +1329,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_WEB_001",
@@ -1343,7 +1343,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_ACCESS_004",
@@ -1362,7 +1362,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_CLI_003",
@@ -1376,7 +1376,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_DOCX_001",
@@ -1401,7 +1401,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_EXPLORER_001",
@@ -1421,7 +1421,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_HTML_001",
@@ -1463,7 +1463,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_IMAGE_002",
@@ -1479,7 +1479,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_LEGAL_001",
@@ -1496,7 +1496,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_LIB_003",
@@ -1513,7 +1513,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_LOG_001",
@@ -1534,7 +1534,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_MD_001",
@@ -1573,7 +1573,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_PDF_001",
@@ -1623,7 +1623,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_SAVE_001",
@@ -1648,7 +1648,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_SET_001",
@@ -1667,7 +1667,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_SHELL_001",
@@ -1693,7 +1693,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_TEXT_001",
@@ -1713,7 +1713,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_UPDATE_001",
@@ -1731,7 +1731,7 @@ platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "{batch}"
+batch = "blind-hold"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_WEB_002",
