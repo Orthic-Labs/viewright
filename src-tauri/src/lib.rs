@@ -259,8 +259,14 @@ fn run_with(
 
     let builder = builder
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build());
+        .plugin(tauri_plugin_process::init());
+    // The private QA entry never initializes an updater or its external effects.
+    // The installed app keeps its existing updater plugin and service.
+    let builder = if app_paths::on_test_profile() {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    };
 
     // The document commands' host description and the state they keep.
     tauri_host::manage(builder, document_host::config())

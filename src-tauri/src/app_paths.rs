@@ -128,7 +128,10 @@ pub(crate) fn root_path() -> Option<PathBuf> {
     root().ok().map(|root| root.root().to_path_buf())
 }
 
-/// The user's home folder, for the sidebar's Locations. `None` when the root could not be settled.
+/// The real user's home is available only to the ordinary app, never to private QA.
 pub(crate) fn home_dir() -> Option<PathBuf> {
+    if on_test_profile() {
+        return None;
+    }
     root().ok().and_then(|_| dirs::home_dir())
 }

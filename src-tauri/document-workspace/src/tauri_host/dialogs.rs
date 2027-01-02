@@ -20,6 +20,13 @@ pub async fn open_file_dialog(
     broker: State<'_, PathBroker>,
     host: State<'_, DocumentHost>,
 ) -> Result<Option<String>, WorkspaceError> {
+    // A native picker can display real locations before returning any selected path.
+    // The private QA route supplies synthetic files directly and must refuse before opening it.
+    if host.private_qa {
+        return Err(WorkspaceError::Dialog(
+            "native file pickers are unavailable in private QA".into(),
+        ));
+    }
     let dialog_app = app.clone();
     let documents_label = host.dialogs.documents;
     let selected = tauri::async_runtime::spawn_blocking(move || {
@@ -51,6 +58,11 @@ pub async fn save_file_dialog(
     broker: State<'_, PathBroker>,
     host: State<'_, DocumentHost>,
 ) -> Result<Option<String>, WorkspaceError> {
+    if host.private_qa {
+        return Err(WorkspaceError::Dialog(
+            "native file pickers are unavailable in private QA".into(),
+        ));
+    }
     let labels = host.dialogs;
     let mut dialog = app.dialog().file();
     dialog = match format.as_deref() {
@@ -89,6 +101,11 @@ pub async fn choose_site_root(
     broker: State<'_, PathBroker>,
     host: State<'_, DocumentHost>,
 ) -> Result<Option<html_assets::SiteRootGrant>, WorkspaceError> {
+    if host.private_qa {
+        return Err(WorkspaceError::Dialog(
+            "native file pickers are unavailable in private QA".into(),
+        ));
+    }
     let title = host.dialogs.choose_site_root;
     let picked = tauri::async_runtime::spawn_blocking(move || {
         app.dialog().file().set_title(title).blocking_pick_folder()

@@ -825,6 +825,17 @@ reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestSidebarListsFilesAndEachOpenAddsOneTab" }
 
 [[journey]]
+id = "TestPrivateProfileNeverShowsTheOwnersFolders"
+title = "TestPrivateProfileNeverShowsTheOwnersFolders"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "hidden"
+reset = "verified"
+go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestPrivateProfileNeverShowsTheOwnersFolders" }
+
+[[journey]]
 id = "TestSwitchingTabsShowsTheRightDocumentWithoutStaleContent"
 title = "TestSwitchingTabsShowsTheRightDocumentWithoutStaleContent"
 platforms = ["macos", "windows"]
@@ -1074,6 +1085,7 @@ id = "hidden"
 title = "All hidden journeys"
 platforms = ["macos", "windows"]
 members = [
+  "TestPrivateProfileNeverShowsTheOwnersFolders",
   "TestCaptionButtonsSitSideBySide",
   "TestTabFileTypesArePainted",
   "TestCaptionButtonsStayReachableUnderADropdown",

@@ -49,6 +49,7 @@ pub(crate) fn config() -> DocumentHost {
         app_name: APP_NAME,
         // Resolved through app_paths so test and QA builds never list the real home.
         home: crate::app_paths::home_dir(),
+        private_qa: crate::app_paths::on_test_profile(),
         site_policy: crate::site_root::policy().clone(),
         explorer_record: older_settings,
         ocr_worker_arg: crate::OCR_WORKER_ARG,

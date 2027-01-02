@@ -32,6 +32,12 @@ fn data_root() -> Result<PathBuf, String> {
 /// configure is logged and leaves it unregistered. `tauri_plugin_updater` is registered before
 /// `setup` runs (lib.rs `run`).
 pub fn register(builder: HostServicesBuilder, app: &tauri::AppHandle) -> HostServicesBuilder {
+    // Free-update registration retires old OS credential-store entries even before a user checks
+    // for updates. Those entries are not scoped by the app data root. An isolated local-file QA
+    // session has no authority to read or delete them, nor to register the network update service.
+    if crate::app_paths::on_test_profile() {
+        return builder;
+    }
     UPDATES.register(builder, app, data_root(), &WINDOWS, |error| {
         crate::logs::record_detail(
             "update_host_unavailable",
