@@ -22,7 +22,8 @@ func TestGoodFlows(t *testing.T) {
 	if err := generate(good, "testdata/good/bindings", out, manifest); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"window/demo_journeys_test.go", "terminal/demo_journeys_test.go", "window/plan.go", "plan.json"} {
+	// The made-up window journey is for Windows only, so its file must not be in a macOS build.
+	for _, name := range []string{"window/demo_journeys_windows_test.go", "terminal/demo_journeys_test.go", "window/plan.go", "plan.json"} {
 		if _, err := os.Stat(filepath.Join(out, name)); err != nil {
 			t.Error(err)
 		}
