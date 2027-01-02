@@ -60,10 +60,10 @@ pub fn answer_open(
         .map_err(|error| (error.code, error.message))
 }
 
-/// Run on the private profile folder `name` instead of the user's data. Only `viewright-dev` calls
-/// it, first in its `main`.
-pub fn use_test_profile(name: &'static str) -> Result<(), String> {
-    if crate::app_paths::use_test_profile(name) {
+/// Run on the private profile folder `name` instead of the user's data, with `files` as the only
+/// folder the sidebar's Locations shows. Only `viewright-dev` calls it, first in its `main`.
+pub fn use_test_profile(name: &'static str, files: std::path::PathBuf) -> Result<(), String> {
+    if crate::app_paths::use_test_profile(name, files) {
         Ok(())
     } else {
         Err("a test profile is already chosen".into())

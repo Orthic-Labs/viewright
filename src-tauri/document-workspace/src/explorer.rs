@@ -278,6 +278,15 @@ fn push_location(
     }
 }
 
+/// Only `home`, without asking the OS for known folders or volumes.
+pub fn home_only(home: Option<PathBuf>) -> Vec<ExplorerLocation> {
+    let mut out = Vec::new();
+    if let Some(home) = home {
+        push_location(&mut out, "home".into(), "Home", "home", home);
+    }
+    out
+}
+
 /// The home folder a listing starts from, as the host resolves it (so test and QA builds never
 /// list the real home).
 #[derive(Debug, Clone, Default)]

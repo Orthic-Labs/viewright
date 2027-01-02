@@ -78,7 +78,8 @@ pub struct DocumentHost {
     /// The home folder listed in the explorer's locations. `None` when the app has no settled data
     /// folder; the OS's known folders are then not asked for either.
     pub home: Option<PathBuf>,
-    /// True only for the admitted private QA entry. No native OS locations or file pickers.
+    /// True only for the admitted private QA entry: `home` is its only location, and no native file
+    /// picker opens.
     pub private_qa: bool,
     /// Which files mark a site root, and which names a site refuses.
     pub site_policy: SitePolicy,

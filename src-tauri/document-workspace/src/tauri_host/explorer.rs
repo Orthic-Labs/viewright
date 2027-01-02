@@ -15,10 +15,10 @@ pub async fn explorer_locations(app: AppHandle) -> Result<Vec<ExplorerLocation>,
     // The host says which home this is, so an isolated build never lists the real one.
     blocking(move || {
         let host = app.state::<DocumentHost>();
-        // QA opens explicitly supplied scratch fixtures. There is no authorized OS location
-        // inventory, and even passing an absent home could enumerate real mounted volumes.
+        // QA gets the run's own folder and nothing of the OS: known folders and mounted volumes are
+        // the owner's.
         if host.private_qa {
-            return Ok(Vec::new());
+            return Ok(explorer::home_only(host.home.clone()));
         }
         Ok(explorer::explorer_locations(&HomeLocation {
             home: host.home.clone(),

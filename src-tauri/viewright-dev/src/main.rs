@@ -6,6 +6,7 @@ mod window_checks;
 
 use rightkit_qa_host::{isolated, OwnerSession};
 use rightkit_tauri_shell::ExternalOpener;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use viewright_lib::startup::{self, Builder, Presentation, StartupExtension};
 
@@ -97,6 +98,8 @@ impl StartupExtension for DevEntry {
 const PROGRAM: &str = "viewright-dev";
 /// Names the tester run whose private profile a session uses.
 const RUN_VAR: &str = "VIEWRIGHT_QA_RUN";
+/// The folder that holds the run's documents, the only one the sidebar's Locations shows.
+const FILES_VAR: &str = "VIEWRIGHT_QA_EVIDENCE";
 /// The file the tester puts in a run's folder. A folder without it is never opened.
 const RUN_MARKER: &str = ".viewright-qa-run";
 
@@ -120,9 +123,14 @@ fn session() -> Option<OwnerSession> {
         // `run_folder` checks the name; the profile is one flat folder beside the real one.
         .and_then(|run| isolated::run_folder("viewright-qa", RUN_VAR, Some(run.into())));
     let folder = isolated::or_exit(PROGRAM, folder).replace('/', "-");
+    let files = viewright_env::var(FILES_VAR)
+        .map(PathBuf::from)
+        .filter(|files| files.is_absolute() && files.is_dir())
+        .ok_or_else(|| format!("{FILES_VAR} names no folder"));
+    let files = isolated::or_exit(PROGRAM, files);
     isolated::or_exit(
         PROGRAM,
-        startup::use_test_profile(Box::leak(folder.into_boxed_str())),
+        startup::use_test_profile(Box::leak(folder.into_boxed_str()), files),
     );
     let data = isolated::or_exit(PROGRAM, startup::data_folder());
     if !data.join(RUN_MARKER).is_file() {

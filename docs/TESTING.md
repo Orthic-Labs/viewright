@@ -14,7 +14,7 @@ Test no mocks and no implementation details. Unit tests alone never prove that a
 
 No dev or test-mode code keyed on build profile: no `cfg(debug_assertions)`, no `import.meta.env.DEV`/`MODE`, no browser-QA build flag, no `bench-native` feature. Journeys run against `viewright-dev`, which is never shipped.
 
-Data rule for journeys (Adrian, OD-54): the real app on a separate test profile with made-up data, never your own data. Each run makes a new empty profile (`VIEWRIGHT_QA_RUN`) and the installed app's files are compared before and after. A copy of real data needs Adrian's request for that run.
+Data rule for journeys (Adrian, OD-54): the real app on a separate test profile with made-up data, never your own data. Each run makes a new empty profile (`VIEWRIGHT_QA_RUN`) and the installed app's files are never opened, listed or copied. A copy of real data needs Adrian's request for that run. The sidebar's Locations shows only the run's own folder. Journeys with a window are on hold until RightKit's tester stops reading the owner's data (rightkit#4058; Adrian, 2 January 2027).
 
 ## Checks
 

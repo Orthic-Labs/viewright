@@ -2,7 +2,7 @@
 
 Journeys run through RightKit's `qa-journeys` on the programs Gate stored (`[programs]` in `journeys.toml`; steps in RightKit `docs/RUNNING-JOURNEYS.md`). The `hidden` group holds every journey except the clipboard ones, which replace the real clipboard and need `VIEWRIGHT_QA_CLIPBOARD=1` on an idle machine. The memory soak is in the slow tier.
 
-A run opens its own empty profile (`VIEWRIGHT_QA_RUN`), so the installed ViewRight can stay open and its data is only compared before and after. Not yet run on macOS. A failed journey restarts the app before the next one; a reset that cannot be read back blocks the rest.
+A run opens its own empty profile (`VIEWRIGHT_QA_RUN`), so the installed ViewRight can stay open and its data is never read. Not yet run on macOS. A failed journey restarts the app before the next one; a reset that cannot be read back blocks the rest. Journeys with a window are on hold until RightKit's tester stops reading the owner's data (rightkit#4058; Adrian, 2 January 2027).
 
 # Acceptance checks by platform
 

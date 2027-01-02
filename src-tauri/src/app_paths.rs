@@ -16,11 +16,12 @@ use rightkit_roots::{AppRoot, AppRootError, SettledAppRoot};
 pub(crate) const APP: AppId = AppId::with_dir("viewright", "ViewRight");
 
 /// The folder of a private test profile, chosen by `viewright-dev` before anything reads the root.
-static TEST_PROFILE: OnceLock<&'static str> = OnceLock::new();
+static TEST_PROFILE: OnceLock<(&'static str, PathBuf)> = OnceLock::new();
 
-/// Use the folder `name` beside the real one for this process. False when one is already chosen.
-pub(crate) fn use_test_profile(name: &'static str) -> bool {
-    TEST_PROFILE.set(name).is_ok()
+/// Use the folder `name` beside the real one for this process, and `files`, the folder the run keeps
+/// its documents in, as the home folder. False when one is already chosen.
+pub(crate) fn use_test_profile(name: &'static str, files: PathBuf) -> bool {
+    TEST_PROFILE.set((name, files)).is_ok()
 }
 
 /// Whether this process runs on a private test profile, never on the user's data.
@@ -30,7 +31,7 @@ pub(crate) fn on_test_profile() -> bool {
 
 /// The app root's folder name.
 pub(crate) fn app_data_namespace() -> &'static str {
-    TEST_PROFILE.get().copied().unwrap_or(APP.dir_name())
+    TEST_PROFILE.get().map_or(APP.dir_name(), |(name, _)| *name)
 }
 
 /// Why the app root could not be settled. The text is shown to the user and written to stderr.
@@ -71,7 +72,7 @@ static ROOT: OnceLock<SettledAppRoot> = OnceLock::new();
 pub(crate) fn root() -> Result<&'static AppRoot, StorageError> {
     ROOT.get_or_init(|| {
         SettledAppRoot::new(match TEST_PROFILE.get() {
-            Some(name) => AppId::new(name),
+            Some((name, _)) => AppId::new(name),
             None => APP,
         })
     })
@@ -128,10 +129,10 @@ pub(crate) fn root_path() -> Option<PathBuf> {
     root().ok().map(|root| root.root().to_path_buf())
 }
 
-/// The real user's home is available only to the ordinary app, never to private QA.
+/// The user's home folder, for the sidebar's Locations. A test profile has its run's files instead.
 pub(crate) fn home_dir() -> Option<PathBuf> {
-    if on_test_profile() {
-        return None;
+    if let Some((_, files)) = TEST_PROFILE.get() {
+        return Some(files.clone());
     }
     root().ok().and_then(|_| dirs::home_dir())
 }
