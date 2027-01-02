@@ -1169,38 +1169,114 @@ members = [
 
 # user flows: start (flowkit generate writes this part)
 [[journey]]
-id = "flow-terminal-cli-macos-windows"
-title = "User flows, terminal: A person in a terminal"
+id = "flow-uj-cli-001"
+title = "See what the command line offers"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
 batch = "flows-terminal"
 reset = "read-only"
-go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = [
-  "TestUJ_CLI_001",
-  "TestUJ_CLI_002",
-  "TestUJ_CLI_003",
-  "TestUJ_CLI_004",
-  "TestUJ_CLI_005",
-  "TestUJ_CLI_006",
-  "TestUJ_CLI_007",
-  "TestUJ_CLI_008",
-  "TestUJ_CLI_009",
-] }
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = "TestUJ_CLI_001" }
 
 [[journey]]
-id = "flow-terminal-cli-windows"
-title = "User flows, terminal: A person in a terminal"
+id = "flow-uj-cli-002"
+title = "Describe a file without opening the app"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = "TestUJ_CLI_002" }
+
+[[journey]]
+id = "flow-uj-cli-003"
+title = "Describe pictures and names with spaces and accents"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = "TestUJ_CLI_003" }
+
+[[journey]]
+id = "flow-uj-cli-004"
+title = "Mistakes with info and unknown commands are refused"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = "TestUJ_CLI_004" }
+
+[[journey]]
+id = "flow-uj-cli-005"
+title = "Open a file in the running app"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = "TestUJ_CLI_005" }
+
+[[journey]]
+id = "flow-uj-cli-006"
+title = "Open a file when the app is closed"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = "TestUJ_CLI_006" }
+
+[[journey]]
+id = "flow-uj-cli-007"
+title = "Open refuses what it cannot open"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = "TestUJ_CLI_007" }
+
+[[journey]]
+id = "flow-uj-cli-008"
+title = "Open is locked until the terms are accepted"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = "TestUJ_CLI_008" }
+
+[[journey]]
+id = "flow-uj-cli-009"
+title = "The command is on the PATH after install"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = "TestUJ_CLI_009" }
+
+[[journey]]
+id = "flow-uj-cli-010"
+title = "Uninstall removes the command on Windows"
 platforms = ["windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
 batch = "flows-terminal"
 reset = "read-only"
-go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = [
-  "TestUJ_CLI_010",
-] }
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = "TestUJ_CLI_010" }
 
 [[journey]]
 id = "flow-uj-docx-001"
