@@ -573,7 +573,7 @@ func generate(flows, bindings, out, manifest string) error {
 	pending, disputed, holds := []listed{}, []listed{}, []hold{}
 	var toTOML strings.Builder
 	for _, a := range areas {
-		code := map[[2]string]string{}    // package & system -> functions
+		code := map[[2]string]string{} // package & system -> functions
 		var window, terminal []Journey
 		journeys := slices.Clone(a.Journeys)
 		slices.SortFunc(journeys, func(x, y Journey) int { return strings.Compare(x.ID, y.ID) })
