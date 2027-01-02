@@ -66,6 +66,9 @@ func TestManifestMatchesAllJourneys(t *testing.T) {
 			}
 			continue
 		}
+		if !strings.Contains(entry, "dir = \"qa/go/journeys\"") {
+			continue // Another folder's journey. One of this folder's filed there is reported as unlisted below.
+		}
 		name := match[1]
 		clipboard, ok := source[name]
 		if !ok || seen[name] {
