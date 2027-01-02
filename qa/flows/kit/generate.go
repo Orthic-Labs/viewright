@@ -573,7 +573,7 @@ func generate(flows, bindings, out, manifest string) error {
 	pending, disputed, holds := []listed{}, []listed{}, []hold{}
 	var toTOML strings.Builder
 	for _, a := range areas {
-		code := map[[2]string]string{} // package & system -> functions
+		code := map[[2]string]string{}    // package & system -> functions
 		terminal := map[string][]string{} // platforms -> test names
 		var window []Journey
 		journeys := slices.Clone(a.Journeys)
