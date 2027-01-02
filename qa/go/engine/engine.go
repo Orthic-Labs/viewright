@@ -48,6 +48,9 @@ func program(t *testing.T, env string) string {
 func start(t *testing.T) *app {
 	t.Helper()
 	cmd := exec.Command(program(t, programEnv), "--engine")
+	// Cleanups run last in, first out: the test's folder must go after the engine, which holds files in it, has ended.
+	// Windows refuses to remove an open file.
+	t.TempDir()
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
