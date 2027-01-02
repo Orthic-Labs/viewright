@@ -945,7 +945,8 @@ type engine struct {
 }
 
 func (r *run) startEngine() *engine {
-	cmd := exec.Command(r.program("BLIND_ENGINE"))
+	// Without this switch the program is the whole app, with a window & the data of whoever is signed in.
+	cmd := exec.Command(r.program("BLIND_ENGINE"), "--engine")
 	cmd.Dir = r.dir
 	cmd.Env = r.env
 	cmd.WaitDelay = 5 * time.Second
