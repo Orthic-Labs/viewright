@@ -1,0 +1,13 @@
+failed   program qa-blind/viewright-blind.exe
+skipped  blind-access  a test or subtest skipped
+skipped  blind-cli  a test or subtest skipped
+failed   blind-docx  a test or its cleanup failed
+failed   blind-explorer  a test or its cleanup failed
+skipped  blind-html  a test or subtest skipped
+failed   blind-image  a test or its cleanup failed
+skipped  blind-lib  a test or subtest skipped
+skipped  blind-md  a test or subtest skipped
+failed   blind-save  a test or its cleanup failed
+skipped  blind-shell  a test or subtest skipped
+failed   blind-web  a test or its cleanup failed
+failed   run on windows 10.0.26300, login session desktop

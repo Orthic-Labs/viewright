@@ -1,0 +1,30 @@
+{
+ "build_digest": "51cce53d40789ab62690505ce2c0caadfe9b109216113d70fbf086ebfbc0e05f",
+ "build_status": "pass",
+ "class_a": "pass",
+ "commit": "fee5f6a41932ac495460580c46a4d1aaef5643a7",
+ "preflight_digest": "e41dff2eed11d48a71c8576a970a163847c70202b32853f9f9f3b20497118abd",
+ "rust_migration": "open",
+ "rust_tests": "not-run",
+ "status": "pass",
+ "test_digest": "38f33335fc57704f09d1690ce11c20f83f3ac46926078bc19ed6c026cafb575e",
+ "tests_status": "pass",
+ "to": "build",
+ "tree": "a549d9bd83b7a29d5640f257c1add8372a33542f",
+ "workspaces": {
+  "qa-blind": {
+   "build_status": "pass",
+   "not_stored": [],
+   "stored": [
+    {
+     "class": "build",
+     "folder": "D:\\RustRightGate\\home\\artifacts\\4e9a32e4d07c83b4dcaff822510b25a4bd900d3b6c806ca94600fd391aa955d8",
+     "sha256": {
+      "viewright-blind.exe": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9"
+     },
+     "step": "build:1"
+    }
+   ]
+  }
+ }
+}

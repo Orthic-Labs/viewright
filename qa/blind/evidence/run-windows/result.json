@@ -1,0 +1,968 @@
+{
+  "run_id": "D3XROJR4O7XAWUXREYT5NZBA2T",
+  "host": {
+    "os": "10.0.26300",
+    "login_session": "desktop",
+    "over_ssh": false
+  },
+  "tree": "a549d9bd83b7a29d5640f257c1add8372a33542f",
+  "build_digest": "51cce53d40789ab62690505ce2c0caadfe9b109216113d70fbf086ebfbc0e05f",
+  "test_digest": "38f33335fc57704f09d1690ce11c20f83f3ac46926078bc19ed6c026cafb575e",
+  "runner_sha256": "a24036315fa9f93c5293122a4a599ad0363941242098d828aa3f0b235102c5a7",
+  "toolchain": "go1.27.5",
+  "not_selected": [
+    {
+      "id": "TestDistractionFreeHidesAndRestoresChrome",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestDocxFindReplaceAndSaveOnThePagedSurface",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestDocxRegexFindOnThePagedSurface",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestDocxCopyAsMarkdownReachesTheClipboard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestWechatLikeDocxWithZeroPageSizePaintsInk",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestDirtyMarkdownTabAsksBeforeClosing",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestClosePromptSaveWritesTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestUnsavedTextEditIsRestoredAfterRelaunch",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownBarKeepsOneRowWithTheRestInAMenu",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestBarButtonsStayPutWhileToolsComeAndGo",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestBarIsCentredUnderAPage",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestWordDoneSitsBesideTheTools",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestRegexFindWorksInTheInteractiveHTMLPreview",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestFormatsOpenEditAndSaveInTheRealApp",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestAConditionThatNeverComesTrueFailsTheJourney",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLInteractiveSubresourcesRenderWithoutFallback",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLFindSpansDocumentSwitch",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLLockedContainerOpensAndKeepsItsLockedPart",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLTypedDraftSurvivesEditSource",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLModesRenderRunScriptsOnlyWhenInteractive",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLFindWorksInBothModes",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLLocalLinkOpensInApp",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLLocalLinkKeepsRichDraft",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLRelativeAssetsResolveInSafeFrame",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockMoveUndoRedoReachesTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockDeleteUndoRedoReachesTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockRestyleUndoRedoReachesTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockDraftCopyStillCopies",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLTableAddColumnKeepsTheRestOfTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLListInsertKeepsTheRestOfTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLImageReplaceChangesOnlyTheSrc",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockEditsUndoAndRedoReachTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLDoubleClickEditsWhileScriptsRun",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageControlsShowAFocusRingByKeyboard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageToolPanelsShowAFocusRingByKeyboard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageBrightnessSaveAndReopen",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageDirtyCloseAsksBeforeDiscarding",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageViewerShowsThePNG",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageZoomControlsChangeThePaintedSize",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageRotateControlsTurnTheImage",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownCaretAndScrollRestoredAfterRelaunch",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownCJKComposedTextSavesAndUndoes",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestRegexFindWorksInMarkdownAndTXT",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownNewlinePasteAndUndoInALargeDocument",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestCmdWActivatesTheMostRecentTab",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestFirstOpenOfALargeMarkdownTabIsMeasuredAndBounded",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownTableRowCommandsReachTheSavedFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMDXPreviewRendersExpressionAndComponent",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMDXFindStepsThroughMatches",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMDXSyntaxErrorShowsTheErrorCard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestBenchmarkManyTabsAndFormats",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestBenchmarkLargeFolder",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestBenchmarkTyping",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMemorySoakDoesNotLeakAcrossDocumentCycles",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFTextEditSavesThroughTheRealEngine",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFFindDoubleSpacePhraseHighlightsPageText",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFFindRegexMatchesAndLiteralDoesNot",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFOutlineEntriesNavigateToTheirPages",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFRotateTurnsThePageAndBack",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFLastPageIsRestoredAfterReopen",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFZoomAndResizeKeepCurrentPage",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFUndoAndRedoAfterZoomChanges",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestReducedMotionSettingAppliesAndPersists",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownSaveReopenPreservesExactBytes",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestRefusedTextSaveKeepsThePreviousFileAndTheEdit",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPageRefusesEvalAndRemoteScripts",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestShellStaysResponsiveAndDrivesSidebarAndTabs",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestSidebarListsFilesAndEachOpenAddsOneTab",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPrivateProfileNeverShowsTheOwnersFolders",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestSwitchingTabsShowsTheRightDocumentWithoutStaleContent",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestDraggingATabReordersTheStrip",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestClosingTabsRemovesThemAndShowsTheNeighbour",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLWebLinkDoesNotNavigateAppWindow",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestCaptionButtonsSitSideBySide",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestTabFileTypesArePainted",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestCaptionButtonsStayReachableUnderADropdown",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestManyTabsKeepTheirNames",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestAFileOpensReadyToEdit",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "rules-folders",
+      "reason": "outside selection"
+    },
+    {
+      "id": "rules-documents",
+      "reason": "outside selection"
+    },
+    {
+      "id": "rules-host",
+      "reason": "outside selection"
+    },
+    {
+      "id": "rules-links",
+      "reason": "unsupported host"
+    },
+    {
+      "id": "rules-webview",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-access",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-cli",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-docx",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-explorer",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-html",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-image",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-legal",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-lib",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-log",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-md",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-pdf",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-save",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-set",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-shell",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-text",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-update",
+      "reason": "outside selection"
+    },
+    {
+      "id": "blind-hold-web",
+      "reason": "outside selection"
+    }
+  ],
+  "programs": [
+    {
+      "program": "qa-blind/viewright-blind.exe",
+      "sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "tests": [
+        "TestVR_ACCESS_001",
+        "TestVR_ACCESS_002",
+        "TestVR_ACCESS_003",
+        "TestVR_ACCESS_010",
+        "TestVR_CLI_001",
+        "TestVR_CLI_002",
+        "TestVR_CLI_004",
+        "TestVR_DOCX_002",
+        "TestVR_DOCX_004",
+        "TestVR_DOCX_006",
+        "TestVR_EXPLORER_006",
+        "TestVR_EXPLORER_007",
+        "TestVR_EXPLORER_009",
+        "TestVR_HTML_007",
+        "TestVR_HTML_020",
+        "TestVR_HTML_021",
+        "TestVR_HTML_022",
+        "TestVR_HTML_040",
+        "TestVR_IMAGE_001",
+        "TestVR_IMAGE_005",
+        "TestVR_LIB_001",
+        "TestVR_LIB_002",
+        "TestVR_MD_040",
+        "TestVR_MD_042",
+        "TestVR_MD_043",
+        "TestVR_MD_044",
+        "TestVR_MD_046",
+        "TestVR_MD_051",
+        "TestVR_SAVE_004",
+        "TestVR_SAVE_007",
+        "TestVR_SAVE_009",
+        "TestVR_SAVE_010",
+        "TestVR_SAVE_018",
+        "TestVR_SHELL_021",
+        "TestVR_WEB_001",
+        "TestVR_WEB_004"
+      ],
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "status": "failed"
+    }
+  ],
+  "schema": "rightkit.journeys.go/3",
+  "app": "viewright",
+  "platform": "windows",
+  "commit": "fee5f6a41932ac495460580c46a4d1aaef5643a7",
+  "manifest_sha256": "70fd6c94a788950d0c77ddc1224155930ab56e18fe67b2ed8a705c64bca0bc80",
+  "started_at": "2027-01-02T08:29:27.7491913Z",
+  "ended_at": "2027-01-02T08:29:57.0979974Z",
+  "verdict": "failed",
+  "journeys": [
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "4 of 4 tests reported, outcome skipped",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-access",
+      "status": "skipped",
+      "reason": "a test or subtest skipped",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_ACCESS_001",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 110,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_ACCESS_002",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 110,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_ACCESS_003",
+          "status": "passed",
+          "duration_ms": 5770,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_ACCESS_010",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 30,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    },
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "3 of 3 tests reported, outcome skipped",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-cli",
+      "status": "skipped",
+      "reason": "a test or subtest skipped",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_CLI_001",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 40,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_CLI_002",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 110,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_CLI_004",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 20,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    },
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "3 of 3 tests reported, outcome failed",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-docx",
+      "status": "failed",
+      "reason": "a test or its cleanup failed",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_DOCX_002",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 30,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_DOCX_004",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 40,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_DOCX_006",
+          "status": "failed",
+          "reason": "a test or its cleanup failed",
+          "duration_ms": 890,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    },
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "3 of 3 tests reported, outcome failed",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-explorer",
+      "status": "failed",
+      "reason": "a test or its cleanup failed",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_EXPLORER_006",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 230,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_EXPLORER_007",
+          "status": "failed",
+          "reason": "a test or its cleanup failed",
+          "duration_ms": 150,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_EXPLORER_009",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 90,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    },
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "5 of 5 tests reported, outcome skipped",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-html",
+      "status": "skipped",
+      "reason": "a test or subtest skipped",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_HTML_007",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 310,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_HTML_020",
+          "status": "passed",
+          "duration_ms": 1030,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_HTML_021",
+          "status": "passed",
+          "duration_ms": 260,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_HTML_022",
+          "status": "passed",
+          "duration_ms": 290,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_HTML_040",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 380,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    },
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "2 of 2 tests reported, outcome failed",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-image",
+      "status": "failed",
+      "reason": "a test or its cleanup failed",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_IMAGE_001",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 520,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_IMAGE_005",
+          "status": "failed",
+          "reason": "a test or its cleanup failed",
+          "duration_ms": 130,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    },
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "2 of 2 tests reported, outcome skipped",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-lib",
+      "status": "skipped",
+      "reason": "a test or subtest skipped",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_LIB_001",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 180,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_LIB_002",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 410,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    },
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "6 of 6 tests reported, outcome skipped",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-md",
+      "status": "skipped",
+      "reason": "a test or subtest skipped",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_MD_040",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 480,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_MD_042",
+          "status": "passed",
+          "duration_ms": 430,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_MD_043",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 210,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_MD_044",
+          "status": "passed",
+          "duration_ms": 940,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_MD_046",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 590,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_MD_051",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 650,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    },
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "5 of 5 tests reported, outcome failed",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-save",
+      "status": "failed",
+      "reason": "a test or its cleanup failed",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_SAVE_004",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 790,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_SAVE_007",
+          "status": "failed",
+          "reason": "a test or its cleanup failed",
+          "duration_ms": 9040,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_SAVE_009",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 120,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_SAVE_010",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 190,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_SAVE_018",
+          "status": "passed",
+          "duration_ms": 310,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    },
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "1 of 1 tests reported, outcome skipped",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-shell",
+      "status": "skipped",
+      "reason": "a test or subtest skipped",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_SHELL_021",
+          "status": "skipped",
+          "reason": "a test or subtest skipped",
+          "duration_ms": 290,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    },
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "2 of 2 tests reported, outcome failed",
+      "surface": "engine",
+      "batch": "blind",
+      "reset": "read-only",
+      "id": "blind-web",
+      "status": "failed",
+      "reason": "a test or its cleanup failed",
+      "program": "qa-blind/viewright-blind.exe",
+      "program_sha256": "f46a093ef842b0af960439058f64c9a51294ad46b89f97ca280facb46f445ee9",
+      "started_at": "2027-01-02T08:29:27.7503504Z",
+      "duration_ms": 29342,
+      "tests": [
+        {
+          "test": "TestVR_WEB_001",
+          "status": "failed",
+          "reason": "a test or its cleanup failed",
+          "duration_ms": 1910,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        },
+        {
+          "test": "TestVR_WEB_004",
+          "status": "failed",
+          "reason": "a test or its cleanup failed",
+          "duration_ms": 2170,
+          "log": "program-001.log",
+          "log_sha256": "f23a599feddc8b2b7c19d4b7588b625c85acb4ef68a8efca7b770149f12fdc96"
+        }
+      ],
+      "app_build": "not-checked"
+    }
+  ]
+}
