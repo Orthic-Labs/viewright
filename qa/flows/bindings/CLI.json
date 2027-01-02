@@ -1,0 +1,16 @@
+{
+"targets":{
+"window|ViewRight main window|":{"hold":"runner: the command-line area has no window session to read whether an app window is shown"},
+"tab|a.md|":{"hold":"runner: the command-line area has no window session to read tabs"},
+"tab|x.bat|":{"hold":"runner: the command-line area has no window session to read tabs"}
+},
+"journeys":{
+"UJ-CLI-003":{"hold":"sample: a valid 1x1 pixel PNG picture named p.png"},
+"UJ-CLI-005":{"hold":"runner: `open` reaches the signed-in person's own ViewRight; the command has no tester identity that keeps it on a test profile"},
+"UJ-CLI-006":{"hold":"runner: `open` starts the signed-in person's own ViewRight; the command has no tester identity that keeps it on a test profile"},
+"UJ-CLI-007":{"hold":"runner: `open` may reach the signed-in person's own ViewRight if a refusal fails; the command has no tester identity that keeps it on a test profile"},
+"UJ-CLI-008":{"hold":"runner: `open` reaches the signed-in person's own ViewRight, whose terms are accepted; the command has no tester identity that keeps it on a test profile"},
+"UJ-CLI-009":{"hold":"runner: installing the product (Windows installer or Homebrew cask) and reading the PATH of a new terminal"},
+"UJ-CLI-010":{"hold":"runner: installing and uninstalling the product"}
+}
+}

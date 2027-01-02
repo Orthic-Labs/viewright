@@ -1,0 +1,366 @@
+{
+ "window_hold": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)",
+ "targets": {
+  "document|the rendered page|": {
+   "selector": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"], [data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "none"
+  },
+  "choice|the Safe view control|": {
+   "selector": "button[role=\"switch\"][aria-label^=\"Scripts \"]",
+   "text": "none"
+  },
+  "button|the source drawer control|": {
+   "selector": "button[aria-label=\"Toggle source\"]",
+   "text": "none"
+  },
+  "editor|HTML source|": {
+   "selector": "[data-vr-pane-state=\"active\"] [aria-label=\"Source editor\"]",
+   "text": "none"
+  },
+  "status|unsaved changes mark|": {
+   "selector": "button[aria-label=\"Unsaved changes. Save\"]",
+   "text": "none"
+  },
+  "text|a paragraph in the page|": {
+   "selector": "p:last-of-type",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"], [data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "none"
+  },
+  "button|Done|": {
+   "selector": "[aria-label=\"HTML rich edit\"] button[aria-label=\"Done\"]",
+   "text": "exact"
+  },
+  "button|Cancel|": {
+   "selector": "[aria-label=\"HTML rich edit\"] button[aria-label=\"Cancel\"]",
+   "text": "exact"
+  },
+  "toolbar|formatting toolbar|": {
+   "selector": "[aria-label=\"HTML rich edit\"]",
+   "text": "none"
+  },
+  "editor|the block being edited|": {
+   "selector": "[contenteditable=\"true\"]",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "none"
+  },
+  "button|bold|formatting toolbar": {
+   "selector": "[aria-label=\"HTML rich edit\"] button[aria-label=\"Bold\"]",
+   "text": "none"
+  },
+  "button|bold|": {
+   "selector": "[aria-label=\"HTML rich edit\"] button[aria-label=\"Bold\"]",
+   "text": "none"
+  },
+  "document|the page with its earlier text|": {
+   "selector": "body",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "none"
+  },
+  "text|content that cannot be edited in place|": {
+   "selector": "#x",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]",
+   "text": "none"
+  },
+  "button|Edit in Source|": {
+   "selector": ".vr-toast-row[role=\"alert\"] button",
+   "text": "exact"
+  },
+  "document|the page's answer to the click|": {
+   "hold": "runner: the target names no element, so any selector would pass without the click"
+  },
+  "tab|a new web page tab|": {
+   "selector": "[data-vr-tab-path^=\"web:\"]",
+   "text": "none"
+  },
+  "tab|a tab for the linked file|": {
+   "selector": "[data-vr-tab]",
+   "text": "none",
+   "nth": 2
+  },
+  "menu item|Open link in ViewRight tab|": {
+   "hold": "runner: read and choose items of the native Windows context menu"
+  },
+  "menu item|Open link in browser|": {
+   "hold": "runner: read items of the native Windows context menu"
+  },
+  "menu item|View source|": {
+   "hold": "runner: read items of the native Windows context menu"
+  },
+  "button|Choose Site Root|": {
+   "selector": "[data-vr-site-root-notice] button",
+   "text": "none"
+  },
+  "notice|the missing site root notice|": {
+   "selector": "[data-vr-site-root-notice]",
+   "text": "none"
+  },
+  "tab|another tab, then this page's tab again|": {
+   "hold": "runner: the flow opens no second tab to go to"
+  },
+  "tab|the page's tab|": {
+   "selector": "[data-vr-tab-active=\"true\"]",
+   "text": "none"
+  },
+  "document|the page, shown with scripts off|": {
+   "selector": "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "none"
+  },
+  "window|developer tools|": {
+   "hold": "runner: see and count a second (developer tools) window"
+  },
+  "text field|Open URL|": {
+   "selector": "[aria-label=\"Open URL\"] input",
+   "text": "none"
+  },
+  "page|the live web page|": {
+   "selector": "[data-vr-pane-state=\"active\"] iframe[title=\"Live URL preview\"]",
+   "text": "none"
+  },
+  "page|the freshly loaded page|": {
+   "selector": "body",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Live URL preview\"]",
+   "text": "none"
+  },
+  "tab|a second web page tab|": {
+   "selector": "[data-vr-tab-path^=\"web:\"]",
+   "text": "none",
+   "nth": 2
+  },
+  "button|a developer tools button|": {
+   "hold": "not found in the UI: the web preview chrome has Back, Forward, address, Reload preview, width switch and no developer tools control, so no selector has been seen to match"
+  },
+  "text field|Find|": {
+   "selector": "input[aria-label=\"Find text\"]",
+   "text": "none"
+  },
+  "text|the found word, highlighted|": {
+   "hold": "not found in the UI: an element marking the found word; looked in the preview find code for a mark or highlight node"
+  },
+  "text|ran|": {
+   "selector": "#o",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"], [data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "exact"
+  },
+  "text|idle|": {
+   "selector": "#o",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"], [data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "exact"
+  },
+  "text|local ran|": {
+   "selector": "#a",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]",
+   "text": "exact"
+  },
+  "text|remote ran|": {
+   "selector": "#b",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]",
+   "text": "exact"
+  },
+  "text|read refused|": {
+   "selector": "#o",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]",
+   "text": "exact"
+  },
+  "text|blue pelican|": {
+   "selector": "#o",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]",
+   "text": "exact"
+  },
+  "dialog|print dialog|": {
+   "hold": "runner: see a system print dialog"
+  },
+  "image|dot|": {
+   "selector": "img[alt=\"dot\"]:not([src^=\"data:image/svg+xml;charset=utf-8\"])",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"], [data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "none"
+  },
+  "text|Image unavailable|": {
+   "selector": "img[src^=\"data:image/svg+xml;charset=utf-8\"]",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"], [data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "none"
+  },
+  "notice|a notice about the missing site root|": {
+   "selector": "[data-vr-site-root-notice]",
+   "text": "none"
+  },
+  "image|private|": {
+   "selector": "img[alt=\"private\"]:not([src^=\"data:image/svg+xml;charset=utf-8\"])",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"], [data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "none"
+  },
+  "text|still readable|": {
+   "selector": "p",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "exact"
+  },
+  "text|new words|": {
+   "selector": "p:nth-of-type(2)",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "exact"
+  },
+  "text|the typo|": {
+   "selector": "p",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "exact"
+  },
+  "notice|says the view switched to Safe|": {
+   "selector": ".vr-toast-row:not([role=\"alert\"])",
+   "text": "none"
+  },
+  "text|second chapter|": {
+   "selector": "p",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]",
+   "text": "exact"
+  },
+  "heading|Example docs|": {
+   "selector": "h1, h2",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Live URL preview\"]",
+   "text": "exact"
+  },
+  "text|inside notes|": {
+   "selector": "[data-vr-pane-state=\"active\"] [aria-label=\"Source editor\"], [data-vr-pane-state=\"active\"] .cm-content",
+   "text": "none"
+  },
+  "text|outside words|": {
+   "selector": "[data-vr-pane-state=\"active\"] .cm-content",
+   "text": "none"
+  },
+  "text|body text|": {
+   "selector": "p",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "exact"
+  },
+  "text|version one|": {
+   "selector": "body",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Live URL preview\"]",
+   "text": "exact"
+  },
+  "text|version two|": {
+   "selector": "body",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Live URL preview\"]",
+   "text": "exact"
+  },
+  "text|report page|": {
+   "selector": "body",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Live URL preview\"]",
+   "text": "exact"
+  },
+  "window|app windows|": {
+   "hold": "runner: count the app's windows"
+  },
+  "text|old words|": {
+   "selector": "p:last-of-type",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"HTML preview\"]",
+   "text": "exact"
+  },
+  "text|blocked|": {
+   "selector": "#o",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]",
+   "text": "exact"
+  },
+  "text|local secret|": {
+   "selector": "#o",
+   "frame": "[data-vr-pane-state=\"active\"] iframe[title=\"Interactive HTML preview\"]",
+   "text": "exact"
+  }
+ },
+ "actions": {
+  "open-safe": {
+   "hold": "not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further press of the 'scripts' switch"
+  },
+  "type-source": {
+   "hold": "runner: replace one part of the editor text; the step's value describes the change and is not the text to type"
+  },
+  "paste-image": {
+   "hold": "runner: put a picture on the system clipboard"
+  },
+  "bold-block": {
+   "hold": "runner: select a word inside the preview frame before pressing Bold"
+  },
+  "click-in-page": {
+   "hold": "runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+  },
+  "link-to-web": {
+   "hold": "runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+  },
+  "link-to-document": {
+   "hold": "runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+  },
+  "right-click-link": {
+   "hold": "runner: the flow's right-click has no target, and the menu it opens is a native Windows menu"
+  },
+  "choose-menu-tab": {
+   "hold": "runner: choose an item of the native context menu"
+  },
+  "choose-root": {
+   "hold": "runner: answer the native folder picker"
+  },
+  "switch-away-back": {
+   "hold": "runner: open a second tab, wait ten seconds and return, as one step; the flow gives no second file"
+  },
+  "relaunch-frozen": {
+   "hold": "runner: force-quit a frozen app and start it again on the same profile"
+  },
+  "devtools": {
+   "hold": "runner: put focus inside the preview frame before pressing F12 (Cmd+Opt+I on macOS)"
+  },
+  "devtools-again": {
+   "hold": "runner: move focus from the developer tools window back into the page"
+  },
+  "open-url": {
+   "hold": "runner: one step needs three actions: press 'Open URL…', type in the dialog, press 'Open'"
+  },
+  "new-window-link": {
+   "hold": "runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+  },
+  "find-in-page": {
+   "hold": "runner: press Ctrl+F and then type, as one step; the Find field exists only after the press"
+  }
+ },
+ "outcomes": {
+  "to-safe/0": {
+   "hold": "not found in the UI: a selected Safe choice; one 'scripts' switch whose checked state means Interactive, so Safe reads as not checked"
+  },
+  "edit-from-interactive/1": {
+   "hold": "not found in the UI: a selected Safe choice; Safe is the unchecked state of the 'scripts' switch"
+  }
+ },
+ "journeys": {
+  "UJ-HTML-002": {
+   "hold": "runner: answer network requests for https://scripts.example"
+  },
+  "UJ-HTML-006": {
+   "hold": "runner: make a test folder the app's home folder"
+  },
+  "UJ-HTML-007": {
+   "hold": "sample: v/clip.mp4, 50 MB, 60 seconds, with a running clock"
+  },
+  "UJ-HTML-008": {
+   "hold": "sample: b/huge.png, 9 MiB"
+  },
+  "UJ-HTML-012": {
+   "hold": "runner: put a picture on the system clipboard and place the cursor in the empty paragraph"
+  },
+  "UJ-HTML-015": {
+   "hold": "runner: answer network requests for https://docs.example"
+  },
+  "UJ-HTML-019": {
+   "hold": "sample: m/tone.wav, 60 second audible tone"
+  },
+  "UJ-HTML-023": {
+   "hold": "sample: a test web server on localhost:4173 whose second answer differs"
+  },
+  "UJ-HTML-024": {
+   "hold": "runner: answer network requests for https://docs.example"
+  },
+  "UJ-HTML-025": {
+   "hold": "sample: a test web server on localhost:4173 with a target=_blank link"
+  },
+  "UJ-HTML-029": {
+   "hold": "sample: a test web server on 127.0.0.1:4173 that allows any origin"
+  },
+  "UJ-HTML-030": {
+   "hold": "sample: a test web server on localhost:4173"
+  }
+ }
+}

@@ -1,0 +1,485 @@
+{
+ "targets": {
+  "page|the first page of the PDF|": {
+   "selector": "[aria-label=\"PDF pages\"] [data-page=\"1\"]",
+   "text": "none"
+  },
+  "button|Done|": {
+   "selector": "[data-vr-dock=\"pdf\"] button[data-vr-edit-toggle=\"done\"]",
+   "text": "exact"
+  },
+  "button|Edit PDF|": {
+   "selector": "[data-vr-dock=\"pdf\"] button[data-vr-edit-toggle=\"edit\"]",
+   "text": "none"
+  },
+  "dialog|a prompt asking for the password|": {
+   "selector": "form.rk-pdf-password[role=\"dialog\"]",
+   "text": "none"
+  },
+  "page|the page text|": {
+   "selector": "[aria-label=\"PDF pages\"] [data-page]",
+   "text": "none"
+  },
+  "dialog|the password prompt|": {
+   "selector": "form.rk-pdf-password[role=\"dialog\"]",
+   "text": "none"
+  },
+  "document|the page|": {
+   "selector": "[aria-label=\"PDF pages\"]",
+   "text": "none"
+  },
+  "window|the window|": {
+   "selector": "body",
+   "text": "none"
+  },
+  "button|Zoom|": {
+   "selector": "button[aria-label=\"Zoom in\"]",
+   "text": "none"
+  },
+  "page|the page drawn larger|": {
+   "selector": "[aria-label=\"PDF pages\"] [data-page=\"1\"]",
+   "text": "none"
+  },
+  "dialog|a second password prompt|": {
+   "selector": "form.rk-pdf-password[role=\"dialog\"]",
+   "text": "none"
+  },
+  "button|Rotate|": {
+   "selector": "button[aria-label=\"Rotate right\"]",
+   "text": "none"
+  },
+  "page|the page|": {
+   "selector": "[aria-label=\"PDF pages\"]",
+   "text": "none"
+  },
+  "button|Pages|": {
+   "selector": "button[aria-label=\"Page thumbnails\"]",
+   "text": "none"
+  },
+  "thumbnail|one small picture per page|": {
+   "selector": "aside [data-page][title^=\"Page \"]",
+   "text": "none"
+  },
+  "document|the visible page|": {
+   "selector": "[aria-label=\"PDF pages\"]",
+   "text": "none"
+  },
+  "button|the full-screen presentation control|": {
+   "selector": "button[aria-label=\"Present full screen\"]",
+   "text": "none"
+  },
+  "page|one page filling the whole screen|": {
+   "selector": "[role=\"dialog\"][aria-label=\"Presentation\"] [role=\"img\"]",
+   "text": "none"
+  },
+  "toolbar|the PDF toolbar|": {
+   "selector": "[aria-label=\"PDF tools\"]",
+   "text": "none"
+  },
+  "link|a link printed on the page|": {
+   "selector": "[aria-label=\"PDF pages\"] .annotationLayer a",
+   "text": "none"
+  },
+  "button|Print|": {
+   "hold": "not found in the UI: no Print button on the PDF toolbar; looked in PdfToolbar (Print is a document menu item and a palette command)"
+  },
+  "dialog|the print dialog offering this document|": {
+   "hold": "runner: reading the operating system print dialog"
+  },
+  "text field|the find field|": {
+   "selector": "[role=\"search\"][aria-label=\"Find in document\"] [aria-label=\"Find text\"]",
+   "text": "none"
+  },
+  "button|Replace|": {
+   "selector": "[role=\"search\"][aria-label=\"Find in document\"] button[title=\"Show replace field\"]",
+   "text": "none"
+  },
+  "status|the number of matches|": {
+   "selector": "[role=\"search\"][aria-label=\"Find in document\"] [role=\"status\"]",
+   "text": "none"
+  },
+  "status|the match count|": {
+   "selector": "[role=\"search\"][aria-label=\"Find in document\"] [role=\"status\"]",
+   "text": "none"
+  },
+  "toolbar|Edit text, Add text, Highlight, Draw and Image tools|": {
+   "selector": "button[aria-label=\"Edit PDF text\"]",
+   "text": "none"
+  },
+  "text|Experimental|": {
+   "selector": "[title=\"Editing PDF files is experimental\"]",
+   "text": "none"
+  },
+  "text|a line of text on the page|": {
+   "selector": "[aria-label=\"PDF pages\"] [data-page=\"1\"] .textLayer span",
+   "text": "none"
+  },
+  "page|the edited page|": {
+   "selector": "[aria-label=\"PDF pages\"] [data-page=\"1\"]",
+   "text": "none"
+  },
+  "status|the tab marked as having unsaved changes|": {
+   "selector": "[data-vr-tab-active] .vr-tab-dot[data-vr-tab-dirty-indicator]:not(.vr-tab-pinned-dot), [aria-label=\"Unsaved annotation edits\"]",
+   "text": "none"
+  },
+  "button|Add text|": {
+   "selector": "button[aria-label=\"Add text\"]",
+   "text": "exact"
+  },
+  "choice|Font|": {
+   "hold": "not found in the UI: no font list identified on the PDF toolbar (looked in PdfToolbar: only \"Added text size\")"
+  },
+  "page|the added line|": {
+   "selector": "[aria-label=\"PDF pages\"] .freeTextEditor",
+   "text": "none"
+  },
+  "notice|an overflow mark on the page|": {
+   "selector": "[aria-label=\"PDF pages\"] .text-danger, .pointer-events-none.text-danger",
+   "text": "none"
+  },
+  "button|Save|": {
+   "hold": "not found in the UI: no Save button on the PDF toolbar or dock; saving is a menu item and the shortcut"
+  },
+  "notice|the reason the edit is refused|": {
+   "selector": "[role=\"alert\"]",
+   "text": "none"
+  },
+  "page|the saved-looking page text|": {
+   "selector": "[aria-label=\"PDF pages\"]",
+   "text": "none"
+  },
+  "text|skewed or scanned words on the page|": {
+   "selector": "[aria-label=\"PDF pages\"] .textLayer span, [aria-label=\"PDF pages\"] .pdfOcrLayer span",
+   "text": "none"
+  },
+  "notice|a message saying why this cannot be edited|": {
+   "selector": "[role=\"alert\"]",
+   "text": "none"
+  },
+  "notice|the message|": {
+   "selector": "[role=\"alert\"]",
+   "text": "none"
+  },
+  "text field|a text editing box|": {
+   "selector": "[data-pdf-inline-text-editor]",
+   "text": "none"
+  },
+  "page|the latest change removed from the page|": {
+   "selector": "[aria-label=\"PDF pages\"]",
+   "text": "none"
+  },
+  "button|Highlight|": {
+   "selector": "button[aria-label=\"Highlight\"]",
+   "text": "none"
+  },
+  "page|the highlight, the ink stroke, the free text and the stamp|": {
+   "selector": "[aria-label=\"PDF pages\"] .annotationEditorLayer",
+   "text": "none"
+  },
+  "button|the signature control|": {
+   "selector": "button[aria-label=\"Place a drawn signature\"]",
+   "text": "none"
+  },
+  "image|the drawn signature on the page|": {
+   "selector": "[aria-label=\"PDF pages\"] .stampEditor",
+   "text": "none"
+  },
+  "text field|a form field|": {
+   "selector": "[role=\"group\"][aria-label^=\"Form fields on page\"] input",
+   "text": "none"
+  },
+  "list|the form field list|": {
+   "selector": ".pdfFormPanel",
+   "text": "none"
+  },
+  "text|the label taken from the words beside a nameless field|": {
+   "selector": ".pdfFormPanel label",
+   "text": "none"
+  },
+  "button|the redaction control|": {
+   "hold": "not found in the UI: no redaction button on the toolbar; it is the \"Black out\" item inside the More tools menu"
+  },
+  "page|the area blacked out or emptied|": {
+   "hold": "runner: judging on the drawn page that an area is blacked out"
+  },
+  "status|the unsaved-changes mark|": {
+   "selector": "[data-vr-tab-active] .vr-tab-dot[data-vr-tab-dirty-indicator]:not(.vr-tab-pinned-dot), [aria-label=\"Unsaved annotation edits\"]",
+   "text": "none"
+  },
+  "dialog|a message that the PDF changed on disk|": {
+   "selector": "[role=\"alertdialog\"][aria-label=\"File changed on disk\"]",
+   "text": "none"
+  },
+  "status|the tab still marked as having unsaved changes|": {
+   "selector": "[data-vr-tab-active] .vr-tab-dot[data-vr-tab-dirty-indicator]:not(.vr-tab-pinned-dot), [aria-label=\"Unsaved annotation edits\"]",
+   "text": "none"
+  },
+  "tab|copy.pdf|": {
+   "selector": "[data-vr-tab-path$=\"copy.pdf\"]",
+   "text": "none"
+  },
+  "page|the unsaved edit still on screen|": {
+   "selector": "[aria-label=\"PDF pages\"] [data-page=\"1\"]",
+   "text": "none"
+  },
+  "button|the page organising control|": {
+   "selector": "button[title=\"More tools\"]",
+   "text": "none"
+  },
+  "thumbnail|each page with move, turn, delete and extract choices|": {
+   "selector": "[aria-label=\"Pages in order\"] li",
+   "text": "none"
+  },
+  "thumbnail|a page thumbnail|": {
+   "selector": "[aria-label=\"Pages in order\"] li",
+   "text": "none"
+  },
+  "thumbnail|page thumbnails|": {
+   "selector": "[aria-label=\"Pages in order\"] li",
+   "text": "none"
+  },
+  "thumbnail|the first thumbnail|": {
+   "selector": "[aria-label=\"Pages in order\"] li",
+   "text": "none",
+   "nth": 1
+  },
+  "button|the extract control|": {
+   "hold": "not found in the UI: the control is the \"Save selected pages as a new PDF\" button, which has no attribute to select it by"
+  },
+  "button|the notes and highlights list|": {
+   "selector": "button[aria-label=\"Notes and highlights\"]",
+   "text": "none"
+  },
+  "list|the notes and highlights in the document|": {
+   "selector": "[aria-label=\"Notes in page order\"]",
+   "text": "none"
+  },
+  "button|the recognise-page control|": {
+   "selector": "button[aria-label=\"Recognize text on this page\"]",
+   "text": "none"
+  },
+  "text|selectable recognised text over the scanned words|": {
+   "selector": "[role=\"group\"][aria-label=\"Recognized text\"]",
+   "text": "none"
+  },
+  "button|the recognise-whole-document control|": {
+   "selector": "button[aria-label=\"Live Text\"]",
+   "text": "none"
+  },
+  "status|progress through the pages|": {
+   "hold": "not found in the UI: no progress element with a stable attribute; the Live Text button only changes its label while running"
+  },
+  "text|selectable recognised text on every page|": {
+   "selector": "[role=\"group\"][aria-label=\"Recognized text\"]",
+   "text": "none"
+  },
+  "button|the make-searchable control|": {
+   "hold": "not found in the UI: no button on the toolbar; it is the \"Make searchable\" item inside the More tools menu"
+  },
+  "button|a recognise-text button|": {
+   "selector": "button[aria-label=\"Recognize text on this page\"], button[aria-label=\"Live Text\"]",
+   "text": "none"
+  },
+  "status|an unsaved-changes mark|": {
+   "selector": "[data-vr-tab-active] .vr-tab-dot[data-vr-tab-dirty-indicator]:not(.vr-tab-pinned-dot), [aria-label=\"Unsaved annotation edits\"]",
+   "text": "none"
+  },
+  "page|the same zoom as before quitting|": {
+   "selector": "[aria-label=\"PDF pages\"] [data-page=\"1\"]",
+   "text": "none"
+  },
+  "page|https://example.com/ opened in the system browser or a ViewRight web tab|": {
+   "hold": "runner: reading the system browser"
+  },
+  "window|any file, program or new window opened by the link|": {
+   "hold": "runner: listing programs or files opened outside the app"
+  },
+  "document|the saved copy.pdf, searched and extracted in another reader|": {
+   "hold": "runner: extracting text with another PDF reader"
+  }
+ },
+ "actions": {
+  "password-right": {
+   "hold": "runner: the step types into the prompt and confirms; typing sends no Enter and the step names no confirm button"
+  },
+  "password-wrong": {
+   "hold": "runner: the step types into the prompt and confirms; typing sends no Enter and the step names no confirm button"
+  },
+  "click-link": {
+   "hold": "runner: the link leaves for the system browser or another program"
+  },
+  "print": {
+   "hold": "runner: the system print dialog"
+  },
+  "edit-line": {
+   "hold": "not found in the UI: a line on the page is not an editable field: the \"Edit PDF text\" tool must be chosen and the line clicked before a text box exists; the flow has one step"
+  },
+  "type-long": {
+   "hold": "not found in the UI: a line on the page is not an editable field until the \"Edit PDF text\" tool is chosen and the line clicked"
+  },
+  "type-missing": {
+   "hold": "not found in the UI: a line on the page is not an editable field until the \"Edit PDF text\" tool is chosen and the line clicked"
+  },
+  "escape-draft": {
+   "hold": "not found in the UI: needs choosing the text tool, clicking a line, typing and Escape; the flow has one step"
+  },
+  "click-away-type": {
+   "hold": "runner: clicking an empty spot of a page and then outside the box; the step names no spot"
+  },
+  "annotate": {
+   "hold": "not found in the UI: one click does not reach it: four separate tools and gestures on the page"
+  },
+  "sign": {
+   "hold": "not found in the UI: signing is a dialog with a drawing pad and \"Place signature on page\", not a drag"
+  },
+  "redact": {
+   "hold": "not found in the UI: one click does not reach it: More tools, then \"Black out\", draw an area, \"Black out…\", then \"Save blacked-out copy…\" to a system save dialog"
+  },
+  "fill-form": {
+   "hold": "not found in the UI: one click does not reach it: the form list is behind More tools, \"Fill form\""
+  },
+  "save-as": {
+   "hold": "runner: the system Save As dialog"
+  },
+  "save-as-view": {
+   "hold": "runner: the system Save As dialog"
+  },
+  "organise": {
+   "hold": "not found in the UI: one click does not reach it: More tools, then \"Pages\""
+  },
+  "rearrange": {
+   "hold": "not found in the UI: the page organiser has Up, Down, Turn and Delete buttons and \"Save changes\", no drag"
+  },
+  "extract": {
+   "hold": "runner: the system save dialog for the new file"
+  },
+  "list-notes": {
+   "hold": "not found in the UI: opening the panel and choosing a note are two clicks; the flow has one step"
+  },
+  "make-searchable": {
+   "hold": "not found in the UI: one click does not reach it: More tools, \"Make searchable\", \"Save as searchable PDF\", then a system save dialog"
+  }
+ },
+ "outcomes": {
+  "UJ-PDF-010/1": {
+   "hold": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  "UJ-PDF-011/0": {
+   "hold": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  "UJ-PDF-019/0": {
+   "hold": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  "UJ-PDF-023/0": {
+   "hold": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  "UJ-PDF-026/1": {
+   "hold": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  },
+  "UJ-PDF-032/0": {
+   "hold": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  }
+ },
+ "journeys": {
+  "UJ-PDF-001": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-002": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-003": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-004": {
+   "hold": "sample: links.pdf (A one-page PDF with a link \"Example site\" to https://example.com/.)"
+  },
+  "UJ-PDF-005": {
+   "hold": "sample: bad-links.pdf (A one-page PDF with a link whose target is a file: address and one whose target is a javascript: action.)"
+  },
+  "UJ-PDF-006": {
+   "hold": "sample: locked.pdf (A one-page encrypted PDF with user password \"river-42\" whose page reads \"Quarterly plan\".)"
+  },
+  "UJ-PDF-007": {
+   "hold": "sample: locked.pdf (A one-page encrypted PDF with user password \"river-42\" whose page reads \"Quarterly plan\".)"
+  },
+  "UJ-PDF-008": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-009": {
+   "hold": "sample: dotted.pdf (A one-page PDF with the line \"İstanbul  harbour map\" (capital I with dot, two spaces after it).)"
+  },
+  "UJ-PDF-010": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-011": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-012": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-013": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-015": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-016": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-017": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-018": {
+   "hold": "sample: skew.pdf (A one-page PDF with a line of text drawn with a skew transform.)"
+  },
+  "UJ-PDF-019": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".); other.pdf (A different one-page PDF reading \"Written by another program\".)"
+  },
+  "UJ-PDF-020": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-021": {
+   "hold": "sample: review.pdf (A 2-page PDF with text, one existing link and one existing note.)"
+  },
+  "UJ-PDF-022": {
+   "hold": "sample: noted.pdf (A 3-page PDF with one highlight and one note on page 3, headed \"Page three\".)"
+  },
+  "UJ-PDF-023": {
+   "hold": "sample: form.pdf (A one-page AcroForm PDF with an unnamed text field printed beside the words \"Full name\".)"
+  },
+  "UJ-PDF-025": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-026": {
+   "hold": "sample: secret.pdf (A one-page PDF with the lines \"Code word BLUEFIN\" and \"Lunch at noon\".)"
+  },
+  "UJ-PDF-027": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-028": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-030": {
+   "hold": "sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  "UJ-PDF-031": {
+   "hold": "sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  "UJ-PDF-032": {
+   "hold": "sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  "UJ-PDF-034": {
+   "hold": "sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  "UJ-PDF-035": {
+   "hold": "sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".) Also runner: starting on a computer without text recognition"
+  },
+  "UJ-PDF-036": {
+   "hold": "sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\".)"
+  },
+  "UJ-PDF-037": {
+   "hold": "sample: huge.pdf (A valid 200 MiB PDF (large page images), first page headed \"Atlas\".)"
+  }
+ },
+ "window_hold": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+}

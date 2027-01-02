@@ -49,6 +49,10 @@ build = [
   { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\viewright-engine.exe\" ./engine", outputs = ["viewright-engine.exe"] },
   { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-journeys\" ./journeys", outputs = ["viewright-journeys"] },
   { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-engine\" ./engine", outputs = ["viewright-engine"] },
+  { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\viewright-flows-terminal.exe\" ./flows/terminal", outputs = ["viewright-flows-terminal.exe"] },
+  { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\viewright-flows-window.exe\" ./flows/window", outputs = ["viewright-flows-window.exe"] },
+  { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-flows-terminal\" ./flows/terminal", outputs = ["viewright-flows-terminal"] },
+  { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-flows-window\" ./flows/window", outputs = ["viewright-flows-window"] },
 ]
 tests = ["go vet ./...", "go test -count=1 ./functions ./fixture ./vr ./engine"]
 

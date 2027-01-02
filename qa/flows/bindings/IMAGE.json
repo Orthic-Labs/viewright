@@ -1,0 +1,191 @@
+{
+ "window_hold": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)",
+ "targets": {
+  "image|the opened picture|": {
+   "selector": "[data-vr-image-host] img[data-rk-image-printable]",
+   "text": "none"
+  },
+  "notice|a message that names the size limit|": {
+   "selector": "[aria-label=\"Something went wrong\"]",
+   "text": "none"
+  },
+  "image|the picture|": {
+   "selector": "[data-vr-image-host] img[data-rk-image-printable]",
+   "text": "none"
+  },
+  "button|zoom in|": {
+   "selector": "[data-vr-image-host] button[aria-label=\"Zoom in\"]",
+   "text": "none"
+  },
+  "image|the zoomed picture|": {
+   "selector": "[data-vr-image-host] img[data-rk-image-printable]",
+   "text": "none"
+  },
+  "button|fit|": {
+   "selector": "[data-vr-image-host] button[aria-label=\"Fit to window\"]",
+   "text": "none"
+  },
+  "image|the next picture of the folder|": {
+   "selector": "[data-vr-image-host] img[data-rk-image-printable]",
+   "text": "none"
+  },
+  "button|previous picture chevron|": {
+   "selector": "[data-vr-image-host] button[aria-label=\"Previous image\"]",
+   "text": "none"
+  },
+  "image|the previous picture of the folder|": {
+   "selector": "[data-vr-image-host] img[data-rk-image-printable]",
+   "text": "none"
+  },
+  "button|picture details|": {
+   "selector": "button[aria-label=\"Show document info\"]",
+   "text": "none"
+  },
+  "text|camera details and location|": {
+   "selector": "section[aria-labelledby=\"vr-image-info-title\"]",
+   "text": "none"
+  },
+  "button|rotate|": {
+   "selector": "[data-vr-image-host] button[aria-label=\"Rotate right\"]",
+   "text": "none"
+  },
+  "status|unsaved changes mark|": {
+   "selector": "button[aria-label=\"Unsaved changes. Save\"]",
+   "text": "none"
+  },
+  "button|crop|": {
+   "selector": "[data-vr-image-host] button[aria-label=\"Crop\"]",
+   "text": "none"
+  },
+  "slider|grayscale|": {
+   "selector": "[data-vr-image-host] .rk-iv-panel label:nth-of-type(5) input[type=\"range\"]",
+   "text": "none"
+  },
+  "button|flip horizontal|": {
+   "selector": "[data-vr-image-host] button[aria-label=\"Flip horizontal\"]",
+   "text": "none"
+  },
+  "button|add text|": {
+   "selector": "[data-vr-image-host] button[aria-label=\"Add text\"]",
+   "text": "none"
+  },
+  "button|export|": {
+   "hold": "not found in the UI: an export-to-new-file control; the viewer toolbar has 'Export size' (applied on save) and no export button"
+  },
+  "image|the edited picture, still open|": {
+   "selector": "[data-vr-image-host] img[data-rk-image-printable]",
+   "text": "none"
+  },
+  "button|export with resize|": {
+   "selector": "[data-vr-image-host] button[aria-label=\"Export size\"]",
+   "text": "none"
+  },
+  "dialog|says the file changed on disk and asks what to do|": {
+   "selector": "[aria-label=\"File changed on disk\"]",
+   "text": "none"
+  },
+  "notice|says how large the picture is and what the limit is|": {
+   "selector": "[aria-label=\"Something went wrong\"], .vr-toast-row[role=\"alert\"]",
+   "text": "none"
+  },
+  "dialog|the file changed question|": {
+   "selector": "[aria-label=\"File changed on disk\"]",
+   "text": "none"
+  },
+  "dialog|asks about the unsaved changes|": {
+   "selector": "[aria-label=\"Save changes?\"]",
+   "text": "none"
+  },
+  "dialog|print|": {
+   "hold": "runner: see a print dialog or preview window"
+  },
+  "button|edit in another app|": {
+   "hold": "runner: the command is 'Edit image externally…' inside the Menu, two presses in one step"
+  },
+  "window|the external editor with this picture|": {
+   "hold": "runner: see another program's window"
+  },
+  "toolbar|picture controls|": {
+   "selector": "[data-vr-image-host] .vr-image-capsule",
+   "text": "none"
+  }
+ },
+ "actions": {
+  "pan": {
+   "hold": "runner: drag by a distance; the step gives no second target"
+  },
+  "crop": {
+   "hold": "runner: drag a box over the left half and apply it; the step gives no second target"
+  },
+  "adjust": {
+   "hold": "runner: press 'Adjust' and then set the slider, as one step"
+  },
+  "add-text": {
+   "hold": "runner: press 'Add text', type, and press 'Add', as one step"
+  },
+  "export": {
+   "hold": "not found in the UI: an export-to-new-file command in the image viewer"
+  },
+  "export-resized": {
+   "hold": "runner: set the size, save under a new name and answer the system save dialog, as one step"
+  },
+  "print": {
+   "hold": "runner: printing opens a system dialog or a second window"
+  },
+  "edit-external": {
+   "hold": "runner: open the Menu and choose the command as one step, then another program starts"
+  },
+  "outside-change": {
+   "hold": "sample: an all green PNG to replace w/a.png; the step's value describes it and is not its bytes"
+  }
+ },
+ "outcomes": {
+  "show-details/0": {
+   "hold": "not found in the UI: location shown with the camera details; the info panel reads it only after a further press"
+  }
+ },
+ "journeys": {
+  "UJ-IMAGE-001": {
+   "hold": "sample: shot.png, 3000x2000 with a letter in each corner"
+  },
+  "UJ-IMAGE-002": {
+   "hold": "sample: f/p1.png, f/p2.png, f/p10.png showing their numbers"
+  },
+  "UJ-IMAGE-003": {
+   "hold": "sample: d/a.png, d/b.png, out/secret.png and a symbolic link d/z.png"
+  },
+  "UJ-IMAGE-004": {
+   "hold": "sample: photo.heic with made-up camera and GPS metadata"
+  },
+  "UJ-IMAGE-005": {
+   "hold": "sample: a.png, 400x200, red left, blue right"
+  },
+  "UJ-IMAGE-006": {
+   "hold": "sample: a.png, 400x200, red left, blue right"
+  },
+  "UJ-IMAGE-007": {
+   "hold": "sample: a.png, 400x200, red left, blue right"
+  },
+  "UJ-IMAGE-008": {
+   "hold": "sample: a.png, 400x200, red left, blue right"
+  },
+  "UJ-IMAGE-009": {
+   "hold": "sample: w/a.png, 400x200, and an all green replacement"
+  },
+  "UJ-IMAGE-010": {
+   "hold": "sample: big.png, about 45 MiB of random pixels"
+  },
+  "UJ-IMAGE-011": {
+   "hold": "sample: scan.png, 1200x600 at 300 pixels per inch, over 12 MB"
+  },
+  "UJ-IMAGE-012": {
+   "hold": "sample: a.png, small"
+  },
+  "UJ-IMAGE-013": {
+   "hold": "sample: huge.png, 300 MiB"
+  },
+  "UJ-IMAGE-014": {
+   "hold": "sample: a.png, small"
+  }
+ }
+}

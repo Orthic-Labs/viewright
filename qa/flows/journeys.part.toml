@@ -1,0 +1,1908 @@
+[[journey]]
+id = "flow-terminal-cli-macos-windows"
+title = "User flows, terminal: A person in a terminal"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = [
+  "TestUJ_CLI_001",
+  "TestUJ_CLI_002",
+  "TestUJ_CLI_003",
+  "TestUJ_CLI_004",
+  "TestUJ_CLI_005",
+  "TestUJ_CLI_006",
+  "TestUJ_CLI_007",
+  "TestUJ_CLI_008",
+  "TestUJ_CLI_009",
+] }
+
+[[journey]]
+id = "flow-terminal-cli-windows"
+title = "User flows, terminal: A person in a terminal"
+platforms = ["windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = [
+  "TestUJ_CLI_010",
+] }
+
+[[journey]]
+id = "TestUJ_DOCX_001"
+title = "Read a Word file, then edit and save it"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_001" }
+
+[[journey]]
+id = "TestUJ_DOCX_002"
+title = "Save a Word file under a new name"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_002" }
+
+[[journey]]
+id = "TestUJ_DOCX_005"
+title = "The file changed elsewhere before saving"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_005" }
+
+[[journey]]
+id = "TestUJ_DOCX_006"
+title = "Find while reading, replace all while editing"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_006" }
+
+[[journey]]
+id = "TestUJ_DOCX_007"
+title = "Format, insert and undo"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_007" }
+
+[[journey]]
+id = "TestUJ_DOCX_009"
+title = "Start a list that Word will keep"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_009" }
+
+[[journey]]
+id = "TestUJ_DOCX_010"
+title = "Print or save a Word file as PDF"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_010" }
+
+[[journey]]
+id = "TestUJ_DOCX_011"
+title = "See review marks and headers"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_011" }
+
+[[journey]]
+id = "TestUJ_DOCX_012"
+title = "Read a file whose pages come out blank"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_DOCX_012" }
+
+[[journey]]
+id = "flow-terminal-files"
+title = "User flows, terminal: Sidebar, folders, folder search, pins, recents and reopening tabs"
+platforms = ["windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = [
+  "TestUJ_FILES_003",
+] }
+
+[[journey]]
+id = "TestUJ_FILES_001"
+title = "Browse a folder and open a file"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_001" }
+
+[[journey]]
+id = "TestUJ_FILES_005"
+title = "Reopen a file from Recent"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_005" }
+
+[[journey]]
+id = "TestUJ_FILES_007"
+title = "Pin a file and a folder and keep them"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_007" }
+
+[[journey]]
+id = "TestUJ_FILES_008"
+title = "Unpin an item"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_008" }
+
+[[journey]]
+id = "TestUJ_FILES_010"
+title = "Filter the sidebar by name"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_010" }
+
+[[journey]]
+id = "TestUJ_FILES_011"
+title = "Search the text files of a folder"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_011" }
+
+[[journey]]
+id = "TestUJ_FILES_013"
+title = "Show a file in File Explorer"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_013" }
+
+[[journey]]
+id = "TestUJ_FILES_014"
+title = "Show a file in Finder"
+platforms = ["macos"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_014" }
+
+[[journey]]
+id = "TestUJ_FILES_015"
+title = "Tabs come back after a restart"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_015" }
+
+[[journey]]
+id = "TestUJ_FILES_016"
+title = "With session restore off, file tabs stay closed"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_016" }
+
+[[journey]]
+id = "TestUJ_FILES_017"
+title = "An untitled draft survives a restart"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_FILES_017" }
+
+[[journey]]
+id = "TestUJ_HTML_001"
+title = "Read a page interactively, safely and as source"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_001" }
+
+[[journey]]
+id = "TestUJ_HTML_002"
+title = "A page's own script file and web library run"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_002" }
+
+[[journey]]
+id = "TestUJ_HTML_003"
+title = "A hostile page stays walled off"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_003" }
+
+[[journey]]
+id = "TestUJ_HTML_004"
+title = "Project pictures above the page's folder show"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_004" }
+
+[[journey]]
+id = "TestUJ_HTML_005"
+title = "Give a loose page its site root"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_005" }
+
+[[journey]]
+id = "TestUJ_HTML_006"
+title = "The home folder is never opened up to a page"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_006" }
+
+[[journey]]
+id = "TestUJ_HTML_007"
+title = "Play a large local video"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_007" }
+
+[[journey]]
+id = "TestUJ_HTML_008"
+title = "An oversized picture is refused in the Safe view"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_008" }
+
+[[journey]]
+id = "TestUJ_HTML_009"
+title = "Fix a paragraph in the page and save"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_009" }
+
+[[journey]]
+id = "TestUJ_HTML_010"
+title = "Format a word, then think better of it"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_010" }
+
+[[journey]]
+id = "TestUJ_HTML_011"
+title = "Script-made content is edited in the source"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_011" }
+
+[[journey]]
+id = "TestUJ_HTML_012"
+title = "Edit the source, paste a picture and save"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_012" }
+
+[[journey]]
+id = "TestUJ_HTML_013"
+title = "Start editing from the Interactive view"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_013" }
+
+[[journey]]
+id = "TestUJ_HTML_015"
+title = "Follow links to the web and to a sibling page"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_015" }
+
+[[journey]]
+id = "TestUJ_HTML_016"
+title = "A link to a file outside the page's folder tree does nothing"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_016" }
+
+[[journey]]
+id = "TestUJ_HTML_017"
+title = "Right-click a link on Windows"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_017" }
+
+[[journey]]
+id = "TestUJ_HTML_019"
+title = "A hidden page goes quiet and resumes"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_019" }
+
+[[journey]]
+id = "TestUJ_HTML_020"
+title = "A frozen page does not freeze the next start"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_020" }
+
+[[journey]]
+id = "TestUJ_HTML_021"
+title = "Inspect an interactive page"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_021" }
+
+[[journey]]
+id = "TestUJ_HTML_023"
+title = "Open a local development server and reload it"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_023" }
+
+[[journey]]
+id = "TestUJ_HTML_024"
+title = "Open a public site by bare name"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_024" }
+
+[[journey]]
+id = "TestUJ_HTML_025"
+title = "A new-window link stays in the app on Windows"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_025" }
+
+[[journey]]
+id = "TestUJ_HTML_026"
+title = "Find a word in a rendered page"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_HTML_026" }
+
+[[journey]]
+id = "TestUJ_IMAGE_001"
+title = "Look closely at a picture"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_001" }
+
+[[journey]]
+id = "TestUJ_IMAGE_002"
+title = "Page through a folder in natural order"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_002" }
+
+[[journey]]
+id = "TestUJ_IMAGE_003"
+title = "Paging never leaves the folder through a link"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_003" }
+
+[[journey]]
+id = "TestUJ_IMAGE_004"
+title = "Open a phone photo and read its details"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_004" }
+
+[[journey]]
+id = "TestUJ_IMAGE_005"
+title = "Rotate, flip, label and export a copy"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_005" }
+
+[[journey]]
+id = "TestUJ_IMAGE_006"
+title = "Crop and export at a smaller size"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_006" }
+
+[[journey]]
+id = "TestUJ_IMAGE_007"
+title = "Adjust colour and take a step back"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_007" }
+
+[[journey]]
+id = "TestUJ_IMAGE_008"
+title = "Closing an edited picture asks first"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_008" }
+
+[[journey]]
+id = "TestUJ_IMAGE_009"
+title = "Saving over a picture changed elsewhere"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_009" }
+
+[[journey]]
+id = "TestUJ_IMAGE_010"
+title = "An edit too large to save says why"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_010" }
+
+[[journey]]
+id = "TestUJ_IMAGE_011"
+title = "Print a large picture at actual size"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_011" }
+
+[[journey]]
+id = "TestUJ_IMAGE_012"
+title = "Edit a picture in another program"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_012" }
+
+[[journey]]
+id = "TestUJ_IMAGE_013"
+title = "A huge picture is refused with the limit"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_IMAGE_013" }
+
+[[journey]]
+id = "TestUJ_MD_001"
+title = "Read a Markdown file of each extension"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_001" }
+
+[[journey]]
+id = "TestUJ_MD_002"
+title = "Edit on the page and save only what was typed"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_002" }
+
+[[journey]]
+id = "TestUJ_MD_003"
+title = "Move between page and source with one undo history"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_003" }
+
+[[journey]]
+id = "TestUJ_MD_004"
+title = "Format text with the toolbar"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_004" }
+
+[[journey]]
+id = "TestUJ_MD_005"
+title = "Add a web link to words"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_005" }
+
+[[journey]]
+id = "TestUJ_MD_006"
+title = "Follow a link to a neighbouring note"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_006" }
+
+[[journey]]
+id = "TestUJ_MD_007"
+title = "Edit a table cell"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_007" }
+
+[[journey]]
+id = "TestUJ_MD_009"
+title = "Pictures beside the note show, missing ones say so"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_009" }
+
+[[journey]]
+id = "TestUJ_MD_010"
+title = "Insert a picture from the computer"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_010" }
+
+[[journey]]
+id = "TestUJ_MD_011"
+title = "Paste a copied picture onto the page"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_011" }
+
+[[journey]]
+id = "TestUJ_MD_013"
+title = "Edit a diagram block and finish"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_013" }
+
+[[journey]]
+id = "TestUJ_MD_014"
+title = "Cancel a block edit"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_014" }
+
+[[journey]]
+id = "TestUJ_MD_015"
+title = "A broken diagram keeps its source"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_015" }
+
+[[journey]]
+id = "TestUJ_MD_016"
+title = "Read code, math, callouts, footnotes and typography"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_016" }
+
+[[journey]]
+id = "TestUJ_MD_017"
+title = "See the document outline"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_017" }
+
+[[journey]]
+id = "TestUJ_MD_018"
+title = "Page and source side by side"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_018" }
+
+[[journey]]
+id = "TestUJ_MD_019"
+title = "Find with a regular expression on the page"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_019" }
+
+[[journey]]
+id = "TestUJ_MD_020"
+title = "Right-click shows ViewRight's menu"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_020" }
+
+[[journey]]
+id = "TestUJ_MD_021"
+title = "Allow a remote picture for this document only"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_021" }
+
+[[journey]]
+id = "TestUJ_MD_022"
+title = "Print includes only approved web pictures"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_022" }
+
+[[journey]]
+id = "TestUJ_MD_023"
+title = "Raw HTML stays hidden until Safe HTML is on"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_023" }
+
+[[journey]]
+id = "TestUJ_MD_024"
+title = "Export as a standalone HTML file"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_024" }
+
+[[journey]]
+id = "TestUJ_MD_025"
+title = "Export as plain text"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_025" }
+
+[[journey]]
+id = "TestUJ_MD_026"
+title = "Preview an MDX page"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_MD_026" }
+
+[[journey]]
+id = "TestUJ_PDF_001"
+title = "Read a PDF and move around it"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_001" }
+
+[[journey]]
+id = "TestUJ_PDF_002"
+title = "Come back to the same place"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_002" }
+
+[[journey]]
+id = "TestUJ_PDF_003"
+title = "Present a PDF full screen"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_003" }
+
+[[journey]]
+id = "TestUJ_PDF_004"
+title = "Follow a web link in a PDF"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_004" }
+
+[[journey]]
+id = "TestUJ_PDF_006"
+title = "Open a protected PDF"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_006" }
+
+[[journey]]
+id = "TestUJ_PDF_007"
+title = "A protected PDF cannot be edited"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_007" }
+
+[[journey]]
+id = "TestUJ_PDF_008"
+title = "Find words in a PDF"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_008" }
+
+[[journey]]
+id = "TestUJ_PDF_010"
+title = "Fix a line of existing text and save"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_010" }
+
+[[journey]]
+id = "TestUJ_PDF_011"
+title = "Add a line of styled text"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_011" }
+
+[[journey]]
+id = "TestUJ_PDF_012"
+title = "Leave editing without writing the file"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_012" }
+
+[[journey]]
+id = "TestUJ_PDF_013"
+title = "Undo back to the saved document"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_013" }
+
+[[journey]]
+id = "TestUJ_PDF_015"
+title = "Text that does not fit is refused"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_015" }
+
+[[journey]]
+id = "TestUJ_PDF_016"
+title = "A letter the font lacks is refused"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_016" }
+
+[[journey]]
+id = "TestUJ_PDF_017"
+title = "Right-to-left text is refused"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_017" }
+
+[[journey]]
+id = "TestUJ_PDF_018"
+title = "Uneditable content says why"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_018" }
+
+[[journey]]
+id = "TestUJ_PDF_019"
+title = "Save when another program changed the PDF"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_019" }
+
+[[journey]]
+id = "TestUJ_PDF_020"
+title = "Save As an unedited PDF gives an exact copy"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_020" }
+
+[[journey]]
+id = "TestUJ_PDF_021"
+title = "Mark up a PDF"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_021" }
+
+[[journey]]
+id = "TestUJ_PDF_022"
+title = "Review the notes in a PDF"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_022" }
+
+[[journey]]
+id = "TestUJ_PDF_023"
+title = "Fill in a form and save"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_023" }
+
+[[journey]]
+id = "TestUJ_PDF_025"
+title = "Sign a page with a drawn signature"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_025" }
+
+[[journey]]
+id = "TestUJ_PDF_026"
+title = "Redact a line"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_026" }
+
+[[journey]]
+id = "TestUJ_PDF_027"
+title = "Rearrange and delete pages"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_027" }
+
+[[journey]]
+id = "TestUJ_PDF_028"
+title = "Extract pages into a new PDF"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_028" }
+
+[[journey]]
+id = "TestUJ_PDF_030"
+title = "Recognise a scanned page and search it"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_030" }
+
+[[journey]]
+id = "TestUJ_PDF_031"
+title = "Recognise a whole scanned document"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_031" }
+
+[[journey]]
+id = "TestUJ_PDF_032"
+title = "Save a searchable copy of a scan"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_032" }
+
+[[journey]]
+id = "TestUJ_PDF_034"
+title = "Clicking scanned words explains they cannot be rewritten"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_034" }
+
+[[journey]]
+id = "TestUJ_PDF_036"
+title = "Print a PDF"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_PDF_036" }
+
+[[journey]]
+id = "TestUJ_SAVE_001"
+title = "Autosave writes after a pause"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_001" }
+
+[[journey]]
+id = "TestUJ_SAVE_002"
+title = "With autosave off nothing is written until Save"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_002" }
+
+[[journey]]
+id = "TestUJ_SAVE_003"
+title = "A new note waits for its first Save"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_003" }
+
+[[journey]]
+id = "TestUJ_SAVE_004"
+title = "A file changed elsewhere is not overwritten"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_004" }
+
+[[journey]]
+id = "TestUJ_SAVE_005"
+title = "Autosave does not overwrite an outside change"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_005" }
+
+[[journey]]
+id = "TestUJ_SAVE_006"
+title = "Deleted file with edits offers Save as"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_006" }
+
+[[journey]]
+id = "TestUJ_SAVE_007"
+title = "Closing a tab with unsaved work asks first"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_007" }
+
+[[journey]]
+id = "TestUJ_SAVE_008"
+title = "Discard changes when closing"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_008" }
+
+[[journey]]
+id = "TestUJ_SAVE_009"
+title = "Unsaved text file comes back after quitting"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_009" }
+
+[[journey]]
+id = "TestUJ_SAVE_010"
+title = "An untitled note survives a relaunch"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_010" }
+
+[[journey]]
+id = "TestUJ_SAVE_012"
+title = "A character the encoding cannot hold saves as UTF-8 and says so"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_012" }
+
+[[journey]]
+id = "TestUJ_SAVE_015"
+title = "A binary file named as text is refused"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_015" }
+
+[[journey]]
+id = "TestUJ_SAVE_017"
+title = "A Windows update keeps unsaved work"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_017" }
+
+[[journey]]
+id = "TestUJ_SAVE_018"
+title = "A failed Windows update gives back the old app and the work"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_018" }
+
+[[journey]]
+id = "TestUJ_SAVE_019"
+title = "A damaged app database does not stop the app"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SAVE_019" }
+
+[[journey]]
+id = "TestUJ_SET_001"
+title = "A new install follows the computer's look"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_001" }
+
+[[journey]]
+id = "TestUJ_SET_002"
+title = "Choose a look and keep it"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_002" }
+
+[[journey]]
+id = "TestUJ_SET_004"
+title = "A retired font choice moves to its replacement"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_004" }
+
+[[journey]]
+id = "TestUJ_SET_005"
+title = "Older settings carry over on first start"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_005" }
+
+[[journey]]
+id = "TestUJ_SET_008"
+title = "Read the legal documents from About"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_008" }
+
+[[journey]]
+id = "TestUJ_SET_009"
+title = "Check for an update by hand"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_009" }
+
+[[journey]]
+id = "TestUJ_SET_010"
+title = "Check for updates with no network"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_010" }
+
+[[journey]]
+id = "TestUJ_SET_011"
+title = "Be told of updates at start"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_011" }
+
+[[journey]]
+id = "TestUJ_SET_013"
+title = "Turn diagnostics off and have it stay off"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_013" }
+
+[[journey]]
+id = "TestUJ_SET_014"
+title = "Send the log to support"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_014" }
+
+[[journey]]
+id = "TestUJ_SET_016"
+title = "Make ViewRight the default on Mac"
+platforms = ["macos"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_016" }
+
+[[journey]]
+id = "TestUJ_SET_017"
+title = "Make ViewRight the default on Windows"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SET_017" }
+
+[[journey]]
+id = "flow-terminal-shell"
+title = "User flows, terminal: First start, terms, tabs, title bar, start page, palette, find across tabs, second start and drops"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "flows-terminal"
+reset = "read-only"
+go = { output = "qa-go/viewright-flows-terminal", dir = "qa/go/flows/terminal", test = [
+  "TestUJ_SHELL_014",
+  "TestUJ_SHELL_019",
+] }
+
+[[journey]]
+id = "TestUJ_SHELL_001"
+title = "First start asks for the privacy notice once"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_001" }
+
+[[journey]]
+id = "TestUJ_SHELL_002"
+title = "A file cannot be read past the first-run screen"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_002" }
+
+[[journey]]
+id = "TestUJ_SHELL_003"
+title = "Changed terms ask again"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_003" }
+
+[[journey]]
+id = "TestUJ_SHELL_004"
+title = "Open several files and move between tabs"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_004" }
+
+[[journey]]
+id = "TestUJ_SHELL_005"
+title = "Closing a tab returns to the one used last, and it can be reopened"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_005" }
+
+[[journey]]
+id = "TestUJ_SHELL_007"
+title = "Closing the only tab shows the start page"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_007" }
+
+[[journey]]
+id = "TestUJ_SHELL_009"
+title = "More tabs than are kept live"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_009" }
+
+[[journey]]
+id = "TestUJ_SHELL_010"
+title = "Write a new note"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_010" }
+
+[[journey]]
+id = "TestUJ_SHELL_011"
+title = "Open the command palette"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_011" }
+
+[[journey]]
+id = "TestUJ_SHELL_013"
+title = "Look up the keyboard shortcuts"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_013" }
+
+[[journey]]
+id = "TestUJ_SHELL_017"
+title = "The smallest window on Windows"
+platforms = ["windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_017" }
+
+[[journey]]
+id = "TestUJ_SHELL_018"
+title = "The smallest window on macOS"
+platforms = ["macos"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_018" }
+
+[[journey]]
+id = "TestUJ_SHELL_022"
+title = "Find a word across open tabs"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_022" }
+
+[[journey]]
+id = "TestUJ_SHELL_023"
+title = "Find with a pattern"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_023" }
+
+[[journey]]
+id = "TestUJ_SHELL_025"
+title = "Open a second file while the app runs"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_025" }
+
+[[journey]]
+id = "TestUJ_SHELL_026"
+title = "Start the app again with nothing"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_026" }
+
+[[journey]]
+id = "TestUJ_SHELL_027"
+title = "Drop supported and unsupported files together"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_027" }
+
+[[journey]]
+id = "TestUJ_SHELL_029"
+title = "Open copied text as a draft"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_029" }
+
+[[journey]]
+id = "TestUJ_SHELL_030"
+title = "Open a copied web address"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_030" }
+
+[[journey]]
+id = "TestUJ_SHELL_031"
+title = "Open a copied file"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_031" }
+
+[[journey]]
+id = "TestUJ_SHELL_032"
+title = "Pasting into a field stays a normal paste"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_032" }
+
+[[journey]]
+id = "TestUJ_SHELL_034"
+title = "A damaged database does not stop the app"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_SHELL_034" }
+
+[[journey]]
+id = "TestUJ_TEXT_001"
+title = "Change a settings file and save it"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_001" }
+
+[[journey]]
+id = "TestUJ_TEXT_002"
+title = "Read coloured, foldable code"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_002" }
+
+[[journey]]
+id = "TestUJ_TEXT_003"
+title = "See a CSV as a table"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_003" }
+
+[[journey]]
+id = "TestUJ_TEXT_004"
+title = "See JSON as a tree"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_004" }
+
+[[journey]]
+id = "TestUJ_TEXT_005"
+title = "Watch a log as it grows"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_005" }
+
+[[journey]]
+id = "TestUJ_TEXT_006"
+title = "Find with match case and whole word"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_006" }
+
+[[journey]]
+id = "TestUJ_TEXT_007"
+title = "Replace one, then all"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_007" }
+
+[[journey]]
+id = "TestUJ_TEXT_008"
+title = "An invalid regular expression is rejected"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_008" }
+
+[[journey]]
+id = "TestUJ_TEXT_009"
+title = "Wrap long lines and enlarge the text"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_009" }
+
+[[journey]]
+id = "TestUJ_TEXT_011"
+title = "Paste a picture into HTML source"
+platforms = ["macos", "windows"]
+surface = "dev"
+tier = "fast"
+class = "core"
+batch = "flows-window"
+reset = "verified"
+go = { output = "qa-go/viewright-flows-window", dir = "qa/go/flows/window", test = "TestUJ_TEXT_011" }

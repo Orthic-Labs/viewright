@@ -1,0 +1,191 @@
+{
+ "targets": {
+  "window|the ViewRight window|": {
+   "selector": "[data-vr-content-plane]",
+   "text": "none"
+  },
+  "button|Settings|": {
+   "selector": "button[aria-label=\"Settings\"]",
+   "text": "exact"
+  },
+  "dialog|Settings with its sections|": {
+   "selector": "[data-settings-shell]",
+   "text": "none"
+  },
+  "dialog|Settings|": {
+   "selector": "[data-settings-shell]",
+   "text": "none"
+  },
+  "choice|Dark|": {
+   "selector": "[data-settings-shell] button[aria-label=\"Theme: Dark\"]",
+   "text": "none"
+  },
+  "window|the window|": {
+   "selector": "body",
+   "text": "none"
+  },
+  "choice|the document font choice|": {
+   "selector": "[data-settings-shell] .rk-settings__body select",
+   "text": "none"
+  },
+  "document|document text|": {
+   "selector": "[data-vr-content-plane]",
+   "text": "none"
+  },
+  "list|About, File associations, Diagnostics, Theme, Typography, Editor and Privacy|": {
+   "selector": "[data-settings-shell] button[data-section-id]",
+   "text": "none"
+  },
+  "text field|a licence key field|": {
+   "selector": "[data-settings-shell] input[aria-label=\"Licence key\"]",
+   "text": "none"
+  },
+  "link|the privacy notice|": {
+   "selector": "[data-settings-shell] .rk-settings__body [data-setting-id^=\"legal.doc.\"] button",
+   "text": "none"
+  },
+  "link|a link for every legal document, including third-party notices|": {
+   "selector": "[data-settings-shell] .rk-settings__body [data-setting-id^=\"legal.doc.\"] button",
+   "text": "none"
+  },
+  "page|the public privacy notice in the browser|": {
+   "hold": "runner: reading the system browser"
+  },
+  "button|the check for updates button|": {
+   "selector": "[data-setting-id=\"updates.status\"] button",
+   "text": "none"
+  },
+  "text|the answer: a newer version is available, or this one is current|": {
+   "selector": "[data-setting-id=\"updates.status\"] [role=\"status\"]",
+   "text": "none"
+  },
+  "notice|a message that the check failed|": {
+   "selector": "[data-setting-id=\"updates.status\"] [role=\"status\"]",
+   "text": "none"
+  },
+  "text|a claim that this version is current|": {
+   "hold": "not found in the UI: the status sentence is one element for every answer; no selector exists only when it claims the version is current"
+  },
+  "switch|Auto-check|": {
+   "selector": "button[role=\"switch\"][aria-label=\"Automatic update checks\"]",
+   "text": "none"
+  },
+  "notice|a brief message that an update is available|": {
+   "hold": "not found in the UI: no attribute identifies the update toast in the pack"
+  },
+  "window|an installer or a restart|": {
+   "hold": "runner: seeing an installer window or a process restart"
+  },
+  "button|the install update button|": {
+   "selector": "[data-update-status=\"available\"] button",
+   "text": "none",
+   "nth": 2
+  },
+  "notice|the install error|": {
+   "selector": "[data-setting-id=\"updates.status\"] [role=\"status\"]",
+   "text": "none"
+  },
+  "button|a manual download choice|": {
+   "hold": "not found in the UI: no attribute selects the \"Download installer\" button in the Manual download row"
+  },
+  "button|the manual download button|": {
+   "hold": "not found in the UI: no attribute selects the \"Download installer\" button in the Manual download row"
+  },
+  "page|the newest ViewRight release page in the browser|": {
+   "hold": "runner: reading the system browser"
+  },
+  "switch|the diagnostics switch|": {
+   "selector": "button[role=\"switch\"][aria-label=\"Diagnostic log\"]",
+   "text": "none"
+  },
+  "button|Diagnostics|": {
+   "selector": "[data-settings-shell] button[data-section-id=\"diagnostics\"]",
+   "text": "exact"
+  },
+  "text|that diagnostics are off|": {
+   "hold": "not found in the UI: the off sentence is a plain paragraph with no attribute to tell it from other text"
+  },
+  "button|Email to support|": {
+   "selector": "[data-settings-shell] .rk-settings__body button",
+   "text": "exact"
+  },
+  "button|Copy log|": {
+   "selector": "[data-settings-shell] .rk-settings__body button",
+   "text": "exact"
+  },
+  "window|a new message to hello@viewright.cc in the mail program, not yet sent|": {
+   "hold": "runner: reading the mail program"
+  },
+  "button|Clear log|": {
+   "selector": "[data-settings-shell] .rk-settings__body button",
+   "text": "exact"
+  },
+  "list|the recent diagnostic entries|": {
+   "hold": "not found in the UI: diagnostic entries are unlabelled paragraphs that cannot be told from the empty message"
+  },
+  "button|the set-default control|": {
+   "selector": "[data-testid=\"file-association-apply\"], [data-testid=\"file-association-open-windows\"]",
+   "text": "none"
+  },
+  "status|ViewRight shown as the default for that type|": {
+   "hold": "not found in the UI: the \"opens every selected format\" text has no attribute to select it by"
+  },
+  "window|the Windows Default apps list|": {
+   "hold": "runner: reading a system Settings window"
+  }
+ },
+ "actions": {
+  "choose-dark": {
+   "hold": "not found in the UI: the control is in the Theme section; Settings opens on About and the flow has no step that chooses the section"
+  },
+  "choose-font": {
+   "hold": "not found in the UI: the control is in the Typography section; Settings opens on About and the flow has no step that chooses the section"
+  },
+  "diag-off": {
+   "hold": "not found in the UI: the control is in the Privacy section; Settings opens on About and the flow has no step that chooses the section"
+  },
+  "diag-email": {
+   "hold": "runner: the mail program"
+  },
+  "diag-clear": {
+   "hold": "not found in the UI: the control is in the Diagnostics section; Settings opens on About and the flow has no step that chooses the section"
+  },
+  "set-default": {
+   "hold": "runner: changing and reading the signed-in user's file associations"
+  },
+  "open-os-defaults": {
+   "hold": "runner: a system Settings window"
+  },
+  "about-links": {
+   "hold": "runner: the link opens in the system browser"
+  },
+  "manual-download": {
+   "hold": "runner: the system browser"
+  },
+  "launch-announce": {
+   "hold": "runner: a network reply that announces a newer version"
+  },
+  "install-fails": {
+   "hold": "runner: a network reply with an unusable download"
+  }
+ },
+ "outcomes": {},
+ "journeys": {
+  "UJ-SET-001": {
+   "hold": "runner: setting the computer to dark appearance"
+  },
+  "UJ-SET-004": {
+   "hold": "sample: app data holding a saved Sentient font choice from an earlier version"
+  },
+  "UJ-SET-005": {
+   "hold": "sample: an older-format settings.json in the app data folder with the Dark look and no settings-v2.json (the runner cannot place it there or set the computer to light)"
+  },
+  "UJ-SET-010": {
+   "hold": "runner: cutting the network"
+  },
+  "UJ-SET-012": {
+   "hold": "runner: a network reply offering a newer version with a bad signature"
+  }
+ },
+ "window_hold": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+}

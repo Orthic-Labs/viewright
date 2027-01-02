@@ -1,0 +1,240 @@
+{
+ "targets": {
+  "page|the document as pages|": {
+   "selector": ".vr-docx .layout-page",
+   "text": "none"
+  },
+  "button|Edit|": {
+   "selector": "[data-vr-dock=\"docx\"] button[data-vr-edit-toggle=\"edit\"]",
+   "text": "exact"
+  },
+  "button|Done|": {
+   "selector": "[data-vr-dock=\"docx\"] button[data-vr-edit-toggle=\"done\"]",
+   "text": "exact"
+  },
+  "notice|a message refusing the file|": {
+   "selector": "[role=\"dialog\"][aria-label=\"Something went wrong\"], [role=\"alertdialog\"][aria-label=\"Something went wrong\"], .vr-docx [role=\"alert\"]",
+   "text": "none"
+  },
+  "editor|the Word editor|": {
+   "selector": ".vr-docx .layout-page",
+   "text": "none"
+  },
+  "document|the page|": {
+   "selector": ".vr-docx .paged-editor__pages",
+   "text": "none"
+  },
+  "status|an unsaved-changes mark|": {
+   "selector": "[data-vr-tab-active] .vr-tab-dot[data-vr-tab-dirty-indicator]:not(.vr-tab-pinned-dot)",
+   "text": "none"
+  },
+  "text|Experimental|": {
+   "selector": ".vr-docx [title=\"The DOCX editor is experimental\"]",
+   "text": "none"
+  },
+  "status|the tab marked as having unsaved changes|": {
+   "selector": "[data-vr-tab-active] .vr-tab-dot[data-vr-tab-dirty-indicator]:not(.vr-tab-pinned-dot)",
+   "text": "none"
+  },
+  "status|the unsaved-changes mark|": {
+   "selector": "[data-vr-tab-active] .vr-tab-dot[data-vr-tab-dirty-indicator]:not(.vr-tab-pinned-dot)",
+   "text": "none"
+  },
+  "tab|copy.docx|": {
+   "selector": "[data-vr-tab-path$=\"copy.docx\"]",
+   "text": "none"
+  },
+  "notice|a message that saving failed|": {
+   "selector": "[role=\"dialog\"][aria-label=\"Something went wrong\"], [role=\"alertdialog\"][aria-label=\"Something went wrong\"], .vr-docx [role=\"alert\"]",
+   "text": "none"
+  },
+  "status|the tab still marked as unsaved|": {
+   "selector": "[data-vr-tab-active] .vr-tab-dot[data-vr-tab-dirty-indicator]:not(.vr-tab-pinned-dot)",
+   "text": "none"
+  },
+  "button|the tab close button|": {
+   "selector": "[data-vr-tab-active] [data-vr-tab-action]",
+   "text": "none"
+  },
+  "dialog|a question about the unsaved changes|": {
+   "selector": "[role=\"alertdialog\"][aria-label=\"Save changes?\"]",
+   "text": "none"
+  },
+  "button|Save|": {
+   "selector": "[role=\"alertdialog\"][aria-label=\"Save changes?\"] button",
+   "text": "none",
+   "nth": 3
+  },
+  "tab|the closed document|": {
+   "selector": "[data-vr-tab-path$=\"letter.docx\"]",
+   "text": "none"
+  },
+  "dialog|the unsaved changes question|": {
+   "selector": "[role=\"alertdialog\"][aria-label=\"Save changes?\"]",
+   "text": "none"
+  },
+  "page|each match marked|": {
+   "hold": "not found in the UI: no element or attribute marks a Word find match that the source shows"
+  },
+  "button|Replace|": {
+   "selector": "[role=\"search\"][aria-label=\"Find in document\"] button[title=\"Show replace field\"]",
+   "text": "none"
+  },
+  "button|Replace all|": {
+   "selector": "[role=\"search\"][aria-label=\"Find in document\"] button[title=\"Replace all matches\"]",
+   "text": "none"
+  },
+  "text field|the replacement field|": {
+   "selector": "[role=\"search\"][aria-label=\"Find in document\"] [aria-label=\"Replace with\"]",
+   "text": "none"
+  },
+  "text field|the find field|": {
+   "selector": "[role=\"search\"][aria-label=\"Find in document\"] [aria-label=\"Find text\"]",
+   "text": "none"
+  },
+  "status|the tab marked as unsaved|": {
+   "selector": "[data-vr-tab-active] .vr-tab-dot[data-vr-tab-dirty-indicator]:not(.vr-tab-pinned-dot)",
+   "text": "none"
+  },
+  "toolbar|the Word toolbar|": {
+   "selector": ".vr-docx [title^=\"Bold (\"]",
+   "text": "none"
+  },
+  "button|the zoom controls|": {
+   "selector": ".vr-docx [title=\"Zoom in\"]",
+   "text": "none"
+  },
+  "button|the bulleted list button|": {
+   "selector": ".vr-docx [title=\"Bulleted list\"]",
+   "text": "none"
+  },
+  "button|Print|": {
+   "hold": "not found in the UI: no Print button; \"Print\" is an item in the document menu behind the \"Menu\" button"
+  },
+  "dialog|the print dialog showing the document text|": {
+   "hold": "runner: reading the system print dialog"
+  },
+  "button|Save as PDF|": {
+   "hold": "not found in the UI: no button; \"Save as PDF…\" is an item in the document menu behind the \"Menu\" button"
+  },
+  "text|the comment, the tracked insertion, the header and the footer|": {
+   "hold": "not found in the UI: not one element: comments and changes are in review panels that have to be opened from the toolbar"
+  },
+  "text|the document text, read only|": {
+   "selector": ".vr-docx pre",
+   "text": "none"
+  },
+  "window|the window|": {
+   "selector": "body",
+   "text": "none"
+  },
+  "page|the rendered pages|": {
+   "selector": ".vr-docx .layout-page",
+   "text": "none"
+  },
+  "notice|the blank-page text overlay|": {
+   "selector": ".vr-docx pre",
+   "text": "none"
+  },
+  "button|New DOCX|": {
+   "hold": "not found in the UI: \"New DOCX\" is inside the sidebar \"New document\" menu, which the flow has no step to open; the start page \"New document\" button makes a text file"
+  },
+  "editor|an empty Word document open for editing|": {
+   "selector": ".vr-docx .layout-page",
+   "text": "none"
+  },
+  "tab|an untitled Word document|": {
+   "selector": "[data-vr-tab-active]",
+   "text": "none"
+  },
+  "document|the read-only text|": {
+   "selector": ".vr-docx pre",
+   "text": "none"
+  }
+ },
+ "actions": {
+  "type-reading": {
+   "hold": "runner: the step clicks in the page text then types; it names no target to click"
+  },
+  "type-edit": {
+   "hold": "runner: the step clicks after the last word then types; it names no spot"
+  },
+  "save-as": {
+   "hold": "runner: the system Save As dialog"
+  },
+  "save-fails": {
+   "hold": "runner: making the file unwritable while the app runs"
+  },
+  "open-replace": {
+   "hold": "not found in the UI: the shortcut opens Find; Replace needs a further click on \"Replace\", which the flow step does not name"
+  },
+  "format": {
+   "hold": "not found in the UI: several toolbar operations (select, Bold, table, page break) in one step"
+  },
+  "zoom": {
+   "hold": "not found in the UI: many clicks on two controls in one step"
+  },
+  "make-list": {
+   "hold": "not found in the UI: clicking \"Bulleted list\" and typing two items are more than one step"
+  },
+  "print": {
+   "hold": "runner: the system print dialog"
+  },
+  "save-pdf": {
+   "hold": "runner: the system save dialog"
+  }
+ },
+ "outcomes": {
+  "UJ-DOCX-005/0": {
+   "hold": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)"
+  }
+ },
+ "journeys": {
+  "UJ-DOCX-001": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  "UJ-DOCX-002": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  "UJ-DOCX-003": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  "UJ-DOCX-004": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.) Also runner: making the target file unwritable"
+  },
+  "UJ-DOCX-005": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.); other.docx (A Word file reading \"Changed elsewhere\".)"
+  },
+  "UJ-DOCX-006": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  "UJ-DOCX-007": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  "UJ-DOCX-008": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  "UJ-DOCX-009": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  "UJ-DOCX-010": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  },
+  "UJ-DOCX-011": {
+   "hold": "sample: review.docx (A Word file with one comment, one tracked insertion, a header and a footer.)"
+  },
+  "UJ-DOCX-012": {
+   "hold": "sample: blank-render.docx (A Word file known to paint only empty pages while its body holds the text \"Minutes of the garden club\".)"
+  },
+  "UJ-DOCX-013": {
+   "hold": "sample: cjk.docx (A Word file with the paragraph \"花园俱乐部会议记录\".)"
+  },
+  "UJ-DOCX-014": {
+   "hold": "sample: bomb.docx (A Word package with 20,001 ZIP entries.)"
+  },
+  "UJ-DOCX-016": {
+   "hold": "sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items.)"
+  }
+ },
+ "window_hold": "window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+}

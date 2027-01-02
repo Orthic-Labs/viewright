@@ -1,0 +1,43 @@
+{
+"targets":{
+"button|Save as|":{"selector":"[aria-label=\"File not found\"] button","text":"contains"},
+"button|cancel the close|":{"selector":"[aria-label=\"Save changes?\"] button","text":"none","nth":1},
+"button|close without saving|":{"selector":"[aria-label=\"Save changes?\"] button","text":"none","nth":2},
+"dialog|confirmation naming the loss|":{"hold":"not found in the UI: a confirmation before saving a lossy file; the saver refuses the in-place save and shows an error instead"},
+"dialog|file changed on disk question|":{"selector":"[aria-label=\"File changed on disk\"]","text":"none"},
+"dialog|question before writing a damaged file|":{"hold":"not found in the UI: a question before writing a lossy file; the saver refuses the in-place save and shows an error instead"},
+"dialog|unsaved changes question|":{"selector":":is([aria-label=\"Save changes?\"],[aria-label=\"Unsaved changes\"])","text":"none"},
+"editor|editor|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"editor|empty editor|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"editor|the file's text|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"editor|the restored document|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"editor|the same work after the app returns|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"editor|the typed text still there|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"notice|message that the file was written as UTF-8|":{"hold":"not found in the UI: a message that the save switched to UTF-8; looked in the saver's toasts and errors and the encoding banner, which only says beforehand that it may switch"},
+"notice|warning that some characters could not be read|":{"selector":"[data-vr-pane-state=\"active\"] div.border-copper\\/40","text":"none"},
+"notice|why the file was not opened|":{"selector":"[aria-label=\"Something went wrong\"]","text":"none"},
+"status|unsaved changes mark on the tab|":{"selector":"[data-vr-tab-path][aria-selected=\"true\"] [data-vr-tab-dirty-indicator]","text":"none"},
+"tab|the closed document|":{"selector":"[data-vr-tab-path]","text":"none"},
+"text|the 20 MiB limit|":{"selector":"[aria-label=\"Something went wrong\"]","text":"none"},
+"window|ViewRight window|":{"selector":"[data-vr-content-plane]","text":"none"}
+},
+"actions":{
+"open-edit":{"hold":"runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"},
+"first-save":{"hold":"runner: naming the file in the system save dialog"},
+"save-as":{"hold":"runner: naming the file in the system save dialog"},
+"quit-drafts":{"hold":"runner: a person's quit that leaves the app closed; the QA library offers only restart and session close"},
+"quit-ask":{"hold":"runner: a person's quit that can be answered by a question; the QA library offers only restart and session close"},
+"update":{"hold":"runner: run a Windows installer over the app under test"}
+},
+"journeys":{
+"UJ-SAVE-005":{"hold":"runner: make the other program write within one idle second of typing"},
+"UJ-SAVE-011":{"hold":"sample: big.txt, 10 MB of made-up text; runner: fill the draft storage"},
+"UJ-SAVE-014":{"hold":"sample: damaged.txt, bytes that no detected encoding decodes"},
+"UJ-SAVE-016":{"hold":"sample: huge.txt, 21 MiB of plain text"},
+"UJ-SAVE-017":{"hold":"sample: ViewRight-setup.exe, a newer signed installer"},
+"UJ-SAVE-018":{"hold":"sample: broken-setup.exe, an installer that fails part way"},
+"UJ-SAVE-019":{"hold":"sample: a viewright.db of random bytes placed in the test profile before launch"},
+"UJ-SAVE-020":{"hold":"sample: form.pdf with an unsaved note and a newer signed installer"}
+},
+"window_hold":"window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+}

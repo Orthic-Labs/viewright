@@ -1,0 +1,40 @@
+{
+"targets":{
+"button|Done|":{"selector":"[data-vr-edit-toggle=\"done\"]","text":"none"},
+"button|Edit|":{"selector":"[data-vr-edit-toggle=\"edit\"]","text":"none"},
+"button|Format|":{"selector":"button[aria-label=\"Format source\"]","text":"contains"},
+"button|larger source font control|":{"hold":"runner: one click step cannot open the 'Text size' popover and then enlarge"},
+"button|replace all|":{"selector":"button[title=\"Replace all matches\"]","text":"none"},
+"button|replace one|":{"selector":"button[title=\"Replace current match\"]","text":"none"},
+"button|word wrap control|":{"hold":"runner: one click step cannot open the Menu and then pick View > Word wrap"},
+"document|structured view of the file|":{"selector":"[data-vr-pane-state=\"active\"] :is([aria-label=\"Table contents\"],[aria-label=\"JSON tree\"],.cm-content)","text":"none"},
+"document|the file's text|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"editor|all matches replaced|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"editor|one match replaced|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"editor|text editor|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"status|invalid pattern message|":{"selector":"input[aria-label=\"Find text\"][aria-invalid=\"true\"]","text":"none"},
+"status|match count or message beside the Find field|":{"selector":"[role=\"search\"][aria-label=\"Find in document\"]","text":"none"},
+"status|unsaved changes mark on the tab|":{"selector":"[data-vr-tab-path][aria-selected=\"true\"] [data-vr-tab-dirty-indicator]","text":"none"},
+"table|table with columns item and count|":{"selector":"[data-vr-pane-state=\"active\"] [aria-label=\"Table contents\"]","text":"none"},
+"text field|Find field|":{"selector":"input[aria-label=\"Find text\"]","text":"none"},
+"text|finished|":{"selector":"[data-vr-pane-state=\"active\"] .cm-line","text":"contains"},
+"text|highlighted matches|":{"selector":"[data-vr-pane-state=\"active\"] .cm-vr-searchMatch","text":"none"},
+"text|the new last line|":{"selector":"[data-vr-pane-state=\"active\"] .cm-content","text":"none"},
+"tree item|bed|":{"selector":"[data-vr-pane-state=\"active\"] [aria-label=\"JSON tree\"] button","text":"contains"}
+},
+"actions":{
+"paste-html-image":{"hold":"runner: put a picture on the system clipboard"},
+"replace-one":{"hold":"runner: a click step cannot first show the replace field and type the replacement"},
+"replace-all":{"hold":"runner: a click step cannot first show the replace field and type the replacement"}
+},
+"outcomes":{
+"search/0":{"hold":"runner: a 'looks' outcome needs a person's eye"},
+"wrap/0":{"hold":"runner: a 'looks' outcome needs a person's eye"},
+"bigger/0":{"hold":"runner: a 'looks' outcome needs a person's eye"}
+},
+"journeys":{
+"UJ-TEXT-006":{"hold":"runner: a type step cannot also turn on the Match case and Whole word toggles"},
+"UJ-TEXT-008":{"hold":"runner: a type step cannot also turn on the Regex toggle"}
+},
+"window_hold":"window: the owner has put window runs on hold until RightKit's tester stops reading the signed-in user's own files (bogusyogi/rightkit#4058)"
+}
