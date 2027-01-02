@@ -1,0 +1,1 @@
+qa-journeys: no verified pass: its verdict is "failed", not "passed"

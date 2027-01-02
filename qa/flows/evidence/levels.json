@@ -1,0 +1,287 @@
+{
+  "total": {
+    "defined": 273,
+    "executable": 1,
+    "partial": 0,
+    "observed": 1,
+    "verified": 0
+  },
+  "by_state": {
+    "current": {
+      "defined": 181,
+      "executable": 1,
+      "partial": 0,
+      "observed": 1,
+      "verified": 0
+    },
+    "disputed": {
+      "defined": 46,
+      "executable": 0,
+      "partial": 0,
+      "observed": 0,
+      "verified": 0
+    },
+    "pending": {
+      "defined": 46,
+      "executable": 0,
+      "partial": 0,
+      "observed": 0,
+      "verified": 0
+    }
+  },
+  "by_area": {
+    "CLI": {
+      "current": {
+        "defined": 10,
+        "executable": 1,
+        "partial": 0,
+        "observed": 1,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 2,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 2,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    },
+    "DOCX": {
+      "current": {
+        "defined": 9,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 2,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 7,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    },
+    "FILES": {
+      "current": {
+        "defined": 12,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 4,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 5,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    },
+    "HTML": {
+      "current": {
+        "defined": 23,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 7,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 7,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    },
+    "IMAGE": {
+      "current": {
+        "defined": 13,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 4,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 1,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    },
+    "MD": {
+      "current": {
+        "defined": 24,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 7,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 5,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    },
+    "PDF": {
+      "current": {
+        "defined": 29,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 5,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 4,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    },
+    "SAVE": {
+      "current": {
+        "defined": 15,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 7,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 5,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    },
+    "SET": {
+      "current": {
+        "defined": 12,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 1,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 4,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    },
+    "SHELL": {
+      "current": {
+        "defined": 24,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 6,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 5,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    },
+    "TEXT": {
+      "current": {
+        "defined": 10,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "disputed": {
+        "defined": 1,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      },
+      "pending": {
+        "defined": 1,
+        "executable": 0,
+        "partial": 0,
+        "observed": 0,
+        "verified": 0
+      }
+    }
+  }
+}

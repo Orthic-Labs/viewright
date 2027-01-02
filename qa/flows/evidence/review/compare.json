@@ -1,0 +1,1954 @@
+{
+ "totals": {
+  "old_rows": 69,
+  "coverage": {
+   "conflicting": 2,
+   "absent": 27,
+   "partial": 32,
+   "complete": 7,
+   "disputed": 1
+  },
+  "only_new": 134,
+  "keep": 40,
+  "design_gaps": 12,
+  "current_new": 181,
+  "current_new_held": {
+   "other holds": 154,
+   "can run now": 1,
+   "waits only for the window hold": 26
+  },
+  "only_new_held": {
+   "other holds": 117,
+   "waits only for the window hold": 17
+  },
+  "journeys_assuming_open_for_reading": 54
+ },
+ "old": [
+  {
+   "flow": "Open a document and it is ready to type",
+   "tests": [
+    "qa/go/journeys/title_bar_test.go:113 TestAFileOpensReadyToEdit"
+   ],
+   "journeys": [
+    "UJ-MD-001",
+    "UJ-DOCX-001",
+    "UJ-TEXT-001",
+    "UJ-PDF-001"
+   ],
+   "coverage": "conflicting",
+   "note": "Old: a Markdown file opens with [data-vr-edit-toggle=\"done\"] visible ('Files used to open read-only until Edit was pressed'). New: UJ-MD-001 step 1 'shown button Edit'; UJ-DOCX-001 step 1 'not shown button Done'. Design line: docs/FEATURES.md:34 'Files open for reading. One Edit button ... starts editing'. The later commit 639d380d (#415) made every editable format open in editing (document-workspace readEdit.js:11 '?? true'), answering the owner's complaint 'files opened read-only'. FEATURES.md:34 looks stale; a correct app would fail the new steps. Owner to confirm.",
+   "held": [
+    "UJ-MD-001: waits only for the window hold",
+    "UJ-DOCX-001: other holds (5), e.g. step 0: sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two",
+    "UJ-TEXT-001: waits only for the window hold",
+    "UJ-PDF-001: other holds (3), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+   ]
+  },
+  {
+   "flow": "Click a web link in a local HTML page",
+   "tests": [
+    "qa/go/journeys/web_url_test.go:74 TestHTMLWebLinkDoesNotNavigateAppWindow"
+   ],
+   "journeys": [
+    "UJ-HTML-015"
+   ],
+   "coverage": "conflicting",
+   "note": "Old: 'external opener recorded the probe link' (a loopback address handed to the system browser). New step 3: 'shown tab a new web page tab'. docs/FEATURES.md:131-132 'loopback links open as ViewRight web preview tabs / external links open in a ViewRight web tab' supports new. Either the app breaks the design or the design is stale; not run.",
+   "held": [
+    "UJ-HTML-015: other holds (6), e.g. step 0: runner: answer network requests for https://docs.example"
+   ]
+  },
+  {
+   "flow": "Distraction-free reading and back",
+   "tests": [
+    "qa/go/journeys/distraction_free_test.go:45 TestDistractionFreeHidesAndRestoresChrome"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "PRODUCT.md:136 states the shortcut; no flow.",
+   "held": []
+  },
+  {
+   "flow": "Each opened file is one tab; reopening adds none",
+   "tests": [
+    "qa/go/journeys/sidebar_tabs_test.go:201 TestSidebarListsFilesAndEachOpenAddsOneTab"
+   ],
+   "journeys": [
+    "UJ-FILES-001",
+    "UJ-SHELL-004"
+   ],
+   "coverage": "partial",
+   "note": "No check that reopening an open file adds no tab, or of tab order.",
+   "held": [
+    "UJ-FILES-001: other holds (2), e.g. step 2: runner: the step names the folder only in its value, and the journey's scratch folder is not a sidebar locatio",
+    "UJ-SHELL-004: other holds (3), e.g. step 1: runner: choosing a file in the system Open dialog"
+   ]
+  },
+  {
+   "flow": "Switch tabs and see only that document",
+   "tests": [
+    "qa/go/journeys/sidebar_tabs_test.go:231 TestSwitchingTabsShowsTheRightDocumentWithoutStaleContent"
+   ],
+   "journeys": [
+    "UJ-SHELL-004"
+   ],
+   "coverage": "partial",
+   "note": "No check that other documents' text is gone; no arrow-key move along tabs.",
+   "held": [
+    "UJ-SHELL-004: other holds (3), e.g. step 1: runner: choosing a file in the system Open dialog"
+   ]
+  },
+  {
+   "flow": "Drag a tab to reorder",
+   "tests": [
+    "qa/go/journeys/sidebar_tabs_test.go:248 TestDraggingATabReordersTheStrip"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "Close a tab by button or shortcut and see a neighbour",
+   "tests": [
+    "qa/go/journeys/sidebar_tabs_test.go:275 TestClosingTabsRemovesThemAndShowsTheNeighbour"
+   ],
+   "journeys": [
+    "UJ-SHELL-005",
+    "UJ-SHELL-007"
+   ],
+   "coverage": "partial",
+   "note": "No close button.",
+   "held": [
+    "UJ-SHELL-005: other holds (4), e.g. step 1: runner: choosing a file in the system Open dialog",
+    "UJ-SHELL-007: other holds (1), e.g. step 1: runner: choosing a file in the system Open dialog"
+   ]
+  },
+  {
+   "flow": "Close the active tab and return to the most recently used one",
+   "tests": [
+    "qa/go/journeys/markdown_find_paste_test.go:459 TestCmdWActivatesTheMostRecentTab"
+   ],
+   "journeys": [
+    "UJ-SHELL-005"
+   ],
+   "coverage": "complete",
+   "note": "Same strip/MRU distinction, plus reopen.",
+   "held": [
+    "UJ-SHELL-005: other holds (4), e.g. step 1: runner: choosing a file in the system Open dialog"
+   ]
+  },
+  {
+   "flow": "Keep working beside a very large folder",
+   "tests": [
+    "qa/go/journeys/shell_test.go:279 TestShellStaysResponsiveAndDrivesSidebarAndTabs"
+   ],
+   "journeys": [
+    "UJ-FILES-001",
+    "UJ-FILES-004",
+    "UJ-SHELL-004"
+   ],
+   "coverage": "partial",
+   "note": "No responsiveness limit, no row past the cap, no self-link folder; FILES-004 is pending.",
+   "held": [
+    "UJ-FILES-001: other holds (2), e.g. step 2: runner: the step names the folder only in its value, and the journey's scratch folder is not a sidebar locatio",
+    "UJ-FILES-004: pending, not generated",
+    "UJ-SHELL-004: other holds (3), e.g. step 1: runner: choosing a file in the system Open dialog"
+   ]
+  },
+  {
+   "flow": "A clean open file reloads after another program saves it",
+   "tests": [
+    "qa/go/journeys/shell_test.go:279 TestShellStaysResponsiveAndDrivesSidebarAndTabs"
+   ],
+   "journeys": [
+    "UJ-TEXT-005"
+   ],
+   "coverage": "partial",
+   "note": "Only a growing log; no atomic-rename reload of a document.",
+   "held": [
+    "UJ-TEXT-005: waits only for the window hold"
+   ]
+  },
+  {
+   "flow": "Files created or renamed on disk show in the sidebar",
+   "tests": [
+    "qa/go/journeys/shell_test.go:279 TestShellStaysResponsiveAndDrivesSidebarAndTabs"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "Paste a file or picture from the clipboard to open it (macOS)",
+   "tests": [
+    "qa/go/journeys/shell_test.go:279 TestShellStaysResponsiveAndDrivesSidebarAndTabs"
+   ],
+   "journeys": [
+    "UJ-SHELL-031"
+   ],
+   "coverage": "partial",
+   "note": "File only, no pasted picture.",
+   "held": [
+    "UJ-SHELL-031: other holds (1), e.g. step 1: runner: putting text or files on the system clipboard"
+   ]
+  },
+  {
+   "flow": "Window buttons stay in place and maximise works",
+   "tests": [
+    "qa/go/journeys/shell_test.go:279 TestShellStaysResponsiveAndDrivesSidebarAndTabs",
+    "qa/go/journeys/title_bar_test.go:19 TestCaptionButtonsSitSideBySide"
+   ],
+   "journeys": [
+    "UJ-SHELL-014"
+   ],
+   "coverage": "partial",
+   "note": "No maximise, no button position across sidebar collapse, no caption size check (a picture only). SHELL-014 was generated as a command-line journey, which cannot hold open tabs.",
+   "held": [
+    "UJ-SHELL-014: waits only for the window hold"
+   ]
+  },
+  {
+   "flow": "Copy the whole document with its button",
+   "tests": [
+    "qa/go/journeys/title_bar_test.go:40 TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "Choose reduced or full motion and keep it",
+   "tests": [
+    "qa/go/journeys/reduced_motion_test.go:148 TestReducedMotionSettingAppliesAndPersists"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow; SET-002 is theme only.",
+   "held": []
+  },
+  {
+   "flow": "Closing an unsaved file asks; Cancel keeps the edit",
+   "tests": [
+    "qa/go/journeys/drafts_toolbar_test.go:159 TestDirtyMarkdownTabAsksBeforeClosing"
+   ],
+   "journeys": [
+    "UJ-SAVE-007"
+   ],
+   "coverage": "complete",
+   "note": "Prompt gone, dirty mark, text and unchanged file are checked. Text file, where the old one uses Markdown source. SAVE-022 (quit with unsaved Markdown) is disputed.",
+   "held": [
+    "UJ-SAVE-007: other holds (1), e.g. step 1: runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+   ]
+  },
+  {
+   "flow": "Closing an unsaved file, Don't save, leaves the file",
+   "tests": [
+    "qa/go/journeys/drafts_toolbar_test.go:159 TestDirtyMarkdownTabAsksBeforeClosing"
+   ],
+   "journeys": [
+    "UJ-SAVE-008"
+   ],
+   "coverage": "complete",
+   "note": "Tab gone and file unchanged. Text file, not Markdown.",
+   "held": [
+    "UJ-SAVE-008: other holds (1), e.g. step 1: runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+   ]
+  },
+  {
+   "flow": "Closing an unsaved file, Save, writes it",
+   "tests": [
+    "qa/go/journeys/drafts_toolbar_test.go:198 TestClosePromptSaveWritesTheFile"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow presses Save in the close prompt.",
+   "held": []
+  },
+  {
+   "flow": "Unsaved text comes back after the app stops",
+   "tests": [
+    "qa/go/journeys/drafts_toolbar_test.go:226 TestUnsavedTextEditIsRestoredAfterRelaunch"
+   ],
+   "journeys": [
+    "UJ-SAVE-009"
+   ],
+   "coverage": "complete",
+   "note": "Restored text, dirty mark and unchanged file are checked. New quits; old waits for the stored draft then stops the app.",
+   "held": [
+    "UJ-SAVE-009: other holds (2), e.g. step 1: runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+   ]
+  },
+  {
+   "flow": "A save the disk refuses keeps the old file and the edit",
+   "tests": [
+    "qa/go/journeys/shell_files_test.go:104 TestRefusedTextSaveKeepsThePreviousFileAndTheEdit"
+   ],
+   "journeys": [
+    "UJ-DOCX-004"
+   ],
+   "coverage": "absent",
+   "note": "Only a pending Word journey; nothing for text or Markdown, no retry once writable.",
+   "held": [
+    "UJ-DOCX-004: pending, not generated"
+   ]
+  },
+  {
+   "flow": "Edit Markdown, save, reopen with exact bytes",
+   "tests": [
+    "qa/go/journeys/save_reopen_test.go:13 TestMarkdownSaveReopenPreservesExactBytes",
+    "qa/go/journeys/formats_test.go:190 TestFormatsOpenEditAndSaveInTheRealApp"
+   ],
+   "journeys": [
+    "UJ-MD-002",
+    "UJ-MD-003"
+   ],
+   "coverage": "partial",
+   "note": "Page editing, not raw source save; no reopen after restart.",
+   "held": [
+    "UJ-MD-002: other holds (1), e.g. step 0: runner: place the caret at the end of a named paragraph",
+    "UJ-MD-003: other holds (5), e.g. step 6: not found in the UI: Source does not toggle back; the return control is the separate 'Show live editor' button"
+   ]
+  },
+  {
+   "flow": "Edit a text file, save, rest unchanged",
+   "tests": [
+    "qa/go/journeys/formats_test.go:190 TestFormatsOpenEditAndSaveInTheRealApp"
+   ],
+   "journeys": [
+    "UJ-TEXT-001"
+   ],
+   "coverage": "complete",
+   "note": "Exact file compared. Blocked by the open-state conflict: step 2 presses an Edit button that is not there on open.",
+   "held": [
+    "UJ-TEXT-001: waits only for the window hold"
+   ]
+  },
+  {
+   "flow": "Open a picture, an HTML page and an MDX page and see them",
+   "tests": [
+    "qa/go/journeys/formats_test.go:190 TestFormatsOpenEditAndSaveInTheRealApp"
+   ],
+   "journeys": [
+    "UJ-IMAGE-002",
+    "UJ-HTML-001",
+    "UJ-MD-026"
+   ],
+   "coverage": "partial",
+   "note": "No site-root notice, no one-tab-per-file check over mixed formats.",
+   "held": [
+    "UJ-IMAGE-002: other holds (4), e.g. step 0: sample: f/p1.png, f/p2.png, f/p10.png showing their numbers",
+    "UJ-HTML-001: other holds (1), e.g. step 2: not found in the UI: a selected Safe choice; one 'scripts' switch whose checked state means Interactive, so Sa",
+    "UJ-MD-026: waits only for the window hold"
+   ]
+  },
+  {
+   "flow": "Edit a Word file, save, reopen with the edit",
+   "tests": [
+    "qa/go/journeys/formats_test.go:190 TestFormatsOpenEditAndSaveInTheRealApp"
+   ],
+   "journeys": [
+    "UJ-DOCX-001"
+   ],
+   "coverage": "complete",
+   "note": "Clean mark and reopened text checked (no explicit package check). Blocked by the open-state conflict.",
+   "held": [
+    "UJ-DOCX-001: other holds (5), e.g. step 0: sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two"
+   ]
+  },
+  {
+   "flow": "Type Korean, Japanese, Chinese; save; undo",
+   "tests": [
+    "qa/go/journeys/markdown_cjk_test.go:64 TestMarkdownCJKComposedTextSavesAndUndoes"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No CJK typing flow.",
+   "held": []
+  },
+  {
+   "flow": "Find with a pattern in Markdown and text, step to next match",
+   "tests": [
+    "qa/go/journeys/markdown_find_paste_test.go:211 TestRegexFindWorksInMarkdownAndTXT"
+   ],
+   "journeys": [
+    "UJ-MD-019",
+    "UJ-SHELL-023"
+   ],
+   "coverage": "partial",
+   "note": "No next-match step, no literal/regex toggle in Markdown, no invalid pattern there.",
+   "held": [
+    "UJ-MD-019: other holds (3), e.g. step 2: runner: a type step cannot also turn on the Regex toggle",
+    "UJ-SHELL-023: waits only for the window hold"
+   ]
+  },
+  {
+   "flow": "Split a paragraph, paste, undo once in a large document",
+   "tests": [
+    "qa/go/journeys/markdown_find_paste_test.go:275 TestMarkdownNewlinePasteAndUndoInALargeDocument"
+   ],
+   "journeys": [
+    "UJ-MD-003"
+   ],
+   "coverage": "partial",
+   "note": "No paste-then-single-undo, no latency limit.",
+   "held": [
+    "UJ-MD-003: other holds (5), e.g. step 6: not found in the UI: Source does not toggle back; the return control is the separate 'Show live editor' button"
+   ]
+  },
+  {
+   "flow": "Use the outline button in a narrow window",
+   "tests": [
+    "qa/go/journeys/markdown_find_paste_test.go:404 TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths"
+   ],
+   "journeys": [
+    "UJ-MD-017"
+   ],
+   "coverage": "absent",
+   "note": "MD-017 lists headings; nothing about narrow widths or overlap.",
+   "held": [
+    "UJ-MD-017: waits only for the window hold"
+   ]
+  },
+  {
+   "flow": "Return to the same caret and scroll after relaunch",
+   "tests": [
+    "qa/go/journeys/markdown_caret_test.go:123 TestMarkdownCaretAndScrollRestoredAfterRelaunch"
+   ],
+   "journeys": [
+    "UJ-PDF-002"
+   ],
+   "coverage": "absent",
+   "note": "PDF place only; nothing for Markdown.",
+   "held": [
+    "UJ-PDF-002: other holds (2), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+   ]
+  },
+  {
+   "flow": "Set reading size, spacing and width; they persist; follow Typography",
+   "tests": [
+    "qa/go/journeys/markdown_reading_test.go:202 TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile"
+   ],
+   "journeys": [
+    "UJ-SET-003"
+   ],
+   "coverage": "absent",
+   "note": "SET-003 is pending and is about the font.",
+   "held": [
+    "UJ-SET-003: pending, not generated"
+   ]
+  },
+  {
+   "flow": "Insert and delete table rows, save",
+   "tests": [
+    "qa/go/journeys/markdown_table_rows_test.go:107 TestMarkdownTableRowCommandsReachTheSavedFile"
+   ],
+   "journeys": [
+    "UJ-MD-007",
+    "UJ-MD-008"
+   ],
+   "coverage": "partial",
+   "note": "Only a cell edit; row insert is pending (MD-008), row delete absent.",
+   "held": [
+    "UJ-MD-007: waits only for the window hold",
+    "UJ-MD-008: pending, not generated"
+   ]
+  },
+  {
+   "flow": "Open a large Markdown file quickly",
+   "tests": [
+    "qa/go/journeys/markdown_open_time_test.go:32 TestFirstOpenOfALargeMarkdownTabIsMeasuredAndBounded"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "Speed; no flow states it.",
+   "held": []
+  },
+  {
+   "flow": "Preview MDX with expressions and components",
+   "tests": [
+    "qa/go/journeys/mdx_preview_test.go:81 TestMDXPreviewRendersExpressionAndComponent"
+   ],
+   "journeys": [
+    "UJ-MD-026"
+   ],
+   "coverage": "partial",
+   "note": "No expression value, no hidden-source, error-card or sandbox check.",
+   "held": [
+    "UJ-MD-026: waits only for the window hold"
+   ]
+  },
+  {
+   "flow": "Find and step through matches in an MDX preview",
+   "tests": [
+    "qa/go/journeys/mdx_preview_test.go:105 TestMDXFindStepsThroughMatches"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "A broken MDX file says so",
+   "tests": [
+    "qa/go/journeys/mdx_preview_test.go:121 TestMDXSyntaxErrorShowsTheErrorCard"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "MD-027..029 are pending and about other failures.",
+   "held": []
+  },
+  {
+   "flow": "Find and replace in Word, save and reopen",
+   "tests": [
+    "qa/go/journeys/docx_find_save_test.go:191 TestDocxFindReplaceAndSaveOnThePagedSurface"
+   ],
+   "journeys": [
+    "UJ-DOCX-006"
+   ],
+   "coverage": "partial",
+   "note": "Replace all is checked on the page; no match count, no replace-current, no save or reopen.",
+   "held": [
+    "UJ-DOCX-006: other holds (8), e.g. step 0: sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two"
+   ]
+  },
+  {
+   "flow": "Find with a pattern in Word",
+   "tests": [
+    "qa/go/journeys/docx_find_save_test.go:270 TestDocxRegexFindOnThePagedSurface"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "Copy a Word file as Markdown",
+   "tests": [
+    "qa/go/journeys/docx_find_save_test.go:310 TestDocxCopyAsMarkdownReachesTheClipboard"
+   ],
+   "journeys": [
+    "UJ-DOCX-017"
+   ],
+   "coverage": "disputed",
+   "note": "Open question only.",
+   "held": [
+    "UJ-DOCX-017: disputed, not generated"
+   ]
+  },
+  {
+   "flow": "A WeChat-export Word file paints visible text",
+   "tests": [
+    "qa/go/journeys/docx_ink_test.go:148 TestWechatLikeDocxWithZeroPageSizePaintsInk"
+   ],
+   "journeys": [
+    "UJ-DOCX-012",
+    "UJ-DOCX-013"
+   ],
+   "coverage": "absent",
+   "note": "DOCX-012 is the blank-page fallback, not painting; DOCX-013 pending.",
+   "held": [
+    "UJ-DOCX-012: other holds (2), e.g. step 0: sample: blank-render.docx (A Word file known to paint only empty pages while its body holds the text \"Minutes ",
+    "UJ-DOCX-013: pending, not generated"
+   ]
+  },
+  {
+   "flow": "Read a page interactively or safely; scripts only in Interactive",
+   "tests": [
+    "qa/go/journeys/html_preview_test.go:181 TestHTMLModesRenderRunScriptsOnlyWhenInteractive"
+   ],
+   "journeys": [
+    "UJ-HTML-001",
+    "UJ-HTML-003"
+   ],
+   "coverage": "partial",
+   "note": "No switch back to Interactive, no frame-isolation or inspector-off-in-Safe check.",
+   "held": [
+    "UJ-HTML-001: other holds (1), e.g. step 2: not found in the UI: a selected Safe choice; one 'scripts' switch whose checked state means Interactive, so Sa",
+    "UJ-HTML-003: other holds (1), e.g. step 1: runner: see a system print dialog"
+   ]
+  },
+  {
+   "flow": "Find words in both HTML views, plain and pattern",
+   "tests": [
+    "qa/go/journeys/html_preview_test.go:234 TestHTMLFindWorksInBothModes",
+    "qa/go/journeys/find_regex_test.go:39 TestRegexFindWorksInTheInteractiveHTMLPreview"
+   ],
+   "journeys": [
+    "UJ-HTML-026"
+   ],
+   "coverage": "partial",
+   "note": "Interactive only; no count, no 'No matches', no pattern or invalid pattern.",
+   "held": [
+    "UJ-HTML-026: other holds (2), e.g. step 2: runner: press Ctrl+F and then type, as one step; the Find field exists only after the press"
+   ]
+  },
+  {
+   "flow": "Find follows a page change made by a link",
+   "tests": [
+    "qa/go/journeys/html_browse_test.go:139 TestHTMLFindSpansDocumentSwitch"
+   ],
+   "journeys": [
+    "UJ-HTML-015"
+   ],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": [
+    "UJ-HTML-015: other holds (6), e.g. step 0: runner: answer network requests for https://docs.example"
+   ]
+  },
+  {
+   "flow": "A page's relative style and picture load, Interactive and Safe",
+   "tests": [
+    "qa/go/journeys/html_browse_test.go:123 TestHTMLInteractiveSubresourcesRenderWithoutFallback",
+    "qa/go/journeys/html_preview_test.go:328 TestHTMLRelativeAssetsResolveInSafeFrame"
+   ],
+   "journeys": [
+    "UJ-HTML-002",
+    "UJ-HTML-004",
+    "UJ-HTML-008"
+   ],
+   "coverage": "partial",
+   "note": "Script and pictures only; no stylesheet applied, no relative picture decoded in Safe.",
+   "held": [
+    "UJ-HTML-002: other holds (1), e.g. step 0: runner: answer network requests for https://scripts.example",
+    "UJ-HTML-004: waits only for the window hold",
+    "UJ-HTML-008: other holds (3), e.g. step 0: sample: b/huge.png, 9 MiB"
+   ]
+  },
+  {
+   "flow": "Follow a link to a sibling page in the same tab",
+   "tests": [
+    "qa/go/journeys/html_preview_test.go:256 TestHTMLLocalLinkOpensInApp"
+   ],
+   "journeys": [
+    "UJ-HTML-015",
+    "UJ-HTML-016"
+   ],
+   "coverage": "partial",
+   "note": "Interactive view only; no check that no new tab or alert appears.",
+   "held": [
+    "UJ-HTML-015: other holds (6), e.g. step 0: runner: answer network requests for https://docs.example",
+    "UJ-HTML-016: other holds (2), e.g. step 2: runner: the flow's click has no target, only a value naming the link, so there is nothing to bind"
+   ]
+  },
+  {
+   "flow": "A typed in-place edit survives following a link",
+   "tests": [
+    "qa/go/journeys/html_preview_test.go:284 TestHTMLLocalLinkKeepsRichDraft"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "Edit around a locked part; it stays byte for byte",
+   "tests": [
+    "qa/go/journeys/html_locked_parts_test.go:103 TestHTMLLockedContainerOpensAndKeepsItsLockedPart"
+   ],
+   "journeys": [
+    "UJ-HTML-009"
+   ],
+   "coverage": "partial",
+   "note": "Whole-file compare for a plain paragraph; no locked or custom-element container.",
+   "held": [
+    "UJ-HTML-009: other holds (1), e.g. step 1: not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further "
+   ]
+  },
+  {
+   "flow": "A typed edit carries into Edit source",
+   "tests": [
+    "qa/go/journeys/html_locked_parts_test.go:144 TestHTMLTypedDraftSurvivesEditSource"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "Double-click edits a running page, also one with its own security policy",
+   "tests": [
+    "qa/go/journeys/html_preview_test.go:356 TestHTMLDoubleClickEditsWhileScriptsRun"
+   ],
+   "journeys": [
+    "UJ-HTML-013"
+   ],
+   "coverage": "partial",
+   "note": "No own-policy page, no save to file.",
+   "held": [
+    "UJ-HTML-013: other holds (1), e.g. step 2: not found in the UI: a selected Safe choice; Safe is the unchecked state of the 'scripts' switch"
+   ]
+  },
+  {
+   "flow": "Insert, move, delete or restyle a block; undo and redo reach the file",
+   "tests": [
+    "qa/go/journeys/html_rich_undo_test.go:137 TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile",
+    "qa/go/journeys/html_rich_undo_test.go:164 TestHTMLBlockMoveUndoRedoReachesTheFile",
+    "qa/go/journeys/html_rich_undo_test.go:186 TestHTMLBlockDeleteUndoRedoReachesTheFile",
+    "qa/go/journeys/html_rich_undo_test.go:210 TestHTMLBlockRestyleUndoRedoReachesTheFile",
+    "qa/go/journeys/html_undo_redo_test.go:136 TestHTMLBlockEditsUndoAndRedoReachTheFile"
+   ],
+   "journeys": [
+    "UJ-HTML-027",
+    "UJ-HTML-010"
+   ],
+   "coverage": "absent",
+   "note": "Undo is pending (HTML-027); HTML-010 only cancels a bold.",
+   "held": [
+    "UJ-HTML-027: pending, not generated",
+    "UJ-HTML-010: other holds (2), e.g. step 1: not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further "
+   ]
+  },
+  {
+   "flow": "Add a table column or list item, or replace a picture; rest unchanged",
+   "tests": [
+    "qa/go/journeys/html_structural_test.go:116 TestHTMLTableAddColumnKeepsTheRestOfTheFile",
+    "qa/go/journeys/html_structural_test.go:141 TestHTMLListInsertKeepsTheRestOfTheFile",
+    "qa/go/journeys/html_structural_test.go:165 TestHTMLImageReplaceChangesOnlyTheSrc"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "Copy text while editing a block",
+   "tests": [
+    "qa/go/journeys/html_rich_undo_test.go:231 TestHTMLBlockDraftCopyStillCopies"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "Open a picture and see it",
+   "tests": [
+    "qa/go/journeys/image_viewer_test.go:98 TestImageViewerShowsThePNG"
+   ],
+   "journeys": [
+    "UJ-IMAGE-001"
+   ],
+   "coverage": "partial",
+   "note": "No real-size or inside-the-stage check.",
+   "held": [
+    "UJ-IMAGE-001: other holds (7), e.g. step 0: sample: shot.png, 3000x2000 with a letter in each corner"
+   ]
+  },
+  {
+   "flow": "Zoom in, out, actual size, fit",
+   "tests": [
+    "qa/go/journeys/image_viewer_test.go:123 TestImageZoomControlsChangeThePaintedSize"
+   ],
+   "journeys": [
+    "UJ-IMAGE-001"
+   ],
+   "coverage": "partial",
+   "note": "Zoom in and fit are judged by eye; no actual size, zoom out or no-upscale.",
+   "held": [
+    "UJ-IMAGE-001: other holds (7), e.g. step 0: sample: shot.png, 3000x2000 with a letter in each corner"
+   ]
+  },
+  {
+   "flow": "Rotate a picture right and left",
+   "tests": [
+    "qa/go/journeys/image_viewer_test.go:158 TestImageRotateControlsTurnTheImage"
+   ],
+   "journeys": [
+    "UJ-IMAGE-005"
+   ],
+   "coverage": "partial",
+   "note": "One turn judged by eye; no rotate left.",
+   "held": [
+    "UJ-IMAGE-005: other holds (8), e.g. step 0: sample: a.png, 400x200, red left, blue right"
+   ]
+  },
+  {
+   "flow": "Brighten, save, reopen",
+   "tests": [
+    "qa/go/journeys/image_save_focus_test.go:465 TestImageBrightnessSaveAndReopen"
+   ],
+   "journeys": [
+    "UJ-IMAGE-007",
+    "UJ-IMAGE-005"
+   ],
+   "coverage": "partial",
+   "note": "No save in place, no saved pixels, no reopen.",
+   "held": [
+    "UJ-IMAGE-007: other holds (6), e.g. step 0: sample: a.png, 400x200, red left, blue right",
+    "UJ-IMAGE-005: other holds (8), e.g. step 0: sample: a.png, 400x200, red left, blue right"
+   ]
+  },
+  {
+   "flow": "Closing an edited picture asks; Cancel keeps, Don't save discards",
+   "tests": [
+    "qa/go/journeys/image_save_focus_test.go:501 TestImageDirtyCloseAsksBeforeDiscarding"
+   ],
+   "journeys": [
+    "UJ-IMAGE-008"
+   ],
+   "coverage": "partial",
+   "note": "The question is shown; neither Cancel nor Don't save is pressed.",
+   "held": [
+    "UJ-IMAGE-008: other holds (3), e.g. step 0: sample: a.png, 400x200, red left, blue right"
+   ]
+  },
+  {
+   "flow": "Use picture tools by keyboard and see where focus is",
+   "tests": [
+    "qa/go/journeys/image_save_focus_test.go:430 TestImageControlsShowAFocusRingByKeyboard",
+    "qa/go/journeys/image_save_focus_test.go:445 TestImageToolPanelsShowAFocusRingByKeyboard"
+   ],
+   "journeys": [
+    "UJ-IMAGE-014"
+   ],
+   "coverage": "absent",
+   "note": "IMAGE-014 is pending.",
+   "held": [
+    "UJ-IMAGE-014: pending, not generated"
+   ]
+  },
+  {
+   "flow": "Replace a line and add text in a PDF, save",
+   "tests": [
+    "qa/go/journeys/pdf_edit_test.go:69 TestPDFTextEditSavesThroughTheRealEngine"
+   ],
+   "journeys": [
+    "UJ-PDF-010",
+    "UJ-PDF-011"
+   ],
+   "coverage": "partial",
+   "note": "Old proves new text present and old line gone in one saved file with both edits; new splits them and never requires the old line gone.",
+   "held": [
+    "UJ-PDF-010: other holds (5), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon",
+    "UJ-PDF-011: other holds (8), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+   ]
+  },
+  {
+   "flow": "Find a phrase in a PDF, highlight on the words",
+   "tests": [
+    "qa/go/journeys/pdf_find_test.go:79 TestPDFFindDoubleSpacePhraseHighlightsPageText"
+   ],
+   "journeys": [
+    "UJ-PDF-008",
+    "UJ-PDF-009"
+   ],
+   "coverage": "partial",
+   "note": "No double/single-space phrase; highlight position judged by eye; PDF-009 pending.",
+   "held": [
+    "UJ-PDF-008: other holds (4), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon",
+    "UJ-PDF-009: pending, not generated"
+   ]
+  },
+  {
+   "flow": "Find with a pattern in a PDF",
+   "tests": [
+    "qa/go/journeys/pdf_find_test.go:118 TestPDFFindRegexMatchesAndLiteralDoesNot"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "Jump by bookmarks",
+   "tests": [
+    "qa/go/journeys/pdf_outline_test.go:37 TestPDFOutlineEntriesNavigateToTheirPages"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "docs/FEATURES.md:154 states outline/bookmarks; no flow.",
+   "held": []
+  },
+  {
+   "flow": "Rotate a page and back without writing",
+   "tests": [
+    "qa/go/journeys/pdf_reading_test.go:77 TestPDFRotateTurnsThePageAndBack"
+   ],
+   "journeys": [
+    "UJ-PDF-001"
+   ],
+   "coverage": "partial",
+   "note": "No turn back; the turn is judged by eye.",
+   "held": [
+    "UJ-PDF-001: other holds (3), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+   ]
+  },
+  {
+   "flow": "Return to the last page after reopening",
+   "tests": [
+    "qa/go/journeys/pdf_reading_test.go:107 TestPDFLastPageIsRestoredAfterReopen"
+   ],
+   "journeys": [
+    "UJ-PDF-002"
+   ],
+   "coverage": "complete",
+   "note": "Also checks zoom.",
+   "held": [
+    "UJ-PDF-002: other holds (2), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+   ]
+  },
+  {
+   "flow": "Zoom or resize keeps the page",
+   "tests": [
+    "qa/go/journeys/pdf_reading_test.go:137 TestPDFZoomAndResizeKeepCurrentPage"
+   ],
+   "journeys": [
+    "UJ-PDF-001"
+   ],
+   "coverage": "partial",
+   "note": "No page-kept check after zoom or window resize.",
+   "held": [
+    "UJ-PDF-001: other holds (3), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+   ]
+  },
+  {
+   "flow": "Undo and redo a PDF edit, save",
+   "tests": [
+    "qa/go/journeys/pdf_reading_test.go:174 TestPDFUndoAndRedoAfterZoomChanges"
+   ],
+   "journeys": [
+    "UJ-PDF-013",
+    "UJ-PDF-014"
+   ],
+   "coverage": "partial",
+   "note": "Undo only. PDF-014 holds redo as an open question, while the old test expects Redo to restore the text and save it.",
+   "held": [
+    "UJ-PDF-013: other holds (4), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon",
+    "UJ-PDF-014: disputed, not generated"
+   ]
+  },
+  {
+   "flow": "Copy a PDF as Markdown",
+   "tests": [
+    "qa/go/journeys/pdf_reading_test.go:259 TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "No flow.",
+   "held": []
+  },
+  {
+   "flow": "The app page refuses eval and remote scripts",
+   "tests": [
+    "qa/go/journeys/shell_recovery_test.go:36 TestPageRefusesEvalAndRemoteScripts"
+   ],
+   "journeys": [],
+   "coverage": "absent",
+   "note": "A security property, not a customer flow.",
+   "held": []
+  },
+  {
+   "flow": "See the command-line contract",
+   "tests": [
+    "qa/go/engine/host_test.go:356 TestCommandLineToolPrintsThePublishedContract"
+   ],
+   "journeys": [
+    "UJ-CLI-001"
+   ],
+   "coverage": "partial",
+   "note": "Old pins the whole output to the byte; new checks three words and one absent word.",
+   "held": [
+    "UJ-CLI-001: other holds (1), e.g. step 0: the start fact app = closed cannot be arranged"
+   ]
+  },
+  {
+   "flow": "Describe a file; refusals give exit 2 and an error code",
+   "tests": [
+    "qa/go/engine/host_test.go:367 TestCommandLineToolDescribesAFileAndRefusesWhatIsNotOne"
+   ],
+   "journeys": [
+    "UJ-CLI-002",
+    "UJ-CLI-004"
+   ],
+   "coverage": "partial",
+   "note": "Exit codes are checked; no error.code, not_found, or JSON size field (CLI-002 only contains '9').",
+   "held": [
+    "UJ-CLI-002: other holds (1), e.g. step 0: the start fact app = closed cannot be arranged",
+    "UJ-CLI-004: can run now"
+   ]
+  }
+ ],
+ "only_new": [
+  {
+   "id": "UJ-CLI-003",
+   "title": "Describe pictures and names with spaces and accents",
+   "held": "UJ-CLI-003: other holds (2), e.g. step 0: sample: a valid 1x1 pixel PNG picture named p.png"
+  },
+  {
+   "id": "UJ-CLI-005",
+   "title": "Open a file in the running app",
+   "held": "UJ-CLI-005: other holds (3), e.g. step 0: runner: `open` reaches the signed-in person's own ViewRight; the command has no tester identity that keeps it "
+  },
+  {
+   "id": "UJ-CLI-006",
+   "title": "Open a file when the app is closed",
+   "held": "UJ-CLI-006: other holds (4), e.g. step 0: runner: `open` starts the signed-in person's own ViewRight; the command has no tester identity that keeps it o"
+  },
+  {
+   "id": "UJ-CLI-007",
+   "title": "Open refuses what it cannot open",
+   "held": "UJ-CLI-007: other holds (4), e.g. step 0: runner: `open` may reach the signed-in person's own ViewRight if a refusal fails; the command has no tester id"
+  },
+  {
+   "id": "UJ-CLI-008",
+   "title": "Open is locked until the terms are accepted",
+   "held": "UJ-CLI-008: other holds (2), e.g. step 0: runner: `open` reaches the signed-in person's own ViewRight, whose terms are accepted; the command has no test"
+  },
+  {
+   "id": "UJ-CLI-009",
+   "title": "The command is on the PATH after install",
+   "held": "UJ-CLI-009: other holds (2), e.g. step 0: runner: installing the product (Windows installer or Homebrew cask) and reading the PATH of a new terminal"
+  },
+  {
+   "id": "UJ-CLI-010",
+   "title": "Uninstall removes the command on Windows",
+   "held": "UJ-CLI-010: other holds (2), e.g. step 0: runner: installing and uninstalling the product"
+  },
+  {
+   "id": "UJ-DOCX-002",
+   "title": "Save a Word file under a new name",
+   "held": "UJ-DOCX-002: other holds (5), e.g. step 0: sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two"
+  },
+  {
+   "id": "UJ-DOCX-005",
+   "title": "The file changed elsewhere before saving",
+   "held": "UJ-DOCX-005: other holds (7), e.g. step 0: sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two"
+  },
+  {
+   "id": "UJ-DOCX-007",
+   "title": "Format, insert and undo",
+   "held": "UJ-DOCX-007: other holds (6), e.g. step 0: sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two"
+  },
+  {
+   "id": "UJ-DOCX-009",
+   "title": "Start a list that Word will keep",
+   "held": "UJ-DOCX-009: other holds (5), e.g. step 0: sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two"
+  },
+  {
+   "id": "UJ-DOCX-010",
+   "title": "Print or save a Word file as PDF",
+   "held": "UJ-DOCX-010: other holds (7), e.g. step 0: sample: letter.docx (A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two"
+  },
+  {
+   "id": "UJ-DOCX-011",
+   "title": "See review marks and headers",
+   "held": "UJ-DOCX-011: other holds (3), e.g. step 0: sample: review.docx (A Word file with one comment, one tracked insertion, a header and a footer.)"
+  },
+  {
+   "id": "UJ-FILES-003",
+   "title": "Mapped network drives are not listed",
+   "held": "UJ-FILES-003: other holds (1), e.g. step 0: runner: mapping a network drive on the machine"
+  },
+  {
+   "id": "UJ-FILES-005",
+   "title": "Reopen a file from Recent",
+   "held": "UJ-FILES-005: waits only for the window hold"
+  },
+  {
+   "id": "UJ-FILES-007",
+   "title": "Pin a file and a folder and keep them",
+   "held": "UJ-FILES-007: other holds (3), e.g. step 1: runner: the step right-clicks and then chooses 'Pin', a menu item the step does not name; the item is also onl"
+  },
+  {
+   "id": "UJ-FILES-008",
+   "title": "Unpin an item",
+   "held": "UJ-FILES-008: other holds (1), e.g. step 1: runner: the step right-clicks and then chooses 'Unpin', a menu item the step does not name"
+  },
+  {
+   "id": "UJ-FILES-010",
+   "title": "Filter the sidebar by name",
+   "held": "UJ-FILES-010: other holds (1), e.g. step 1: not found in the UI: a filter field shown in the sidebar. 'Search documents…' appears only after the 'Search d"
+  },
+  {
+   "id": "UJ-FILES-011",
+   "title": "Search the text files of a folder",
+   "held": "UJ-FILES-011: other holds (1), e.g. step 1: not found in the UI: a button that searches a chosen folder. 'Search in this folder' is an item in a folder ro"
+  },
+  {
+   "id": "UJ-FILES-013",
+   "title": "Show a file in File Explorer",
+   "held": "UJ-FILES-013: other holds (2), e.g. step 1: runner: a right-click step does not choose its menu item, and File Explorer cannot be read"
+  },
+  {
+   "id": "UJ-FILES-014",
+   "title": "Show a file in Finder",
+   "held": "UJ-FILES-014: other holds (2), e.g. step 1: runner: a right-click step does not choose its menu item, and Finder cannot be read"
+  },
+  {
+   "id": "UJ-FILES-015",
+   "title": "Tabs come back after a restart",
+   "held": "UJ-FILES-015: waits only for the window hold"
+  },
+  {
+   "id": "UJ-FILES-016",
+   "title": "With session restore off, file tabs stay closed",
+   "held": "UJ-FILES-016: other holds (1), e.g. step 0: runner: session restore off is set in Settings, and the journey has no step for it"
+  },
+  {
+   "id": "UJ-FILES-017",
+   "title": "An untitled draft survives a restart",
+   "held": "UJ-FILES-017: other holds (1), e.g. step 0: runner: the untitled draft is a start fact with no step that types it"
+  },
+  {
+   "id": "UJ-HTML-005",
+   "title": "Give a loose page its site root",
+   "held": "UJ-HTML-005: other holds (1), e.g. step 2: runner: answer the native folder picker"
+  },
+  {
+   "id": "UJ-HTML-006",
+   "title": "The home folder is never opened up to a page",
+   "held": "UJ-HTML-006: other holds (1), e.g. step 0: runner: make a test folder the app's home folder"
+  },
+  {
+   "id": "UJ-HTML-007",
+   "title": "Play a large local video",
+   "held": "UJ-HTML-007: other holds (5), e.g. step 0: sample: v/clip.mp4, 50 MB, 60 seconds, with a running clock"
+  },
+  {
+   "id": "UJ-HTML-011",
+   "title": "Script-made content is edited in the source",
+   "held": "UJ-HTML-011: waits only for the window hold"
+  },
+  {
+   "id": "UJ-HTML-012",
+   "title": "Edit the source, paste a picture and save",
+   "held": "UJ-HTML-012: other holds (4), e.g. step 0: runner: put a picture on the system clipboard and place the cursor in the empty paragraph"
+  },
+  {
+   "id": "UJ-HTML-017",
+   "title": "Right-click a link on Windows",
+   "held": "UJ-HTML-017: other holds (7), e.g. step 2: runner: the flow's right-click has no target, and the menu it opens is a native Windows menu"
+  },
+  {
+   "id": "UJ-HTML-019",
+   "title": "A hidden page goes quiet and resumes",
+   "held": "UJ-HTML-019: other holds (7), e.g. step 0: sample: m/tone.wav, 60 second audible tone"
+  },
+  {
+   "id": "UJ-HTML-020",
+   "title": "A frozen page does not freeze the next start",
+   "held": "UJ-HTML-020: other holds (1), e.g. step 2: runner: force-quit a frozen app and start it again on the same profile"
+  },
+  {
+   "id": "UJ-HTML-021",
+   "title": "Inspect an interactive page",
+   "held": "UJ-HTML-021: other holds (4), e.g. step 2: runner: put focus inside the preview frame before pressing F12 (Cmd+Opt+I on macOS)"
+  },
+  {
+   "id": "UJ-HTML-023",
+   "title": "Open a local development server and reload it",
+   "held": "UJ-HTML-023: other holds (2), e.g. step 0: sample: a test web server on localhost:4173 whose second answer differs"
+  },
+  {
+   "id": "UJ-HTML-024",
+   "title": "Open a public site by bare name",
+   "held": "UJ-HTML-024: other holds (2), e.g. step 0: runner: answer network requests for https://docs.example"
+  },
+  {
+   "id": "UJ-HTML-025",
+   "title": "A new-window link stays in the app on Windows",
+   "held": "UJ-HTML-025: other holds (5), e.g. step 0: sample: a test web server on localhost:4173 with a target=_blank link"
+  },
+  {
+   "id": "UJ-IMAGE-003",
+   "title": "Paging never leaves the folder through a link",
+   "held": "UJ-IMAGE-003: other holds (4), e.g. step 0: sample: d/a.png, d/b.png, out/secret.png and a symbolic link d/z.png"
+  },
+  {
+   "id": "UJ-IMAGE-004",
+   "title": "Open a phone photo and read its details",
+   "held": "UJ-IMAGE-004: other holds (3), e.g. step 0: sample: photo.heic with made-up camera and GPS metadata"
+  },
+  {
+   "id": "UJ-IMAGE-006",
+   "title": "Crop and export at a smaller size",
+   "held": "UJ-IMAGE-006: other holds (6), e.g. step 0: sample: a.png, 400x200, red left, blue right"
+  },
+  {
+   "id": "UJ-IMAGE-009",
+   "title": "Saving over a picture changed elsewhere",
+   "held": "UJ-IMAGE-009: other holds (5), e.g. step 0: sample: w/a.png, 400x200, and an all green replacement"
+  },
+  {
+   "id": "UJ-IMAGE-010",
+   "title": "An edit too large to save says why",
+   "held": "UJ-IMAGE-010: other holds (3), e.g. step 0: sample: big.png, about 45 MiB of random pixels"
+  },
+  {
+   "id": "UJ-IMAGE-011",
+   "title": "Print a large picture at actual size",
+   "held": "UJ-IMAGE-011: other holds (4), e.g. step 0: sample: scan.png, 1200x600 at 300 pixels per inch, over 12 MB"
+  },
+  {
+   "id": "UJ-IMAGE-012",
+   "title": "Edit a picture in another program",
+   "held": "UJ-IMAGE-012: other holds (5), e.g. step 0: sample: a.png, small"
+  },
+  {
+   "id": "UJ-IMAGE-013",
+   "title": "A huge picture is refused with the limit",
+   "held": "UJ-IMAGE-013: other holds (2), e.g. step 0: sample: huge.png, 300 MiB"
+  },
+  {
+   "id": "UJ-MD-004",
+   "title": "Format text with the toolbar",
+   "held": "UJ-MD-004: other holds (1), e.g. step 3: runner: one click step cannot select a given line and then pick a format from the Insert panel or selection bu"
+  },
+  {
+   "id": "UJ-MD-005",
+   "title": "Add a web link to words",
+   "held": "UJ-MD-005: other holds (1), e.g. step 3: runner: a choose step cannot select words, open the Links panel, type an address and apply it"
+  },
+  {
+   "id": "UJ-MD-006",
+   "title": "Follow a link to a neighbouring note",
+   "held": "UJ-MD-006: waits only for the window hold"
+  },
+  {
+   "id": "UJ-MD-009",
+   "title": "Pictures beside the note show, missing ones say so",
+   "held": "UJ-MD-009: other holds (2), e.g. step 0: sample: red.png, a 64 by 64 solid red PNG"
+  },
+  {
+   "id": "UJ-MD-010",
+   "title": "Insert a picture from the computer",
+   "held": "UJ-MD-010: other holds (4), e.g. step 0: sample: photos/hill.png, a 200 by 100 green PNG"
+  },
+  {
+   "id": "UJ-MD-011",
+   "title": "Paste a copied picture onto the page",
+   "held": "UJ-MD-011: other holds (1), e.g. step 3: runner: put a picture on the system clipboard"
+  },
+  {
+   "id": "UJ-MD-013",
+   "title": "Edit a diagram block and finish",
+   "held": "UJ-MD-013: waits only for the window hold"
+  },
+  {
+   "id": "UJ-MD-014",
+   "title": "Cancel a block edit",
+   "held": "UJ-MD-014: waits only for the window hold"
+  },
+  {
+   "id": "UJ-MD-015",
+   "title": "A broken diagram keeps its source",
+   "held": "UJ-MD-015: waits only for the window hold"
+  },
+  {
+   "id": "UJ-MD-016",
+   "title": "Read code, math, callouts, footnotes and typography",
+   "held": "UJ-MD-016: waits only for the window hold"
+  },
+  {
+   "id": "UJ-MD-018",
+   "title": "Page and source side by side",
+   "held": "UJ-MD-018: other holds (2), e.g. step 2: runner: the control is a button and needs a click, not a choose step"
+  },
+  {
+   "id": "UJ-MD-020",
+   "title": "Right-click shows ViewRight's menu",
+   "held": "UJ-MD-020: waits only for the window hold"
+  },
+  {
+   "id": "UJ-MD-021",
+   "title": "Allow a remote picture for this document only",
+   "held": "UJ-MD-021: other holds (2), e.g. step 0: runner: serve a still PNG at a made-up web address (network reply)"
+  },
+  {
+   "id": "UJ-MD-022",
+   "title": "Print includes only approved web pictures",
+   "held": "UJ-MD-022: other holds (4), e.g. step 0: runner: serve a made-up web address and read the print output"
+  },
+  {
+   "id": "UJ-MD-023",
+   "title": "Raw HTML stays hidden until Safe HTML is on",
+   "held": "UJ-MD-023: other holds (1), e.g. step 2: runner: a choose step cannot open Settings, turn the Safe Markdown HTML switch on and return"
+  },
+  {
+   "id": "UJ-MD-024",
+   "title": "Export as a standalone HTML file",
+   "held": "UJ-MD-024: other holds (4), e.g. step 0: sample: dot.png, a 16 by 16 blue PNG"
+  },
+  {
+   "id": "UJ-MD-025",
+   "title": "Export as plain text",
+   "held": "UJ-MD-025: other holds (2), e.g. step 2: runner: choosing the destination in the system save dialog"
+  },
+  {
+   "id": "UJ-PDF-003",
+   "title": "Present a PDF full screen",
+   "held": "UJ-PDF-003: other holds (3), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-PDF-004",
+   "title": "Follow a web link in a PDF",
+   "held": "UJ-PDF-004: other holds (4), e.g. step 0: sample: links.pdf (A one-page PDF with a link \"Example site\" to https://example.com/.)"
+  },
+  {
+   "id": "UJ-PDF-006",
+   "title": "Open a protected PDF",
+   "held": "UJ-PDF-006: other holds (4), e.g. step 0: sample: locked.pdf (A one-page encrypted PDF with user password \"river-42\" whose page reads \"Quarterly plan\".)"
+  },
+  {
+   "id": "UJ-PDF-007",
+   "title": "A protected PDF cannot be edited",
+   "held": "UJ-PDF-007: other holds (3), e.g. step 0: sample: locked.pdf (A one-page encrypted PDF with user password \"river-42\" whose page reads \"Quarterly plan\".)"
+  },
+  {
+   "id": "UJ-PDF-012",
+   "title": "Leave editing without writing the file",
+   "held": "UJ-PDF-012: other holds (5), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-PDF-015",
+   "title": "Text that does not fit is refused",
+   "held": "UJ-PDF-015: other holds (5), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-PDF-016",
+   "title": "A letter the font lacks is refused",
+   "held": "UJ-PDF-016: other holds (3), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-PDF-017",
+   "title": "Right-to-left text is refused",
+   "held": "UJ-PDF-017: other holds (3), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-PDF-018",
+   "title": "Uneditable content says why",
+   "held": "UJ-PDF-018: other holds (2), e.g. step 0: sample: skew.pdf (A one-page PDF with a line of text drawn with a skew transform.)"
+  },
+  {
+   "id": "UJ-PDF-019",
+   "title": "Save when another program changed the PDF",
+   "held": "UJ-PDF-019: other holds (7), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-PDF-020",
+   "title": "Save As an unedited PDF gives an exact copy",
+   "held": "UJ-PDF-020: other holds (3), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-PDF-021",
+   "title": "Mark up a PDF",
+   "held": "UJ-PDF-021: other holds (4), e.g. step 0: sample: review.pdf (A 2-page PDF with text, one existing link and one existing note.)"
+  },
+  {
+   "id": "UJ-PDF-022",
+   "title": "Review the notes in a PDF",
+   "held": "UJ-PDF-022: other holds (3), e.g. step 0: sample: noted.pdf (A 3-page PDF with one highlight and one note on page 3, headed \"Page three\".)"
+  },
+  {
+   "id": "UJ-PDF-023",
+   "title": "Fill in a form and save",
+   "held": "UJ-PDF-023: other holds (5), e.g. step 0: sample: form.pdf (A one-page AcroForm PDF with an unnamed text field printed beside the words \"Full name\".)"
+  },
+  {
+   "id": "UJ-PDF-025",
+   "title": "Sign a page with a drawn signature",
+   "held": "UJ-PDF-025: other holds (5), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-PDF-026",
+   "title": "Redact a line",
+   "held": "UJ-PDF-026: other holds (9), e.g. step 0: sample: secret.pdf (A one-page PDF with the lines \"Code word BLUEFIN\" and \"Lunch at noon\".)"
+  },
+  {
+   "id": "UJ-PDF-027",
+   "title": "Rearrange and delete pages",
+   "held": "UJ-PDF-027: other holds (7), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-PDF-028",
+   "title": "Extract pages into a new PDF",
+   "held": "UJ-PDF-028: other holds (5), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-PDF-030",
+   "title": "Recognise a scanned page and search it",
+   "held": "UJ-PDF-030: other holds (4), e.g. step 0: sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  {
+   "id": "UJ-PDF-031",
+   "title": "Recognise a whole scanned document",
+   "held": "UJ-PDF-031: other holds (3), e.g. step 0: sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  {
+   "id": "UJ-PDF-032",
+   "title": "Save a searchable copy of a scan",
+   "held": "UJ-PDF-032: other holds (6), e.g. step 0: sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  {
+   "id": "UJ-PDF-034",
+   "title": "Clicking scanned words explains they cannot be rewritten",
+   "held": "UJ-PDF-034: other holds (3), e.g. step 0: sample: scan.pdf (A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\".)"
+  },
+  {
+   "id": "UJ-PDF-036",
+   "title": "Print a PDF",
+   "held": "UJ-PDF-036: other holds (5), e.g. step 0: sample: deck.pdf (A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin fon"
+  },
+  {
+   "id": "UJ-SAVE-001",
+   "title": "Autosave writes after a pause",
+   "held": "UJ-SAVE-001: other holds (1), e.g. step 1: runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+   "id": "UJ-SAVE-002",
+   "title": "With autosave off nothing is written until Save",
+   "held": "UJ-SAVE-002: other holds (1), e.g. step 1: runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+   "id": "UJ-SAVE-003",
+   "title": "A new note waits for its first Save",
+   "held": "UJ-SAVE-003: other holds (1), e.g. step 4: runner: naming the file in the system save dialog"
+  },
+  {
+   "id": "UJ-SAVE-004",
+   "title": "A file changed elsewhere is not overwritten",
+   "held": "UJ-SAVE-004: other holds (1), e.g. step 1: runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+   "id": "UJ-SAVE-005",
+   "title": "Autosave does not overwrite an outside change",
+   "held": "UJ-SAVE-005: other holds (2), e.g. step 0: runner: make the other program write within one idle second of typing"
+  },
+  {
+   "id": "UJ-SAVE-006",
+   "title": "Deleted file with edits offers Save as",
+   "held": "UJ-SAVE-006: other holds (2), e.g. step 1: runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+   "id": "UJ-SAVE-010",
+   "title": "An untitled note survives a relaunch",
+   "held": "UJ-SAVE-010: other holds (1), e.g. step 3: runner: a person's quit that leaves the app closed; the QA library offers only restart and session close"
+  },
+  {
+   "id": "UJ-SAVE-012",
+   "title": "A character the encoding cannot hold saves as UTF-8 and says so",
+   "held": "UJ-SAVE-012: other holds (2), e.g. step 1: runner: an 'open file' step only opens the file; it cannot also press Edit, and files open for reading"
+  },
+  {
+   "id": "UJ-SAVE-015",
+   "title": "A binary file named as text is refused",
+   "held": "UJ-SAVE-015: waits only for the window hold"
+  },
+  {
+   "id": "UJ-SAVE-017",
+   "title": "A Windows update keeps unsaved work",
+   "held": "UJ-SAVE-017: other holds (4), e.g. step 0: sample: ViewRight-setup.exe, a newer signed installer"
+  },
+  {
+   "id": "UJ-SAVE-018",
+   "title": "A failed Windows update gives back the old app and the work",
+   "held": "UJ-SAVE-018: other holds (4), e.g. step 0: sample: broken-setup.exe, an installer that fails part way"
+  },
+  {
+   "id": "UJ-SAVE-019",
+   "title": "A damaged app database does not stop the app",
+   "held": "UJ-SAVE-019: other holds (2), e.g. step 0: sample: a viewright.db of random bytes placed in the test profile before launch"
+  },
+  {
+   "id": "UJ-SET-001",
+   "title": "A new install follows the computer's look",
+   "held": "UJ-SET-001: other holds (1), e.g. step 0: runner: setting the computer to dark appearance"
+  },
+  {
+   "id": "UJ-SET-002",
+   "title": "Choose a look and keep it",
+   "held": "UJ-SET-002: other holds (4), e.g. step 2: not found in the UI: the control is in the Theme section; Settings opens on About and the flow has no step tha"
+  },
+  {
+   "id": "UJ-SET-004",
+   "title": "A retired font choice moves to its replacement",
+   "held": "UJ-SET-004: other holds (1), e.g. step 0: sample: app data holding a saved Sentient font choice from an earlier version"
+  },
+  {
+   "id": "UJ-SET-005",
+   "title": "Older settings carry over on first start",
+   "held": "UJ-SET-005: other holds (3), e.g. step 0: sample: an older-format settings.json in the app data folder with the Dark look and no settings-v2.json (the r"
+  },
+  {
+   "id": "UJ-SET-008",
+   "title": "Read the legal documents from About",
+   "held": "UJ-SET-008: other holds (2), e.g. step 2: runner: the link opens in the system browser"
+  },
+  {
+   "id": "UJ-SET-009",
+   "title": "Check for an update by hand",
+   "held": "UJ-SET-009: waits only for the window hold"
+  },
+  {
+   "id": "UJ-SET-010",
+   "title": "Check for updates with no network",
+   "held": "UJ-SET-010: other holds (2), e.g. step 0: runner: cutting the network"
+  },
+  {
+   "id": "UJ-SET-011",
+   "title": "Be told of updates at start",
+   "held": "UJ-SET-011: other holds (4), e.g. step 3: press has no text value"
+  },
+  {
+   "id": "UJ-SET-013",
+   "title": "Turn diagnostics off and have it stay off",
+   "held": "UJ-SET-013: other holds (3), e.g. step 2: not found in the UI: the control is in the Privacy section; Settings opens on About and the flow has no step t"
+  },
+  {
+   "id": "UJ-SET-014",
+   "title": "Send the log to support",
+   "held": "UJ-SET-014: other holds (2), e.g. step 2: runner: the mail program"
+  },
+  {
+   "id": "UJ-SET-016",
+   "title": "Make ViewRight the default on Mac",
+   "held": "UJ-SET-016: other holds (2), e.g. step 2: runner: changing and reading the signed-in user's file associations"
+  },
+  {
+   "id": "UJ-SET-017",
+   "title": "Make ViewRight the default on Windows",
+   "held": "UJ-SET-017: other holds (2), e.g. step 2: runner: a system Settings window"
+  },
+  {
+   "id": "UJ-SHELL-001",
+   "title": "First start asks for the privacy notice once",
+   "held": "UJ-SHELL-001: other holds (4), e.g. step 1: not found in the UI: markup of the first-run gate is not in the interface pack"
+  },
+  {
+   "id": "UJ-SHELL-002",
+   "title": "A file cannot be read past the first-run screen",
+   "held": "UJ-SHELL-002: other holds (2), e.g. step 1: runner: opening a file from the system (double-click in the file manager) while the app is closed"
+  },
+  {
+   "id": "UJ-SHELL-003",
+   "title": "Changed terms ask again",
+   "held": "UJ-SHELL-003: other holds (3), e.g. step 1: not found in the UI: markup of the first-run gate is not in the interface pack"
+  },
+  {
+   "id": "UJ-SHELL-009",
+   "title": "More tabs than are kept live",
+   "held": "UJ-SHELL-009: other holds (1), e.g. step 1: runner: the step names the tab only in its value; the binding's one target cannot pick it"
+  },
+  {
+   "id": "UJ-SHELL-010",
+   "title": "Write a new note",
+   "held": "UJ-SHELL-010: waits only for the window hold"
+  },
+  {
+   "id": "UJ-SHELL-011",
+   "title": "Open the command palette",
+   "held": "UJ-SHELL-011: waits only for the window hold"
+  },
+  {
+   "id": "UJ-SHELL-013",
+   "title": "Look up the keyboard shortcuts",
+   "held": "UJ-SHELL-013: waits only for the window hold"
+  },
+  {
+   "id": "UJ-SHELL-017",
+   "title": "The smallest window on Windows",
+   "held": "UJ-SHELL-017: other holds (3), e.g. step 1: runner: resizing the native window; only the page viewport can be set"
+  },
+  {
+   "id": "UJ-SHELL-018",
+   "title": "The smallest window on macOS",
+   "held": "UJ-SHELL-018: other holds (3), e.g. step 1: runner: resizing the native window; only the page viewport can be set"
+  },
+  {
+   "id": "UJ-SHELL-019",
+   "title": "Preview a tab by hovering",
+   "held": "UJ-SHELL-019: other holds (1), e.g. step 1: runner: resting the pointer on an element; a 'look' step performs nothing"
+  },
+  {
+   "id": "UJ-SHELL-022",
+   "title": "Find a word across open tabs",
+   "held": "UJ-SHELL-022: other holds (2), e.g. step 2: not found in the UI: a list of matches per document; the Find bar has only a match counter and an all-tabs sco"
+  },
+  {
+   "id": "UJ-SHELL-025",
+   "title": "Open a second file while the app runs",
+   "held": "UJ-SHELL-025: other holds (4), e.g. step 1: runner: opening a file from the system (double-click in the file manager) while the app is closed"
+  },
+  {
+   "id": "UJ-SHELL-026",
+   "title": "Start the app again with nothing",
+   "held": "UJ-SHELL-026: other holds (2), e.g. step 1: runner: which system window is in front cannot be read"
+  },
+  {
+   "id": "UJ-SHELL-027",
+   "title": "Drop supported and unsupported files together",
+   "held": "UJ-SHELL-027: other holds (1), e.g. step 1: runner: drag of files from another program"
+  },
+  {
+   "id": "UJ-SHELL-029",
+   "title": "Open copied text as a draft",
+   "held": "UJ-SHELL-029: other holds (1), e.g. step 1: runner: putting text or files on the system clipboard"
+  },
+  {
+   "id": "UJ-SHELL-030",
+   "title": "Open a copied web address",
+   "held": "UJ-SHELL-030: other holds (1), e.g. step 1: runner: putting text or files on the system clipboard"
+  },
+  {
+   "id": "UJ-SHELL-032",
+   "title": "Pasting into a field stays a normal paste",
+   "held": "UJ-SHELL-032: other holds (1), e.g. step 2: runner: putting text on the system clipboard"
+  },
+  {
+   "id": "UJ-SHELL-034",
+   "title": "A damaged database does not stop the app",
+   "held": "UJ-SHELL-034: other holds (1), e.g. step 0: runner: placing a damaged file in the app's data folder before start"
+  },
+  {
+   "id": "UJ-TEXT-002",
+   "title": "Read coloured, foldable code",
+   "held": "UJ-TEXT-002: waits only for the window hold"
+  },
+  {
+   "id": "UJ-TEXT-003",
+   "title": "See a CSV as a table",
+   "held": "UJ-TEXT-003: waits only for the window hold"
+  },
+  {
+   "id": "UJ-TEXT-004",
+   "title": "See JSON as a tree",
+   "held": "UJ-TEXT-004: waits only for the window hold"
+  },
+  {
+   "id": "UJ-TEXT-006",
+   "title": "Find with match case and whole word",
+   "held": "UJ-TEXT-006: other holds (3), e.g. step 0: runner: a type step cannot also turn on the Match case and Whole word toggles"
+  },
+  {
+   "id": "UJ-TEXT-007",
+   "title": "Replace one, then all",
+   "held": "UJ-TEXT-007: other holds (4), e.g. step 4: runner: a 'looks' outcome needs a person's eye"
+  },
+  {
+   "id": "UJ-TEXT-008",
+   "title": "An invalid regular expression is rejected",
+   "held": "UJ-TEXT-008: other holds (3), e.g. step 0: runner: a type step cannot also turn on the Regex toggle"
+  },
+  {
+   "id": "UJ-TEXT-009",
+   "title": "Wrap long lines and enlarge the text",
+   "held": "UJ-TEXT-009: other holds (6), e.g. step 3: runner: one click step cannot open the Menu and then pick View > Word wrap"
+  },
+  {
+   "id": "UJ-TEXT-011",
+   "title": "Paste a picture into HTML source",
+   "held": "UJ-TEXT-011: other holds (1), e.g. step 3: runner: put a picture on the system clipboard"
+  }
+ ],
+ "keep": [
+  {
+   "test": "qa/go/journeys/benchmark_test.go:153 TestBenchmarkManyTabsAndFormats",
+   "why": "speed and memory ceilings"
+  },
+  {
+   "test": "qa/go/journeys/large_folder_test.go:87 TestBenchmarkLargeFolder",
+   "why": "speed, memory, sidebar row cap"
+  },
+  {
+   "test": "qa/go/journeys/typing_benchmark_test.go:31 TestBenchmarkTyping",
+   "why": "typing latency"
+  },
+  {
+   "test": "qa/go/journeys/memory_soak_test.go:253 TestMemorySoakDoesNotLeakAcrossDocumentCycles",
+   "why": "memory leak (#62)"
+  },
+  {
+   "test": "qa/go/journeys/markdown_open_time_test.go:32 TestFirstOpenOfALargeMarkdownTabIsMeasuredAndBounded",
+   "why": "open time"
+  },
+  {
+   "test": "qa/go/journeys/markdown_find_paste_test.go:275 TestMarkdownNewlinePasteAndUndoInALargeDocument",
+   "why": "Enter latency budget"
+  },
+  {
+   "test": "qa/go/journeys/shell_test.go:279 TestShellStaysResponsiveAndDrivesSidebarAndTabs",
+   "why": "responsiveness on a large folder"
+  },
+  {
+   "test": "qa/go/journeys/docx_ink_test.go:148 TestWechatLikeDocxWithZeroPageSizePaintsInk",
+   "why": "#265 blank render"
+  },
+  {
+   "test": "qa/go/journeys/html_browse_test.go:123 TestHTMLInteractiveSubresourcesRenderWithoutFallback",
+   "why": "#220"
+  },
+  {
+   "test": "qa/go/journeys/html_preview_test.go:328 TestHTMLRelativeAssetsResolveInSafeFrame",
+   "why": "#220"
+  },
+  {
+   "test": "qa/go/journeys/html_browse_test.go:139 TestHTMLFindSpansDocumentSwitch",
+   "why": "#232"
+  },
+  {
+   "test": "qa/go/journeys/html_locked_parts_test.go:103 TestHTMLLockedContainerOpensAndKeepsItsLockedPart",
+   "why": "#72"
+  },
+  {
+   "test": "qa/go/journeys/html_locked_parts_test.go:144 TestHTMLTypedDraftSurvivesEditSource",
+   "why": "#365"
+  },
+  {
+   "test": "qa/go/journeys/html_preview_test.go:284 TestHTMLLocalLinkKeepsRichDraft",
+   "why": "#366"
+  },
+  {
+   "test": "qa/go/journeys/html_preview_test.go:356 TestHTMLDoubleClickEditsWhileScriptsRun",
+   "why": "a page with its own policy ignored the double-click"
+  },
+  {
+   "test": "qa/go/journeys/web_url_test.go:74 TestHTMLWebLinkDoesNotNavigateAppWindow",
+   "why": "#391"
+  },
+  {
+   "test": "qa/go/journeys/html_rich_undo_test.go:231 TestHTMLBlockDraftCopyStillCopies",
+   "why": "#347"
+  },
+  {
+   "test": "qa/go/journeys/html_undo_redo_test.go:136 TestHTMLBlockEditsUndoAndRedoReachTheFile",
+   "why": "#347"
+  },
+  {
+   "test": "qa/go/journeys/shell_files_test.go:104 TestRefusedTextSaveKeepsThePreviousFileAndTheEdit",
+   "why": "#246"
+  },
+  {
+   "test": "qa/go/journeys/image_save_focus_test.go:430 TestImageControlsShowAFocusRingByKeyboard",
+   "why": "#356"
+  },
+  {
+   "test": "qa/go/journeys/image_save_focus_test.go:445 TestImageToolPanelsShowAFocusRingByKeyboard",
+   "why": "#356"
+  },
+  {
+   "test": "qa/go/journeys/image_save_focus_test.go:465 TestImageBrightnessSaveAndReopen",
+   "why": "#228/#172"
+  },
+  {
+   "test": "qa/go/journeys/docx_find_save_test.go:191 TestDocxFindReplaceAndSaveOnThePagedSurface",
+   "why": "#231/#246"
+  },
+  {
+   "test": "qa/go/journeys/docx_find_save_test.go:270 TestDocxRegexFindOnThePagedSurface",
+   "why": "#91"
+  },
+  {
+   "test": "qa/go/journeys/docx_find_save_test.go:310 TestDocxCopyAsMarkdownReachesTheClipboard",
+   "why": "#114"
+  },
+  {
+   "test": "qa/go/journeys/markdown_find_paste_test.go:404 TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths",
+   "why": "overlap regression"
+  },
+  {
+   "test": "qa/go/journeys/title_bar_test.go:113 TestAFileOpensReadyToEdit",
+   "why": "files used to open read-only"
+  },
+  {
+   "test": "qa/go/journeys/title_bar_test.go:19 TestCaptionButtonsSitSideBySide",
+   "why": "crushed caption buttons"
+  },
+  {
+   "test": "qa/go/journeys/title_bar_test.go:55 TestCaptionButtonsStayReachableUnderADropdown",
+   "why": "dropdown covered caption buttons"
+  },
+  {
+   "test": "qa/go/journeys/title_bar_test.go:78 TestTabFileTypesArePainted",
+   "why": "WebKit painted empty file types"
+  },
+  {
+   "test": "qa/go/journeys/title_bar_test.go:122 TestManyTabsKeepTheirNames",
+   "why": "tabs shrank to the file type"
+  },
+  {
+   "test": "qa/go/journeys/drafts_toolbar_test.go:352 TestMarkdownBarKeepsOneRowWithTheRestInAMenu",
+   "why": "two-row bar"
+  },
+  {
+   "test": "qa/go/journeys/drafts_toolbar_test.go:397 TestBarButtonsStayPutWhileToolsComeAndGo",
+   "why": "a click landed on Quote and changed the document"
+  },
+  {
+   "test": "qa/go/journeys/drafts_toolbar_test.go:416 TestSourceBarKeepsOneRowAndShowsTheRestOnRequest",
+   "why": "three-row source bar"
+  },
+  {
+   "test": "qa/go/journeys/drafts_toolbar_test.go:434 TestBarIsCentredUnderAPage",
+   "why": "bar pushed right"
+  },
+  {
+   "test": "qa/go/journeys/drafts_toolbar_test.go:453 TestWordDoneSitsBesideTheTools",
+   "why": "Done on its own row"
+  },
+  {
+   "test": "qa/go/journeys/drafts_toolbar_test.go:314 TestToolbarPopoversOpenInTheViewportAndCloseWithEscape",
+   "why": "popovers stay inside the window"
+  },
+  {
+   "test": "qa/go/journeys/shell_recovery_test.go:36 TestPageRefusesEvalAndRemoteScripts",
+   "why": "page content security policy"
+  },
+  {
+   "test": "qa/go/journeys/private_profile_test.go:14 TestPrivateProfileNeverShowsTheOwnersFolders",
+   "why": "a QA run must not show the owner's files"
+  },
+  {
+   "test": "qa/go/journeys/harness_test.go:13 TestAConditionThatNeverComesTrueFailsTheJourney",
+   "why": "guards against waits that pass falsely"
+  }
+ ],
+ "design_gaps": [
+  {
+   "behaviour": "Drag a tab to reorder",
+   "tests": [
+    "qa/go/journeys/sidebar_tabs_test.go:248 TestDraggingATabReordersTheStrip"
+   ],
+   "checked": "no tab reorder line in docs/FEATURES.md or PRODUCT.md"
+  },
+  {
+   "behaviour": "Motion setting (reduced/full)",
+   "tests": [
+    "qa/go/journeys/reduced_motion_test.go:148 TestReducedMotionSettingAppliesAndPersists"
+   ],
+   "checked": "no product statement; only marketing files mention motion"
+  },
+  {
+   "behaviour": "Copy document button",
+   "tests": [
+    "qa/go/journeys/title_bar_test.go:40 TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard"
+   ],
+   "checked": "grep of docs found no statement"
+  },
+  {
+   "behaviour": "Markdown caret and scroll restored after relaunch",
+   "tests": [
+    "qa/go/journeys/markdown_caret_test.go:123 TestMarkdownCaretAndScrollRestoredAfterRelaunch"
+   ],
+   "checked": "PRODUCT.md:132 states tab session restore only"
+  },
+  {
+   "behaviour": "CJK typing, save, undo",
+   "tests": [
+    "qa/go/journeys/markdown_cjk_test.go:64 TestMarkdownCJKComposedTextSavesAndUndoes"
+   ],
+   "checked": "only the Word blank-render CJK note"
+  },
+  {
+   "behaviour": "Reading size, spacing, width and Follow Typography",
+   "tests": [
+    "qa/go/journeys/markdown_reading_test.go:202 TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile"
+   ],
+   "checked": "PRODUCT.md:151 states typography roles, not these settings"
+  },
+  {
+   "behaviour": "Refused save: error shown, edit kept, retry works",
+   "tests": [
+    "qa/go/journeys/shell_files_test.go:104 TestRefusedTextSaveKeepsThePreviousFileAndTheEdit"
+   ],
+   "checked": "PRODUCT.md:199 states atomic writes, not what the person sees"
+  },
+  {
+   "behaviour": "Copy as Markdown for Word and PDF",
+   "tests": [
+    "qa/go/journeys/docx_find_save_test.go:310 TestDocxCopyAsMarkdownReachesTheClipboard",
+    "qa/go/journeys/pdf_reading_test.go:259 TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard"
+   ],
+   "checked": "no statement found in FEATURES.md or PRODUCT.md"
+  },
+  {
+   "behaviour": "Files open ready to type",
+   "tests": [
+    "qa/go/journeys/title_bar_test.go:113 TestAFileOpensReadyToEdit"
+   ],
+   "checked": "docs/FEATURES.md:34 states the opposite"
+  },
+  {
+   "behaviour": "Picture controls show keyboard focus",
+   "tests": [
+    "qa/go/journeys/image_save_focus_test.go:430 TestImageControlsShowAFocusRingByKeyboard"
+   ],
+   "checked": "no statement found"
+  },
+  {
+   "behaviour": "Toolbar layout: one row, stable buttons, popovers inside the window, caption buttons reachable, tab names kept",
+   "tests": [
+    "qa/go/journeys/drafts_toolbar_test.go:397 TestBarButtonsStayPutWhileToolsComeAndGo",
+    "qa/go/journeys/title_bar_test.go:122 TestManyTabsKeepTheirNames",
+    "qa/go/journeys/title_bar_test.go:55 TestCaptionButtonsStayReachableUnderADropdown"
+   ],
+   "checked": "no statement found"
+  },
+  {
+   "behaviour": "Sidebar follows create and rename on disk",
+   "tests": [
+    "qa/go/journeys/shell_test.go:279 TestShellStaysResponsiveAndDrivesSidebarAndTabs"
+   ],
+   "checked": "docs/PARITY.md:74 names file watching as a platform item only"
+  }
+ ],
+ "journeys_assuming_open_for_reading": [
+  "UJ-DOCX-001",
+  "UJ-DOCX-002",
+  "UJ-DOCX-005",
+  "UJ-DOCX-006",
+  "UJ-DOCX-007",
+  "UJ-DOCX-009",
+  "UJ-DOCX-010",
+  "UJ-DOCX-011",
+  "UJ-DOCX-012",
+  "UJ-HTML-009",
+  "UJ-HTML-013",
+  "UJ-MD-001",
+  "UJ-MD-002",
+  "UJ-MD-003",
+  "UJ-MD-004",
+  "UJ-MD-005",
+  "UJ-MD-007",
+  "UJ-MD-010",
+  "UJ-MD-011",
+  "UJ-MD-013",
+  "UJ-MD-014",
+  "UJ-PDF-001",
+  "UJ-PDF-002",
+  "UJ-PDF-003",
+  "UJ-PDF-004",
+  "UJ-PDF-008",
+  "UJ-PDF-010",
+  "UJ-PDF-011",
+  "UJ-PDF-012",
+  "UJ-PDF-013",
+  "UJ-PDF-015",
+  "UJ-PDF-016",
+  "UJ-PDF-017",
+  "UJ-PDF-018",
+  "UJ-PDF-019",
+  "UJ-PDF-020",
+  "UJ-PDF-021",
+  "UJ-PDF-022",
+  "UJ-PDF-023",
+  "UJ-PDF-025",
+  "UJ-PDF-026",
+  "UJ-PDF-027",
+  "UJ-PDF-028",
+  "UJ-PDF-030",
+  "UJ-PDF-031",
+  "UJ-PDF-032",
+  "UJ-PDF-034",
+  "UJ-PDF-036",
+  "UJ-TEXT-001",
+  "UJ-TEXT-006",
+  "UJ-TEXT-007",
+  "UJ-TEXT-008",
+  "UJ-TEXT-009",
+  "UJ-TEXT-011"
+ ]
+}

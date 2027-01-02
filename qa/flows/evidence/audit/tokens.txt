@@ -1,0 +1,8 @@
+gent-a5d4cfd19881f2b4b.jsonl {'claude-sonnet-5-6': {'input_tokens': 70, 'cache_creation_input_tokens': 492994, 'cache_read_input_tokens': 6232982, 'output_tokens': 74652}}
+gent-a7bf336cb0861406f.jsonl {'claude-sonnet-5-6': {'input_tokens': 104, 'cache_creation_input_tokens': 433403, 'cache_read_input_tokens': 8278001, 'output_tokens': 88741}}
+gent-a7819b6a0ee50b632.jsonl {'claude-sonnet-5-6': {'input_tokens': 134, 'cache_creation_input_tokens': 379163, 'cache_read_input_tokens': 10530486, 'output_tokens': 89218}}
+gent-a418e8e8a78c818d3.jsonl {'claude-sonnet-5-6': {'input_tokens': 116, 'cache_creation_input_tokens': 344839, 'cache_read_input_tokens': 7830579, 'output_tokens': 72651}}
+gent-a7188999d8f1295dc.jsonl {'claude-sonnet-5-6': {'input_tokens': 30, 'cache_creation_input_tokens': 270218, 'cache_read_input_tokens': 1176409, 'output_tokens': 138772}}
+gent-aa203f238036db0db.jsonl {'claude-sonnet-5-6': {'input_tokens': 60, 'cache_creation_input_tokens': 333542, 'cache_read_input_tokens': 5721967, 'output_tokens': 40839}}
+gent-a1dba8062d9551eeb.jsonl {'claude-sonnet-5-6': {'input_tokens': 84, 'cache_creation_input_tokens': 191973, 'cache_read_input_tokens': 5475688, 'output_tokens': 43264}}
+4b70-a642-8d3e2054cf73.jsonl {'claude-opus-5-6': {'input_tokens': 218, 'cache_creation_input_tokens': 334234, 'cache_read_input_tokens': 43422679, 'output_tokens': 92706}}

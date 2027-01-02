@@ -1,0 +1,13 @@
+{
+  "journeys": [
+    {
+      "journey": "UJ-CLI-004",
+      "definition": "bd7df232f5c5a43daca721a96dc9e5568ded7020286b7c07b7e71ad7178f1e0a",
+      "result": "pass",
+      "verdict": "weak",
+      "passed_on": [
+        "refuse"
+      ]
+    }
+  ]
+}

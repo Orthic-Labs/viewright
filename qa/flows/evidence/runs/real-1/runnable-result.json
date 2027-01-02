@@ -1,0 +1,1140 @@
+{
+  "run_id": "RQCHYN3ZLXFIOJPOGMSCLMWBMK",
+  "host": {
+    "os": "10.0.26300",
+    "login_session": "desktop",
+    "over_ssh": false
+  },
+  "tree": "c98a92653828fd034e98271c3ea6df57fcbbddae",
+  "build_digest": "5e42942ce9a6bcc6368615758a34f689c9423d67ee683ce66ce17a18523b7a7c",
+  "test_digest": "7fb9f5b4a5342f641d03e8aefd8e4d7d212ae70b26fc8c1ce14b6c26ebbdd7b9",
+  "runner_sha256": "cdae13e95cdd2eef19bdabfb3dfd8e42b92f48dfac046e1ddefc61f790439452",
+  "toolchain": "go1.27.5",
+  "not_selected": [
+    {
+      "id": "TestDistractionFreeHidesAndRestoresChrome",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestDocxFindReplaceAndSaveOnThePagedSurface",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestDocxRegexFindOnThePagedSurface",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestDocxCopyAsMarkdownReachesTheClipboard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestWechatLikeDocxWithZeroPageSizePaintsInk",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestDirtyMarkdownTabAsksBeforeClosing",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestClosePromptSaveWritesTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestUnsavedTextEditIsRestoredAfterRelaunch",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestToolbarPopoversOpenInTheViewportAndCloseWithEscape",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownBarKeepsOneRowWithTheRestInAMenu",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestBarButtonsStayPutWhileToolsComeAndGo",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestBarIsCentredUnderAPage",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestSourceBarKeepsOneRowAndShowsTheRestOnRequest",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestWordDoneSitsBesideTheTools",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestRegexFindWorksInTheInteractiveHTMLPreview",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestFormatsOpenEditAndSaveInTheRealApp",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestAConditionThatNeverComesTrueFailsTheJourney",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLInteractiveSubresourcesRenderWithoutFallback",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLFindSpansDocumentSwitch",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLLockedContainerOpensAndKeepsItsLockedPart",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLTypedDraftSurvivesEditSource",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLModesRenderRunScriptsOnlyWhenInteractive",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLFindWorksInBothModes",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLLocalLinkOpensInApp",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLLocalLinkKeepsRichDraft",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLRelativeAssetsResolveInSafeFrame",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockInsertUndoRedoAndYRedoReachTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockMoveUndoRedoReachesTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockDeleteUndoRedoReachesTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockRestyleUndoRedoReachesTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockDraftCopyStillCopies",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLTableAddColumnKeepsTheRestOfTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLListInsertKeepsTheRestOfTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLImageReplaceChangesOnlyTheSrc",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLBlockEditsUndoAndRedoReachTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLDoubleClickEditsWhileScriptsRun",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageControlsShowAFocusRingByKeyboard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageToolPanelsShowAFocusRingByKeyboard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageBrightnessSaveAndReopen",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageDirtyCloseAsksBeforeDiscarding",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageViewerShowsThePNG",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageZoomControlsChangeThePaintedSize",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestImageRotateControlsTurnTheImage",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownCaretAndScrollRestoredAfterRelaunch",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownCJKComposedTextSavesAndUndoes",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestRegexFindWorksInMarkdownAndTXT",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownNewlinePasteAndUndoInALargeDocument",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownOutlineButtonClearOfToolbarAtNarrowWidths",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestCmdWActivatesTheMostRecentTab",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestFirstOpenOfALargeMarkdownTabIsMeasuredAndBounded",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownReadingSettingsApplyLivePersistAndNeverTouchTheFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownTableRowCommandsReachTheSavedFile",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMDXPreviewRendersExpressionAndComponent",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMDXFindStepsThroughMatches",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMDXSyntaxErrorShowsTheErrorCard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestBenchmarkManyTabsAndFormats",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestBenchmarkLargeFolder",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestBenchmarkTyping",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMemorySoakDoesNotLeakAcrossDocumentCycles",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFTextEditSavesThroughTheRealEngine",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFFindDoubleSpacePhraseHighlightsPageText",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFFindRegexMatchesAndLiteralDoesNot",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFOutlineEntriesNavigateToTheirPages",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFRotateTurnsThePageAndBack",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFLastPageIsRestoredAfterReopen",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFZoomAndResizeKeepCurrentPage",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFUndoAndRedoAfterZoomChanges",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPDFCopyAsMarkdownPutsPageTextOnTheClipboard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestReducedMotionSettingAppliesAndPersists",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestMarkdownSaveReopenPreservesExactBytes",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestRefusedTextSaveKeepsThePreviousFileAndTheEdit",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPageRefusesEvalAndRemoteScripts",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestShellStaysResponsiveAndDrivesSidebarAndTabs",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestSidebarListsFilesAndEachOpenAddsOneTab",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestPrivateProfileNeverShowsTheOwnersFolders",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestSwitchingTabsShowsTheRightDocumentWithoutStaleContent",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestDraggingATabReordersTheStrip",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestClosingTabsRemovesThemAndShowsTheNeighbour",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestHTMLWebLinkDoesNotNavigateAppWindow",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestCaptionButtonsSitSideBySide",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestTabFileTypesArePainted",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestCaptionButtonsStayReachableUnderADropdown",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestManyTabsKeepTheirNames",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestAFileOpensReadyToEdit",
+      "reason": "outside selection"
+    },
+    {
+      "id": "TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard",
+      "reason": "outside selection"
+    },
+    {
+      "id": "rules-folders",
+      "reason": "outside selection"
+    },
+    {
+      "id": "rules-documents",
+      "reason": "outside selection"
+    },
+    {
+      "id": "rules-host",
+      "reason": "outside selection"
+    },
+    {
+      "id": "rules-links",
+      "reason": "unsupported host"
+    },
+    {
+      "id": "rules-webview",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-cli-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-cli-002",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-cli-003",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-cli-005",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-cli-006",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-cli-007",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-cli-008",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-cli-009",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-cli-010",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-docx-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-docx-002",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-docx-005",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-docx-006",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-docx-007",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-docx-009",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-docx-010",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-docx-011",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-docx-012",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-003",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-005",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-007",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-008",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-010",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-011",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-013",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-014",
+      "reason": "unsupported host"
+    },
+    {
+      "id": "flow-uj-files-015",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-016",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-files-017",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-002",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-003",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-004",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-005",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-006",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-007",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-008",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-009",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-010",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-011",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-012",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-013",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-015",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-016",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-017",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-019",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-020",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-021",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-023",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-024",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-025",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-html-026",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-002",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-003",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-004",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-005",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-006",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-007",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-008",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-009",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-010",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-011",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-012",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-image-013",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-002",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-003",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-004",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-005",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-006",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-007",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-009",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-010",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-011",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-013",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-014",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-015",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-016",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-017",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-018",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-019",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-020",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-021",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-022",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-023",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-024",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-025",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-md-026",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-002",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-003",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-004",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-006",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-007",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-008",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-010",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-011",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-012",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-013",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-015",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-016",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-017",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-018",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-019",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-020",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-021",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-022",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-023",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-025",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-026",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-027",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-028",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-030",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-031",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-032",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-034",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-pdf-036",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-002",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-003",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-004",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-005",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-006",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-007",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-008",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-009",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-010",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-012",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-015",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-017",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-018",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-save-019",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-002",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-004",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-005",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-008",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-009",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-010",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-011",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-013",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-014",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-set-016",
+      "reason": "unsupported host"
+    },
+    {
+      "id": "flow-uj-set-017",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-002",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-003",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-004",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-005",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-007",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-009",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-010",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-011",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-013",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-014",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-017",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-018",
+      "reason": "unsupported host"
+    },
+    {
+      "id": "flow-uj-shell-019",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-022",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-023",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-025",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-026",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-027",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-029",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-030",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-031",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-032",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-shell-034",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-text-001",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-text-002",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-text-003",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-text-004",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-text-005",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-text-006",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-text-007",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-text-008",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-text-009",
+      "reason": "outside selection"
+    },
+    {
+      "id": "flow-uj-text-011",
+      "reason": "outside selection"
+    }
+  ],
+  "programs": [
+    {
+      "program": "qa-go/viewright-flows-terminal.exe",
+      "sha256": "93c98958b210a11fe8177a11921de4192a3c11ad0935a767391e4b1dc87acec8",
+      "tests": [
+        "TestUJ_CLI_004"
+      ],
+      "started_at": "2027-01-02T10:53:55.541599Z",
+      "duration_ms": 655,
+      "status": "passed"
+    }
+  ],
+  "schema": "rightkit.journeys.go/3",
+  "app": "viewright",
+  "platform": "windows",
+  "commit": "f441221bcc55d1d198734aee4dcb5f07a81574c0",
+  "manifest_sha256": "de60b76090b95c3524c47dd33107db0452a98d6c65ccd687c2af3c758de58a66",
+  "started_at": "2027-01-02T10:53:55.5291741Z",
+  "ended_at": "2027-01-02T10:53:56.2056005Z",
+  "verdict": "passed",
+  "journeys": [
+    {
+      "expected": "all named tests pass and the program closes cleanly",
+      "actual": "1 of 1 tests reported, outcome passed",
+      "surface": "engine",
+      "batch": "flows-terminal",
+      "reset": "read-only",
+      "id": "flow-uj-cli-004",
+      "status": "passed",
+      "program": "qa-go/viewright-flows-terminal.exe",
+      "program_sha256": "93c98958b210a11fe8177a11921de4192a3c11ad0935a767391e4b1dc87acec8",
+      "started_at": "2027-01-02T10:53:55.541599Z",
+      "duration_ms": 655,
+      "tests": [
+        {
+          "test": "TestUJ_CLI_004",
+          "status": "passed",
+          "duration_ms": 390,
+          "log": "program-001.log",
+          "log_sha256": "064c0ba94e4602043da39ed4b5635f6b49bc02824220851eb733ce6038e5ba30"
+        }
+      ],
+      "app_build": "not-checked"
+    }
+  ]
+}

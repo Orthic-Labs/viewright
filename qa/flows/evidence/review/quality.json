@@ -1,0 +1,1118 @@
+{
+ "reviewer": 2,
+ "source_identity": {
+  "reviewed": "c5a40b85",
+  "head_when_written": "f7c38f14",
+  "note": "HEAD moved during the review; later commits remove or move qa/go/flows generated files. Flows and bindings were read from the tree, generated files and hold.json from c5a40b85."
+ },
+ "headline": {
+  "current_journeys": 181,
+  "with_any_hold": 180,
+  "hold_free": 1,
+  "hold_entries": 658,
+  "window_hold_entries": 168
+ },
+ "flow_errors": [
+  {
+   "journey": "UJ-SAVE-001",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-SAVE-002",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-SAVE-004",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-SAVE-005",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-SAVE-006",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-SAVE-007",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-SAVE-008",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-SAVE-009",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-SAVE-012",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-SAVE-017",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-SAVE-018",
+   "step": 1,
+   "reason": "Opening a file cannot end in an editor: 'Files open for reading. One Edit button' (docs/FEATURES.md:34). The Edit press is missing, so the next typing step is impossible for a person."
+  },
+  {
+   "journey": "UJ-PDF-001",
+   "step": 2,
+   "reason": "Nobody goes to page 3: pressing 'Page thumbnails' does not move the visible page. 'visible page contains Page three' needs a click on the third thumbnail."
+  },
+  {
+   "journey": "UJ-PDF-002",
+   "step": 2,
+   "reason": "Nobody goes to page 3: pressing 'Page thumbnails' does not move the visible page. 'visible page contains Page three' needs a click on the third thumbnail."
+  },
+  {
+   "journey": "UJ-PDF-022",
+   "step": 2,
+   "reason": "Same: no step chooses a note, yet the visible page must be page three."
+  },
+  {
+   "journey": "UJ-PDF-012",
+   "step": 3,
+   "reason": "Expects the draft 'discard me' to be gone, but no step opens a text box or types it. Escape has no draft to discard (source PDF-EDITOR-NOW.md:116)."
+  },
+  {
+   "journey": "UJ-DOCX-012",
+   "step": 2,
+   "reason": "Expects the window not to contain 'zzz', but this journey never types it."
+  },
+  {
+   "journey": "UJ-PDF-010",
+   "step": 3,
+   "reason": "A page line is not editable after 'Edit PDF' alone: the person must choose the 'Edit PDF text' tool and click the line first."
+  },
+  {
+   "journey": "UJ-PDF-013",
+   "step": 3,
+   "reason": "A page line is not editable after 'Edit PDF' alone: the person must choose the 'Edit PDF text' tool and click the line first."
+  },
+  {
+   "journey": "UJ-PDF-015",
+   "step": 3,
+   "reason": "A page line is not editable after 'Edit PDF' alone: the person must choose the 'Edit PDF text' tool and click the line first."
+  },
+  {
+   "journey": "UJ-PDF-016",
+   "step": 3,
+   "reason": "A page line is not editable after 'Edit PDF' alone: the person must choose the 'Edit PDF text' tool and click the line first."
+  },
+  {
+   "journey": "UJ-PDF-017",
+   "step": 3,
+   "reason": "A page line is not editable after 'Edit PDF' alone: the person must choose the 'Edit PDF text' tool and click the line first."
+  },
+  {
+   "journey": "UJ-PDF-019",
+   "step": 3,
+   "reason": "A page line is not editable after 'Edit PDF' alone: the person must choose the 'Edit PDF text' tool and click the line first."
+  },
+  {
+   "journey": "UJ-PDF-027",
+   "step": 3,
+   "reason": "Drag to rearrange is not offered and no source requires it (FEATURES.md:182 says move, turn, delete, extract). The organiser has Up, Down, Turn, 'Save changes'."
+  },
+  {
+   "journey": "UJ-PDF-027",
+   "step": 2,
+   "reason": "The organiser is More tools then 'Pages', not one click."
+  },
+  {
+   "journey": "UJ-PDF-028",
+   "step": 2,
+   "reason": "The organiser is More tools then 'Pages', not one click."
+  },
+  {
+   "journey": "UJ-PDF-023",
+   "step": 3,
+   "reason": "The form list is behind More tools, 'Fill form'."
+  },
+  {
+   "journey": "UJ-PDF-025",
+   "step": 3,
+   "reason": "Signing is a dialog with a drawing pad and a place button, not a drag on the button."
+  },
+  {
+   "journey": "UJ-PDF-026",
+   "step": 3,
+   "reason": "Redaction is More tools, 'Black out', draw an area, confirm; not a drag on a button."
+  },
+  {
+   "journey": "UJ-PDF-036",
+   "step": 2,
+   "reason": "Print is an item in the document 'Menu' (DocActionBar.tsx:245,459); the step omits opening it."
+  },
+  {
+   "journey": "UJ-DOCX-010",
+   "step": 2,
+   "reason": "Print is an item in the document 'Menu' (DocActionBar.tsx:245,459); the step omits opening it."
+  },
+  {
+   "journey": "UJ-DOCX-010",
+   "step": 3,
+   "reason": "'Save as PDF…' is a document menu item (DocActionBar.tsx:253,468), not a button shown in the print dialog step."
+  },
+  {
+   "journey": "UJ-FILES-007",
+   "step": 1,
+   "reason": "A right-click only opens the row menu; 'Pin' must be chosen (ExplorerRowMenu.tsx:36-38). The outcome cannot follow."
+  },
+  {
+   "journey": "UJ-FILES-007",
+   "step": 3,
+   "reason": "Same: the 'Pin' choice is missing."
+  },
+  {
+   "journey": "UJ-FILES-008",
+   "step": 1,
+   "reason": "Same: 'Unpin' is never chosen."
+  },
+  {
+   "journey": "UJ-FILES-013",
+   "step": 1,
+   "reason": "Same: 'Reveal in File Explorer/Finder' is never chosen, so no file manager can open."
+  },
+  {
+   "journey": "UJ-FILES-014",
+   "step": 1,
+   "reason": "Same: 'Reveal in File Explorer/Finder' is never chosen, so no file manager can open."
+  },
+  {
+   "journey": "UJ-FILES-010",
+   "step": 1,
+   "reason": "The filter field appears only after 'Search documents' (SidebarExpandedPanel.tsx:129-187); that press is missing."
+  },
+  {
+   "journey": "UJ-FILES-011",
+   "step": 1,
+   "reason": "'Search in this folder' is a folder row's menu item, not a button; the right-click is missing."
+  },
+  {
+   "journey": "UJ-HTML-008",
+   "step": 1,
+   "reason": "A file cannot be opened straight into Safe: it opens Interactive and needs the 'scripts' switch (DocActionBar.tsx:698-733)."
+  },
+  {
+   "journey": "UJ-HTML-009",
+   "step": 1,
+   "reason": "A file cannot be opened straight into Safe: it opens Interactive and needs the 'scripts' switch (DocActionBar.tsx:698-733)."
+  },
+  {
+   "journey": "UJ-HTML-010",
+   "step": 1,
+   "reason": "A file cannot be opened straight into Safe: it opens Interactive and needs the 'scripts' switch (DocActionBar.tsx:698-733)."
+  },
+  {
+   "journey": "UJ-HTML-012",
+   "step": 1,
+   "reason": "A file cannot be opened straight into Safe: it opens Interactive and needs the 'scripts' switch (DocActionBar.tsx:698-733)."
+  },
+  {
+   "journey": "UJ-HTML-016",
+   "step": 2,
+   "reason": "One click step names two actions, 'outside, then notes'; also nothing proves the refused link was clicked."
+  },
+  {
+   "journey": "UJ-HTML-021",
+   "step": 2,
+   "reason": "F12 is the Windows shortcut; on macOS it is Cmd+Opt+I, and either works only with focus inside the preview (FEATURES.md:139). No step puts focus there. Platforms include macOS."
+  },
+  {
+   "journey": "UJ-HTML-026",
+   "step": 2,
+   "reason": "Types in Find without opening it; no source says the field is already shown for a rendered page."
+  },
+  {
+   "journey": "UJ-SHELL-004",
+   "step": 3,
+   "reason": "Ctrl+1 / Ctrl+Tab written with no macOS form although platforms include macOS; the connection sends Ctrl on a Mac for bare 'Ctrl+'."
+  },
+  {
+   "journey": "UJ-SHELL-005",
+   "step": 5,
+   "reason": "Same for Ctrl+W (and Ctrl+Shift+T at step 6)."
+  },
+  {
+   "journey": "UJ-HTML-009",
+   "step": 5,
+   "reason": "Same for Ctrl+S."
+  },
+  {
+   "journey": "UJ-HTML-012",
+   "step": 4,
+   "reason": "Same for Ctrl+V and Ctrl+S."
+  },
+  {
+   "journey": "UJ-IMAGE-007",
+   "step": 4,
+   "reason": "Same for Ctrl+Z."
+  },
+  {
+   "journey": "UJ-IMAGE-008",
+   "step": 3,
+   "reason": "Same for Ctrl+W."
+  },
+  {
+   "journey": "UJ-IMAGE-009",
+   "step": 4,
+   "reason": "Same for Ctrl+S."
+  },
+  {
+   "journey": "UJ-IMAGE-010",
+   "step": 3,
+   "reason": "Same for Ctrl+S."
+  },
+  {
+   "journey": "UJ-IMAGE-011",
+   "step": 2,
+   "reason": "Same for Ctrl+P."
+  },
+  {
+   "journey": "UJ-SET-002",
+   "step": 2,
+   "reason": "Settings opens on its first section (About); the step that chooses Theme/Privacy is missing."
+  },
+  {
+   "journey": "UJ-SET-013",
+   "step": 2,
+   "reason": "Settings opens on its first section (About); the step that chooses Theme/Privacy is missing."
+  },
+  {
+   "journey": "UJ-MD-003",
+   "step": 6,
+   "reason": "The Source button does not toggle back; return is 'Show live editor' (DocActionBar.tsx:665)."
+  },
+  {
+   "journey": "UJ-DOCX-001",
+   "step": 5,
+   "reason": "The 'save' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-DOCX-002",
+   "step": 5,
+   "reason": "The 'press-done' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-DOCX-005",
+   "step": 5,
+   "reason": "The 'save-ask' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-DOCX-006",
+   "step": 2,
+   "reason": "The 'open-find' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-DOCX-006",
+   "step": 3,
+   "reason": "The 'close-find' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-DOCX-006",
+   "step": 5,
+   "reason": "The 'open-replace' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-DOCX-007",
+   "step": 4,
+   "reason": "The 'undo-redo' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-DOCX-009",
+   "step": 4,
+   "reason": "The 'save' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-MD-018",
+   "step": 2,
+   "reason": "The 'side-by-side' action is a choose with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-003",
+   "step": 3,
+   "reason": "The 'leave-present' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-008",
+   "step": 2,
+   "reason": "The 'open-find' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-010",
+   "step": 4,
+   "reason": "The 'save' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-011",
+   "step": 4,
+   "reason": "The 'style-text' action is a choose with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-012",
+   "step": 3,
+   "reason": "The 'escape-draft' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-013",
+   "step": 4,
+   "reason": "The 'undo' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-019",
+   "step": 5,
+   "reason": "The 'save-refused' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-021",
+   "step": 4,
+   "reason": "The 'save' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-023",
+   "step": 4,
+   "reason": "The 'save' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-027",
+   "step": 4,
+   "reason": "The 'save-pages' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-PDF-030",
+   "step": 3,
+   "reason": "The 'open-find' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-SET-002",
+   "step": 2,
+   "reason": "The 'choose-dark' action is a choose with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-SET-002",
+   "step": 3,
+   "reason": "The 'close-settings' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-SET-011",
+   "step": 3,
+   "reason": "The 'close-settings' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  },
+  {
+   "journey": "UJ-SET-013",
+   "step": 3,
+   "reason": "The 'close-settings' action is a press with no key or choice, so neither a person's script nor the runner knows what to press."
+  }
+ ],
+ "cannot_fail": [
+  {
+   "journey": "UJ-IMAGE-002",
+   "step": 2,
+   "reason": "'next picture' binds to the same img as the opened picture ([data-vr-image-host] img); passes if ArrowRight does nothing and never checks p10 vs p1 (natural order)."
+  },
+  {
+   "journey": "UJ-IMAGE-002",
+   "step": 3,
+   "reason": "Same for 'previous picture'."
+  },
+  {
+   "journey": "UJ-IMAGE-003",
+   "step": 2,
+   "reason": "Same selector: an app that follows the link to out/secret.png, or does nothing, both pass. The containment goal is never checked."
+  },
+  {
+   "journey": "UJ-IMAGE-003",
+   "step": 3,
+   "reason": "Same."
+  },
+  {
+   "journey": "UJ-IMAGE-005",
+   "step": 5,
+   "reason": "'edited picture still open' is that same img."
+  },
+  {
+   "journey": "UJ-IMAGE-006",
+   "step": 3,
+   "reason": "Same; export size is never read (only file exists)."
+  },
+  {
+   "journey": "UJ-PDF-001",
+   "step": 3,
+   "reason": "'page drawn larger' is shown [data-page=1], true before Zoom."
+  },
+  {
+   "journey": "UJ-PDF-002",
+   "step": 3,
+   "reason": "Same; the reopen step therefore checks no zoom made here."
+  },
+  {
+   "journey": "UJ-PDF-006",
+   "step": 4,
+   "reason": "Same; 'no second password prompt' also holds if Zoom does nothing."
+  },
+  {
+   "journey": "UJ-PDF-001",
+   "step": 2,
+   "reason": "'visible page' binds to [aria-label=\"PDF pages\"], all pages: 'contains Page three' does not depend on which page is visible."
+  },
+  {
+   "journey": "UJ-PDF-002",
+   "step": 2,
+   "reason": "'visible page' binds to [aria-label=\"PDF pages\"], all pages: 'contains Page three' does not depend on which page is visible."
+  },
+  {
+   "journey": "UJ-PDF-022",
+   "step": 2,
+   "reason": "Same selector: choosing no note passes."
+  },
+  {
+   "journey": "UJ-PDF-012",
+   "step": 3,
+   "reason": "Both text checks hold if the app does nothing ('discard me' never typed)."
+  },
+  {
+   "journey": "UJ-DOCX-012",
+   "step": 2,
+   "reason": "'does not contain zzz' with nothing typed."
+  },
+  {
+   "journey": "UJ-SAVE-005",
+   "step": 4,
+   "reason": "Every outcome ('file is theirs', mark shown, editor shown) is positive and already true, so it returns at once: the 1 s autosave never gets time to fire. Passes with autosave off or broken."
+  },
+  {
+   "journey": "UJ-SAVE-002",
+   "step": 3,
+   "reason": "'file unchanged' is held only 1 s after the editor check, about the autosave delay itself; a late write is missed."
+  },
+  {
+   "journey": "UJ-DOCX-001",
+   "step": 5,
+   "reason": "'file exists letter.docx' was true before saving; only the dirty mark remains."
+  },
+  {
+   "journey": "UJ-DOCX-002",
+   "step": 4,
+   "reason": "New copy is checked only for existence and a tab: an unedited copy passes."
+  },
+  {
+   "journey": "UJ-DOCX-009",
+   "step": 4,
+   "reason": "Save checked only by the mark going away; the file is never read."
+  },
+  {
+   "journey": "UJ-PDF-021",
+   "step": 4,
+   "reason": "Save checked only by the mark going away; the file is never read."
+  },
+  {
+   "journey": "UJ-PDF-027",
+   "step": 4,
+   "reason": "Save checked only by the mark going away; the file is never read."
+  },
+  {
+   "journey": "UJ-PDF-025",
+   "step": 4,
+   "reason": "copy.pdf only has to exist; a copy without the signature passes."
+  },
+  {
+   "journey": "UJ-HTML-019",
+   "step": 3,
+   "reason": "Only 'the page's tab is selected': pause and resume are never observed."
+  },
+  {
+   "journey": "UJ-HTML-007",
+   "step": 2,
+   "reason": "'the page's answer to the click' does not show playback or seeking."
+  },
+  {
+   "journey": "UJ-SET-001",
+   "step": 1,
+   "reason": "Only 'window shown': a light window on a dark system passes."
+  },
+  {
+   "journey": "UJ-SET-004",
+   "step": 1,
+   "reason": "Only 'window shown': the retired font may stay."
+  },
+  {
+   "journey": "UJ-SET-002",
+   "step": 4,
+   "reason": "After relaunch only 'window shown': dark theme not persisted passes."
+  },
+  {
+   "journey": "UJ-SHELL-025",
+   "step": 2,
+   "reason": "'count window = 1' counts [data-vr-content-plane] inside one page; a second native window is invisible to it."
+  },
+  {
+   "journey": "UJ-SHELL-026",
+   "step": 1,
+   "reason": "Same count; a second window cannot be seen."
+  },
+  {
+   "journey": "UJ-SHELL-001",
+   "step": 4,
+   "reason": "'first-run not shown' would pass by construction: vr.Session.start accepts the terms on every start and restart (session.go:303-314,359-375). Must be disabled before a binding is added."
+  },
+  {
+   "journey": "UJ-IMAGE-013",
+   "step": 1,
+   "reason": "'message that names the size limit' binds to any 'Something went wrong' box; no text is read."
+  },
+  {
+   "journey": "UJ-IMAGE-010",
+   "step": 3,
+   "reason": "Same: any error passes 'says how large and what the limit is'."
+  },
+  {
+   "journey": "UJ-DOCX-001",
+   "step": 2,
+   "reason": "'does not contain zzz' and no dirty mark also hold if typing never reached the window (intended negative, no positive control in the step)."
+  },
+  {
+   "journey": "UJ-CLI-004",
+   "step": 1,
+   "reason": "Exit 2 only; see terminal."
+  },
+  {
+   "journey": "UJ-CLI-004",
+   "step": 4,
+   "reason": "Exit 2 for every command passes all four steps."
+  }
+ ],
+ "holds": {
+  "sample_size": 60,
+  "method": "every 658/60th entry after sorting by journey and step",
+  "verdicts": {
+   "true as stated": 38,
+   "window hold by owner: not verifiable from code, not checked": 15,
+   "doubtful": 2,
+   "wrong": 5
+  },
+  "wrong": [
+   {
+    "journey": "UJ-MD-003",
+    "step": 7,
+    "reason": "runner: read the caret position",
+    "what_would_do_it": "vr.Session.CaretIn exists (qa/go/vr/page.go:439)."
+   },
+   {
+    "journey": "UJ-PDF-004",
+    "step": 2,
+    "reason": "runner: the link leaves for the system browser or another program",
+    "what_would_do_it": "viewright-dev records external opens: command viewright.opened_externals, already used by qa/go/journeys/web_url_test.go:105."
+   },
+   {
+    "journey": "UJ-PDF-019",
+    "step": 5,
+    "reason": "runner: reading the text inside a saved PDF or Word file (the file check reads raw bytes, which are compressed)",
+    "what_would_do_it": "vr.PDFLines reads PDF text (qa/go/vr/pdf.go:25; used in pdf_edit_test.go); DOCX is a zip readable with archive/zip."
+   },
+   {
+    "journey": "UJ-SET-008",
+    "step": 2,
+    "reason": "runner: reading the system browser",
+    "what_would_do_it": "viewright-dev records external opens: command viewright.opened_externals, already used by qa/go/journeys/web_url_test.go:105."
+   },
+   {
+    "journey": "UJ-SHELL-003",
+    "step": 2,
+    "reason": "not found in the UI: the shared first-run gate component is not in the interface pack (AppRoot mounts it through Onboarding/LegalGate); looked for its accept button",
+    "what_would_do_it": "The harness already drives the gate: .rk-legal-gate, its radio, checkbox and __agree (qa/go/vr/session.go:359-375). The auto-accept must be switched off for these journeys."
+   }
+  ],
+  "doubtful": [
+   {
+    "journey": "UJ-HTML-020",
+    "step": 2,
+    "reason": "runner: force-quit a frozen app and start it again on the same profile",
+    "what_would_do_it": "right-ctl Session.Restart ends and restarts the app and the harness uses it to recover failed runs; whether it ends a frozen page was not run."
+   },
+   {
+    "journey": "UJ-PDF-001",
+    "step": 4,
+    "reason": "only a person's eye can judge: page \"the page\" looks: turned a quarter turn",
+    "what_would_do_it": "The page box aspect ratio (Match.Box) or PDFRotation after save can show a quarter turn without an eye."
+   }
+  ],
+  "wrong_found_outside_sample": [
+   {
+    "journey": "UJ-CLI-001 UJ-CLI-002",
+    "reason": "the start fact app = closed cannot be arranged",
+    "what_would_do_it": "A terminal journey starts no app and uses a private home; contract/--help/info need none. These two holds skip the whole journey (gate skips on any hold). Outside the 60."
+   },
+   {
+    "journey": "UJ-SHELL-029 UJ-SHELL-030 UJ-SHELL-032",
+    "reason": "putting text on the system clipboard / Ctrl+V uses the clipboard",
+    "what_would_do_it": "rightkit qa/go/clipboard Save/Write plus Session.ClipboardKey; old journeys do it (qa/go/journeys/clipboard_test.go:21-35). Text only, not files or pictures. Outside the 60."
+   }
+  ]
+ },
+ "ux_differences": [
+  {
+   "journey": "UJ-DOCX-006",
+   "step": 2,
+   "binding_reason": "not found in the UI: no element or attribute marks a Word find match that the source shows",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-DOCX-006",
+   "step": 5,
+   "binding_reason": "not found in the UI: the shortcut opens Find; Replace needs a further click on \"Replace\", which the flow step does not name",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-DOCX-007",
+   "step": 3,
+   "binding_reason": "not found in the UI: several toolbar operations (select, Bold, table, page break) in one step",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-DOCX-009",
+   "step": 3,
+   "binding_reason": "not found in the UI: clicking \"Bulleted list\" and typing two items are more than one step",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-DOCX-010",
+   "step": 2,
+   "binding_reason": "not found in the UI: no Print button; \"Print\" is an item in the document menu behind the \"Menu\" button",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-DOCX-010",
+   "step": 3,
+   "binding_reason": "not found in the UI: no button; \"Save as PDF…\" is an item in the document menu behind the \"Menu\" button",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-DOCX-011",
+   "step": 2,
+   "binding_reason": "not found in the UI: not one element: comments and changes are in review panels that have to be opened from the toolbar",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-FILES-010",
+   "step": 1,
+   "binding_reason": "not found in the UI: a filter field shown in the sidebar. 'Search documents…' appears only after the 'Search documents' button and gives a flat document list; the flow has no step for the button",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-FILES-011",
+   "step": 1,
+   "binding_reason": "not found in the UI: a button that searches a chosen folder. 'Search in this folder' is an item in a folder row's right-click menu; the header button 'Search text in this folder' searches the open document's folder and is off with no document open",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-HTML-001",
+   "step": 2,
+   "binding_reason": "not found in the UI: a selected Safe choice; one 'scripts' switch whose checked state means Interactive, so Safe reads as not checked",
+   "verdict": "confirmed in source; flow wrong about the route",
+   "evidence": "One 'scripts' switch, Interactive by default (DocActionBar.tsx:698-733). Both views exist."
+  },
+  {
+   "journey": "UJ-HTML-008",
+   "step": 1,
+   "binding_reason": "not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further press of the 'scripts' switch",
+   "verdict": "confirmed in source; flow wrong about the route",
+   "evidence": "One 'scripts' switch, Interactive by default (DocActionBar.tsx:698-733). Both views exist."
+  },
+  {
+   "journey": "UJ-HTML-009",
+   "step": 1,
+   "binding_reason": "not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further press of the 'scripts' switch",
+   "verdict": "confirmed in source; flow wrong about the route",
+   "evidence": "One 'scripts' switch, Interactive by default (DocActionBar.tsx:698-733). Both views exist."
+  },
+  {
+   "journey": "UJ-HTML-010",
+   "step": 1,
+   "binding_reason": "not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further press of the 'scripts' switch",
+   "verdict": "confirmed in source; flow wrong about the route",
+   "evidence": "One 'scripts' switch, Interactive by default (DocActionBar.tsx:698-733). Both views exist."
+  },
+  {
+   "journey": "UJ-HTML-012",
+   "step": 1,
+   "binding_reason": "not found in the UI: opening a file straight into Safe; a file opens with scripts on and Safe needs a further press of the 'scripts' switch",
+   "verdict": "confirmed in source; flow wrong about the route",
+   "evidence": "One 'scripts' switch, Interactive by default (DocActionBar.tsx:698-733). Both views exist."
+  },
+  {
+   "journey": "UJ-HTML-013",
+   "step": 2,
+   "binding_reason": "not found in the UI: a selected Safe choice; Safe is the unchecked state of the 'scripts' switch",
+   "verdict": "confirmed in source; flow wrong about the route",
+   "evidence": "One 'scripts' switch, Interactive by default (DocActionBar.tsx:698-733). Both views exist."
+  },
+  {
+   "journey": "UJ-HTML-026",
+   "step": 2,
+   "binding_reason": "not found in the UI: an element marking the found word; looked in the preview find code for a mark or highlight node",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-IMAGE-004",
+   "step": 2,
+   "binding_reason": "not found in the UI: location shown with the camera details; the info panel reads it only after a further press",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-IMAGE-005",
+   "step": 5,
+   "binding_reason": "not found in the UI: an export-to-new-file command in the image viewer",
+   "verdict": "confirmed: real difference",
+   "evidence": "Image viewer has only 'Export size' applied on save; no export command (paletteCommands exports Markdown only). FEATURES.md:224 lists export/save flows."
+  },
+  {
+   "journey": "UJ-IMAGE-005",
+   "step": 5,
+   "binding_reason": "not found in the UI: an export-to-new-file control; the viewer toolbar has 'Export size' (applied on save) and no export button",
+   "verdict": "confirmed: real difference",
+   "evidence": "Image viewer has only 'Export size' applied on save; no export command (paletteCommands exports Markdown only). FEATURES.md:224 lists export/save flows."
+  },
+  {
+   "journey": "UJ-MD-003",
+   "step": 6,
+   "binding_reason": "not found in the UI: Source does not toggle back; the return control is the separate 'Show live editor' button",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-010",
+   "step": 3,
+   "binding_reason": "not found in the UI: a line on the page is not an editable field: the \"Edit PDF text\" tool must be chosen and the line clicked before a text box exists; the flow has one step",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-011",
+   "step": 4,
+   "binding_reason": "not found in the UI: no font list identified on the PDF toolbar (looked in PdfToolbar: only \"Added text size\")",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-PDF-012",
+   "step": 3,
+   "binding_reason": "not found in the UI: needs choosing the text tool, clicking a line, typing and Escape; the flow has one step",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-PDF-013",
+   "step": 3,
+   "binding_reason": "not found in the UI: a line on the page is not an editable field: the \"Edit PDF text\" tool must be chosen and the line clicked before a text box exists; the flow has one step",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-015",
+   "step": 3,
+   "binding_reason": "not found in the UI: a line on the page is not an editable field until the \"Edit PDF text\" tool is chosen and the line clicked",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-015",
+   "step": 3,
+   "binding_reason": "not found in the UI: no Save button on the PDF toolbar or dock; saving is a menu item and the shortcut",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-016",
+   "step": 3,
+   "binding_reason": "not found in the UI: a line on the page is not an editable field until the \"Edit PDF text\" tool is chosen and the line clicked",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-017",
+   "step": 3,
+   "binding_reason": "not found in the UI: a line on the page is not an editable field until the \"Edit PDF text\" tool is chosen and the line clicked",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-019",
+   "step": 3,
+   "binding_reason": "not found in the UI: a line on the page is not an editable field: the \"Edit PDF text\" tool must be chosen and the line clicked before a text box exists; the flow has one step",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-021",
+   "step": 3,
+   "binding_reason": "not found in the UI: one click does not reach it: four separate tools and gestures on the page",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-PDF-022",
+   "step": 2,
+   "binding_reason": "not found in the UI: opening the panel and choosing a note are two clicks; the flow has one step",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-PDF-023",
+   "step": 3,
+   "binding_reason": "not found in the UI: one click does not reach it: the form list is behind More tools, \"Fill form\"",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-025",
+   "step": 3,
+   "binding_reason": "not found in the UI: signing is a dialog with a drawing pad and \"Place signature on page\", not a drag",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-026",
+   "step": 3,
+   "binding_reason": "not found in the UI: one click does not reach it: More tools, then \"Black out\", draw an area, \"Black out…\", then \"Save blacked-out copy…\" to a system save dialog",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-026",
+   "step": 3,
+   "binding_reason": "not found in the UI: no redaction button on the toolbar; it is the \"Black out\" item inside the More tools menu",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-027",
+   "step": 2,
+   "binding_reason": "not found in the UI: one click does not reach it: More tools, then \"Pages\"",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-027",
+   "step": 3,
+   "binding_reason": "not found in the UI: the page organiser has Up, Down, Turn and Delete buttons and \"Save changes\", no drag",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-028",
+   "step": 2,
+   "binding_reason": "not found in the UI: one click does not reach it: More tools, then \"Pages\"",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-028",
+   "step": 3,
+   "binding_reason": "not found in the UI: the control is the \"Save selected pages as a new PDF\" button, which has no attribute to select it by",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-PDF-031",
+   "step": 2,
+   "binding_reason": "not found in the UI: no progress element with a stable attribute; the Live Text button only changes its label while running",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-PDF-032",
+   "step": 2,
+   "binding_reason": "not found in the UI: one click does not reach it: More tools, \"Make searchable\", \"Save as searchable PDF\", then a system save dialog",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-032",
+   "step": 2,
+   "binding_reason": "not found in the UI: no button on the toolbar; it is the \"Make searchable\" item inside the More tools menu",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-PDF-036",
+   "step": 2,
+   "binding_reason": "not found in the UI: no Print button on the PDF toolbar; looked in PdfToolbar (Print is a document menu item and a palette command)",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-SAVE-012",
+   "step": 3,
+   "binding_reason": "not found in the UI: a message that the save switched to UTF-8; looked in the saver's toasts and errors and the encoding banner, which only says beforehand that it may switch",
+   "verdict": "confirmed: real product gap",
+   "evidence": "useDocumentSaver.js:531-547 stores the returned encoding and announces nothing; contract document-io-and-save.md:70 says the app says so. Only a prior banner exists."
+  },
+  {
+   "journey": "UJ-SET-002",
+   "step": 2,
+   "binding_reason": "not found in the UI: the control is in the Theme section; Settings opens on About and the flow has no step that chooses the section",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-SET-010",
+   "step": 2,
+   "binding_reason": "not found in the UI: the status sentence is one element for every answer; no selector exists only when it claims the version is current",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-SET-011",
+   "step": 4,
+   "binding_reason": "not found in the UI: no attribute identifies the update toast in the pack",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-SET-013",
+   "step": 2,
+   "binding_reason": "not found in the UI: the control is in the Privacy section; Settings opens on About and the flow has no step that chooses the section",
+   "verdict": "confirmed in source; flow step wrong, not a product defect",
+   "evidence": "The app has the control behind an extra step or in another form (checked DocActionBar.tsx, SidebarExpandedPanel.tsx, ExplorerRowMenu.tsx, SettingsPanel.tsx:210, PdfToolbar/PdfSidePanel/PdfPageOrganizer labels)."
+  },
+  {
+   "journey": "UJ-SET-013",
+   "step": 6,
+   "binding_reason": "not found in the UI: the off sentence is a plain paragraph with no attribute to tell it from other text",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-SET-016",
+   "step": 2,
+   "binding_reason": "not found in the UI: the \"opens every selected format\" text has no attribute to select it by",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-SHELL-001",
+   "step": 1,
+   "binding_reason": "not found in the UI: markup of the first-run gate is not in the interface pack",
+   "verdict": "refuted",
+   "evidence": "Gap in the interface pack only; harness selectors exist (qa/go/vr/session.go:359-375)."
+  },
+  {
+   "journey": "UJ-SHELL-001",
+   "step": 2,
+   "binding_reason": "not found in the UI: the shared first-run gate component is not in the interface pack (AppRoot mounts it through Onboarding/LegalGate); looked for its accept button",
+   "verdict": "refuted",
+   "evidence": "Gap in the interface pack only; harness selectors exist (qa/go/vr/session.go:359-375)."
+  },
+  {
+   "journey": "UJ-SHELL-001",
+   "step": 2,
+   "binding_reason": "not found in the UI: markup of the first-run gate is not in the interface pack",
+   "verdict": "refuted",
+   "evidence": "Gap in the interface pack only; harness selectors exist (qa/go/vr/session.go:359-375)."
+  },
+  {
+   "journey": "UJ-SHELL-001",
+   "step": 4,
+   "binding_reason": "not found in the UI: markup of the first-run gate is not in the interface pack",
+   "verdict": "refuted",
+   "evidence": "Gap in the interface pack only; harness selectors exist (qa/go/vr/session.go:359-375)."
+  },
+  {
+   "journey": "UJ-SHELL-002",
+   "step": 1,
+   "binding_reason": "not found in the UI: markup of the first-run gate is not in the interface pack",
+   "verdict": "refuted",
+   "evidence": "Gap in the interface pack only; harness selectors exist (qa/go/vr/session.go:359-375)."
+  },
+  {
+   "journey": "UJ-SHELL-003",
+   "step": 1,
+   "binding_reason": "not found in the UI: markup of the first-run gate is not in the interface pack",
+   "verdict": "refuted",
+   "evidence": "Gap in the interface pack only; harness selectors exist (qa/go/vr/session.go:359-375)."
+  },
+  {
+   "journey": "UJ-SHELL-003",
+   "step": 2,
+   "binding_reason": "not found in the UI: the shared first-run gate component is not in the interface pack (AppRoot mounts it through Onboarding/LegalGate); looked for its accept button",
+   "verdict": "refuted",
+   "evidence": "Gap in the interface pack only; harness selectors exist (qa/go/vr/session.go:359-375)."
+  },
+  {
+   "journey": "UJ-SHELL-003",
+   "step": 2,
+   "binding_reason": "not found in the UI: markup of the first-run gate is not in the interface pack",
+   "verdict": "refuted",
+   "evidence": "Gap in the interface pack only; harness selectors exist (qa/go/vr/session.go:359-375)."
+  },
+  {
+   "journey": "UJ-SHELL-022",
+   "step": 2,
+   "binding_reason": "not found in the UI: a list of matches per document; the Find bar has only a match counter and an all-tabs scope button",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  },
+  {
+   "journey": "UJ-SHELL-022",
+   "step": 2,
+   "binding_reason": "not found in the UI: a list of matches per document; the Find bar has only a match counter and an all-tabs scope button",
+   "verdict": "not checked",
+   "evidence": "Mostly a missing selectable attribute or a multi-gesture step; source not opened for this one."
+  }
+ ],
+ "terminal": [
+  {
+   "journey": "UJ-CLI-004",
+   "only_hold_free_journey_of_all_current": true,
+   "outcomes_follow_source": "Exit 2 follows docs/contracts/cli-contract.md:73, but that line also promises a stable 'code', which is never read. The quoted source does not say which code each case gives.",
+   "could_pass_prove_nothing": "Yes. A program that exits 2 for everything passes: no successful command as a control, no code/message check. 'file absent gone.md' and 'file unchanged a.txt' hold if nothing runs on the files."
+  }
+ ],
+ "terminal_held_notes": [
+  {
+   "journey": "UJ-CLI-001",
+   "note": "Substrings 'info' and 'open' are weak but exit 0 plus 'app.viewright' gives some proof. Wrongly held."
+  },
+  {
+   "journey": "UJ-CLI-002",
+   "note": "'md' is satisfied by the echoed name a.md and '9' by any digit 9 (date, path): format and size are not proven; use output field is. Wrongly held."
+  },
+  {
+   "journey": "UJ-CLI-009",
+   "note": "The runner executes the absolute UX_CLI path, so if unheld it would never test PATH; only exit code 0."
+  }
+ ],
+ "not_checked": [
+  "Nothing was run (no test, app or build).",
+  "The owner window hold and rightkit issue 4058.",
+  "structured/ sources and issue numbers beyond the quoted lines; quote lines were only machine-matched (374 quotes, 1 off by wording window: UJ-SHELL-028, not current).",
+  "pending and disputed entries were not reviewed.",
+  "ux_differences marked 'not checked'."
+ ]
+}

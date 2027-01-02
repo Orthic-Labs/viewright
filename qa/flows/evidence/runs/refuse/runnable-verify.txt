@@ -1,0 +1,15 @@
+{
+  "schema": "rightkit.journeys.go/3",
+  "run_id": "G7NWC7YPIPABMMC5K3SNL53VD3",
+  "app": "viewright",
+  "platform": "windows",
+  "commit": "f441221bcc55d1d198734aee4dcb5f07a81574c0",
+  "tree": "c98a92653828fd034e98271c3ea6df57fcbbddae",
+  "manifest_sha256": "de60b76090b95c3524c47dd33107db0452a98d6c65ccd687c2af3c758de58a66",
+  "passed": [
+    "flow-uj-cli-004"
+  ],
+  "app_build_not_checked": [
+    "flow-uj-cli-004"
+  ]
+}

@@ -1,0 +1,2 @@
+passed   flow-uj-cli-004  app build not checked
+passed   run on windows 10.0.26300, login session desktop

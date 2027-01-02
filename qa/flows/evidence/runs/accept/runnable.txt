@@ -1,0 +1,3 @@
+failed   program qa-go/viewright-flows-terminal.exe
+failed   flow-uj-cli-004  a test or its cleanup failed
+failed   run on windows 10.0.26300, login session desktop

@@ -1,0 +1,11 @@
+failed   program qa-go/viewright-flows-terminal.exe
+skipped  flow-uj-cli-001  a test or subtest skipped
+skipped  flow-uj-cli-002  a test or subtest skipped
+skipped  flow-uj-cli-003  a test or subtest skipped
+skipped  flow-uj-cli-005  a test or subtest skipped
+skipped  flow-uj-cli-006  a test or subtest skipped
+skipped  flow-uj-cli-007  a test or subtest skipped
+skipped  flow-uj-cli-008  a test or subtest skipped
+skipped  flow-uj-cli-009  a test or subtest skipped
+skipped  flow-uj-cli-010  a test or subtest skipped
+failed   run on windows 10.0.26300, login session desktop

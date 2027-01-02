@@ -1,0 +1,137 @@
+{
+ "a1": {
+  "tool_calls": 75,
+  "calls_naming_no_allowed_folder": [],
+  "paths_outside": {},
+  "tokens": {
+   "claude-sonnet-5-6": {
+    "input": 70,
+    "cache_write": 492994,
+    "cache_read": 6232982,
+    "output": 74652,
+    "requests": 35
+   }
+  },
+  "interface_named_before_binding_step": false
+ },
+ "a2": {
+  "tool_calls": 91,
+  "calls_naming_no_allowed_folder": [],
+  "paths_outside": {
+   "/n/\\u2603 caf\\u00e9 cr\\u00e9me//n/": 1,
+   "D:/scratch/vr-blind2\\nnode -e": 1
+  },
+  "tokens": {
+   "claude-sonnet-5-6": {
+    "input": 104,
+    "cache_write": 433403,
+    "cache_read": 8278001,
+    "output": 88741,
+    "requests": 50
+   }
+  },
+  "interface_named_before_binding_step": false
+ },
+ "a3": {
+  "tool_calls": 101,
+  "calls_naming_no_allowed_folder": [],
+  "paths_outside": {
+   "/s/S": 3
+  },
+  "tokens": {
+   "claude-sonnet-5-6": {
+    "input": 134,
+    "cache_write": 379163,
+    "cache_read": 10530486,
+    "output": 89218,
+    "requests": 65
+   }
+  },
+  "interface_named_before_binding_step": false
+ },
+ "a4": {
+  "tool_calls": 110,
+  "calls_naming_no_allowed_folder": [],
+  "paths_outside": {},
+  "tokens": {
+   "claude-sonnet-5-6": {
+    "input": 116,
+    "cache_write": 344839,
+    "cache_read": 7830579,
+    "output": 72651,
+    "requests": 58
+   }
+  },
+  "interface_named_before_binding_step": false
+ },
+ "tool": {
+  "tool_calls": 62,
+  "calls_naming_no_allowed_folder": [],
+  "paths_outside": {
+   "/x/text v0.14.0 // indirect\\nEOF\\ncat": 1,
+   "g:\\n\\t\\treturn value": 1,
+   "r:\\n\\t\\treturn value": 1,
+   "l:\\n\\t\\treturn value": 1,
+   "y:\\n\\t\\tname": 1,
+   "y:\\n\\t\\tout": 1,
+   "g:\\n\\t\\t\\t\\tout.list": 1,
+   "y:\\n\\t\\t\\t\\tname": 1,
+   "t:\\n\\t\\t\\t\\tp.add": 1,
+   "t:\\n\\t\\t\\t\\trefs": 1,
+   "s://flowkit.invalid/flow.schema.json\\": 1,
+   "y:\\n\\t\\t\\tif id": 1,
+   "y:\\n\\t\\t\\tfor _": 1,
+   "l:\\n\\t\\t\\t\\t\\tp.add": 1,
+   "t:\\n\\t\\t\\t\\tsame": 1,
+   "n:\\n\\t\\t\\treasons": 1,
+   "e:\\n\\t\\t\\treasons": 1,
+   "t:\\n\\t\\ts": 1,
+   "y:\\n\\t\\t\\tx1": 1,
+   "t:\\n\\t\\t\\tx1": 1,
+   "l:\\n\\t\\t\\tp.add": 1,
+   "n:\\n\\t\\t\\tp.add": 1,
+   "t:\\n\\t\\treturn v": 1,
+   "l:\\n\\t\\t\\t\\tfmt.Fprintf": 2,
+   "t:\\n\\t\\t\\t\\tadd": 1,
+   "k:\\n\\t\\t\\t\\tadd": 1,
+   "f:\\n\\t\\t\\tfmt.Fprintf": 1,
+   "t:\\n\\t\\t\\tb.WriteRune": 1,
+   "/n/n\\": 1,
+   "/n/npackage \\": 1,
+   "/n/nimport /\\": 1,
+   "/r/n\\": 1,
+   "y:\\n\\t\\t\\tnext": 1,
+   "y:\\n\\t\\t\\ti": 1,
+   "t:\\n\\t\\t\\treturn \\": 1,
+   "g:\\n\\t\\twords": 1,
+   "r:\\n\\t\\tok": 1,
+   "l:\\n\\t\\tok": 1,
+   "y:\\n\\t\\twords": 1,
+   "t:\\n\\t\\t\\tenv": 1,
+   "t:\\n\\t\\t\\tstop": 1,
+   "t:\\n\\t\\t\\t\\tstop": 1,
+   "o:\\n//\\n//\\tfunc openDoor": 1,
+   "/n/n": 1,
+   "/n/t/tfor _": 1,
+   "/t/tfor _": 1,
+   "/t/t//// Screen and action ids are unique within their area": 1,
+   "/n/t/tscreens": 1,
+   "/n/tAuthority    string": 1,
+   "/n/tstates": 1,
+   "/n/tif err": 1,
+   "/n/t/treturn err/n/t": 1,
+   "/n/tl": 1,
+   "/n/tArea       string": 1
+  },
+  "tokens": {
+   "claude-sonnet-5-6": {
+    "input": 30,
+    "cache_write": 270218,
+    "cache_read": 1176409,
+    "output": 138772,
+    "requests": 12
+   }
+  },
+  "interface_named_before_binding_step": false
+ }
+}

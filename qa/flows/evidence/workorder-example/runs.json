@@ -1,0 +1,12 @@
+{
+  "runs": [
+    {
+      "journey": "UJ-CLI-004",
+      "definition": "bd7df232f5c5a43daca721a96dc9e5568ded7020286b7c07b7e71ad7178f1e0a",
+      "binding": "6d14f8ca58c92ea852c6934f6eb4c5c782644d64d6930dfbeb129cc3e9ecd929",
+      "artifact": "8b325ebc596e1adbc2911000de0ab78735fd6f5d4c7c9e8ef26489861aea2b3c",
+      "result": "pass",
+      "runner": "cdae13e95cdd2eef19bdabfb3dfd8e42b92f48dfac046e1ddefc61f790439452"
+    }
+  ]
+}
