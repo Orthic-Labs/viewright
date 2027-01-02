@@ -621,7 +621,7 @@ func generate(flows, bindings, out, manifest string) error {
 		}
 		for _, j := range window {
 			name := testName(j.ID)
-			entry(&toTOML, name, j.Title, sorted(j.Platforms), "dev", "flows-window", "verified", "window", toml(name))
+			entry(&toTOML, "flow-"+strings.ToLower(j.ID), j.Title, sorted(j.Platforms), "dev", "flows-window", "verified", "window", toml(name))
 		}
 	}
 	for pkg, names := range map[string][]string{"window": {"window", "shared"}, "terminal": {"terminal", "shared"}} {
