@@ -1,0 +1,128 @@
+{
+ "A": {
+  "tool_calls": 53,
+  "calls_naming_no_allowed_folder": [],
+  "paths_outside": {
+   "/c/Users/adrds/AppData/Local/Programs/Pulse/Helpers/pulse.exe blueprint search \\": 1,
+   "/c/Users/adrds/AppData/Local/Programs/Pulse/Helpers/pulse.exe blueprint architecture 2": 1,
+   "/c/Users/adrds/AppData/Local/Programs/Pulse/Helpers/pulse.exe": 1,
+   "c:\\n    def __init__": 1,
+   "s:\\n                out.append": 1,
+   "/r/nbeta/r/n": 1,
+   "/r/n": 5,
+   "/r/ntwo/r/n": 1,
+   "p://www.w3.org/2000/svg\\": 4,
+   "/r/nc/r/n": 2,
+   "l:/n": 1,
+   "/n/nOpen a supported file without damaging it": 1,
+   "/n/nNote": 1,
+   "/r/n/x1a/n": 1,
+   "/n/nEdit any text-like file in a fast source editor that does not lose bytes": 1,
+   "C://Users//ada//notes.txt": 1,
+   "/n/nA local": 1,
+   "v:\\n                        src": 1
+  },
+  "tokens": {
+   "claude-sonnet-5-6": {
+    "input": 60,
+    "cache_write": 433947,
+    "cache_read": 4518385,
+    "output": 75523,
+    "requests": 29
+   }
+  },
+  "interface_named_before_binding_step": false
+ },
+ "B": {
+  "tool_calls": 100,
+  "calls_naming_no_allowed_folder": [],
+  "paths_outside": {
+   "/c/Users/adrds/AppData/Local/Programs/Pulse/Helpers/pulse.exe blueprint search \\": 2,
+   "/c/Users/adrds/AppData/Local/Programs/Pulse/Helpers/pulse.exe blueprint architecture 2": 1,
+   "s:\\n        assert r": 1,
+   "v:\\n                        st": 1,
+   "/n/n": 5,
+   "s:\\n        out.write": 1,
+   "Z://\\": 1,
+   "C://\\": 1,
+   "p://localhost": 3,
+   "s://example.com/\\": 2,
+   "s://viewright.cc/privacy/\\": 3,
+   "s://viewright.cc/legal/third-party/\\": 2,
+   "s://github.com/Orthic-Labs/viewright/releases/latest/download/latest.json\\": 1,
+   "s://github.com\\": 1,
+   "s://github.com/Orthic-Labs/viewright/releases/latest\\": 1,
+   "s://viewright.cc\\": 3,
+   "s://evil.example\\": 1,
+   "s://viewright/.cc/privacy/\\": 1,
+   "s://github/.com": 1
+  },
+  "tokens": {
+   "claude-sonnet-5-6": {
+    "input": 60,
+    "cache_write": 391305,
+    "cache_read": 6691109,
+    "output": 127251,
+    "requests": 29
+   }
+  },
+  "interface_named_before_binding_step": false
+ },
+ "C": {
+  "tool_calls": 54,
+  "calls_naming_no_allowed_folder": [],
+  "paths_outside": {
+   "/c/Users/adrds/AppData/Local/Programs/Pulse/Helpers/pulse.exe": 1
+  },
+  "tokens": {
+   "claude-sonnet-5-6": {
+    "input": 44,
+    "cache_write": 424344,
+    "cache_read": 2932240,
+    "output": 82424,
+    "requests": 21
+   }
+  },
+  "interface_named_before_binding_step": false
+ },
+ "D": {
+  "tool_calls": 60,
+  "calls_naming_no_allowed_folder": [],
+  "paths_outside": {
+   "/c/Users/adrds/AppData/Local/Programs/Pulse/Helpers/pulse.exe blueprint search \\": 2,
+   "r:\\n        if q": 3,
+   "/b/": 1
+  },
+  "tokens": {
+   "claude-sonnet-5-6": {
+    "input": 62,
+    "cache_write": 489794,
+    "cache_read": 5258984,
+    "output": 79928,
+    "requests": 30
+   }
+  },
+  "interface_named_before_binding_step": false
+ },
+ "T": {
+  "tool_calls": 59,
+  "calls_naming_no_allowed_folder": [],
+  "paths_outside": {
+   "y:\\n\\t\\tfor _": 1,
+   "y:\\n\\t\\tif x": 1,
+   "/n/n": 1,
+   "s:\\n        out +": 1,
+   "s://x.invalid/": 1
+  },
+  "tokens": {
+   "claude-sonnet-5-6": {
+    "input": 22,
+    "cache_write": 244671,
+    "cache_read": 552742,
+    "output": 94534,
+    "requests": 11
+   }
+  },
+  "interface_named_before_binding_step": false
+ }
+}
