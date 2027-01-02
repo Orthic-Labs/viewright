@@ -49,9 +49,9 @@ type step struct {
 }
 
 type target struct {
-	role, name, in  string
-	selector, match string
-	nth             int
+	role, name, in         string
+	selector, frame, match string
+	nth                    int
 }
 
 type outcome struct {

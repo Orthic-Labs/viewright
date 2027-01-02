@@ -19,6 +19,7 @@ var runtimeFiles embed.FS
 
 type TargetBinding struct {
 	Selector string `json:"selector,omitempty"`
+	Frame    string `json:"frame,omitempty"` // the selector of the frame that holds the element
 	Text     string `json:"text,omitempty"`
 	Nth      int    `json:"nth,omitempty"`
 	Hold     string `json:"hold,omitempty"`
@@ -82,7 +83,7 @@ func loadBindings(dir string, a *Area) (Bindings, error) {
 		switch flow := targets[key]; {
 		case flow == nil:
 			p.add("%s: no target %q in the flows", where, key)
-		case t.Hold != "" && t.Selector == "" && t.Text == "" && t.Nth == 0:
+		case t.Hold != "" && t.Selector == "" && t.Frame == "" && t.Text == "" && t.Nth == 0:
 		case t.Hold != "" || t.Selector == "":
 			p.add("%s: target %q needs either a selector or only a hold", where, key)
 		case t.Text != "exact" && t.Text != "contains" && t.Text != "none":
@@ -263,8 +264,8 @@ func goTarget(b *strings.Builder, name string, t *Target, bound Bindings) {
 		return
 	}
 	tb := bound.Targets[t.key()]
-	fmt.Fprintf(b, "%s: &target{role: %q, name: %q, in: %q, selector: %q, match: %q, nth: %d},\n",
-		name, t.Role, t.Name, t.In, tb.Selector, tb.Text, tb.Nth)
+	fmt.Fprintf(b, "%s: &target{role: %q, name: %q, in: %q, selector: %q, frame: %q, match: %q, nth: %d},\n",
+		name, t.Role, t.Name, t.In, tb.Selector, tb.Frame, tb.Text, tb.Nth)
 }
 
 // applied is the part of the bindings that bears on one journey; its digest is the binding digest.

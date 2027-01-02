@@ -22,8 +22,8 @@ import (
 
 // spot is the element at this index among those the selector matches, counted from 0.
 type spot struct {
-	selector string
-	index    int
+	selector, frame string
+	index           int
 }
 
 // element is the state of one matching element. name is its accessible name or label.
@@ -56,9 +56,9 @@ type door interface {
 	scroll(on *spot, how string) error
 	resize(size string) error
 	run(args []string) (answer, error)
-	// read lists every element the CSS selector matches, in document order. None is not an
-	// error; a selector that cannot be read is.
-	read(selector string) ([]element, error)
+	// read lists every element the CSS selector matches, in document order, in the page or in the
+	// frame that frame names. None is not an error; a selector that cannot be read is.
+	read(selector, frame string) ([]element, error)
 	picture(name string) error
 }
 
@@ -106,12 +106,12 @@ func find(d door, t *target) (spot, error) {
 	}
 	deadline := time.Now().Add(patience)
 	for {
-		all, err := d.read(t.selector)
+		all, err := d.read(t.selector, t.frame)
 		if err != nil {
 			return spot{}, err
 		}
 		if i := pick(all, matches(all, t), t.nth); i >= 0 && all[i].visible {
-			return spot{t.selector, i}, nil
+			return spot{t.selector, t.frame, i}, nil
 		}
 		if time.Now().After(deadline) {
 			return spot{}, fmt.Errorf("no visible %s %q", t.role, t.name)
@@ -124,7 +124,7 @@ func checkScreen(d door, o outcome) (seen, bool, error) {
 	if o.target == nil {
 		return seen{Type: "absent", Note: "the outcome has no target"}, false, nil
 	}
-	all, err := d.read(o.target.selector)
+	all, err := d.read(o.target.selector, o.target.frame)
 	if err != nil {
 		return absent, false, err
 	}

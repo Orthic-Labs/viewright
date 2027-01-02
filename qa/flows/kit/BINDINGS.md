@@ -28,3 +28,8 @@ and so are keys that match nothing in the flows, a key given twice (case ignored
 
 Take care with `not shown`: a selector that matches nothing makes it true. Use a selector that you
 have seen match when the thing is there.
+
+## Elements inside a frame
+
+Add `"frame": "css"` beside `selector`: the selector of the frame in the page (such as an HTML or MDX preview). `selector`, `text` & `nth` are then
+read inside that frame. The runner can read, click & type there. It reports no keyboard focus inside a frame, so `focused` stays a hold.
