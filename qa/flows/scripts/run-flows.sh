@@ -34,12 +34,20 @@ fi
 export UX_CLI UX_CLI_SHA256 UX_ATTEMPT=$ATTEMPT UX_EVIDENCE=$OUT/evidence.jsonl
 RUNNER=$(ls -t "$HOME_DIR"/artifacts/*/qa-journeys.exe | head -1)
 RECORDS="--stored $OUT/stored-qa-go.json --stored $OUT/stored-viewright-cli.json"
-"$RUNNER" run --root . --commit "$COMMIT" $RECORDS --out "$OUT/run" $(python -c "
-import re
-print(' '.join('--id ' + i for i in re.findall(r'id = \"(flow-terminal-[a-z-]+)\"', open('journeys.toml', encoding='utf8').read())))" | tr -d '\r') > "$OUT/run.txt" 2>&1
-echo "run exit $?"
-"$RUNNER" verify "$OUT/run/result.json" --root . $RECORDS > "$OUT/verify.txt" 2>&1
-echo "verify exit $?"
+# The runnable journeys go first & alone: the runner gives no verified pass to a run in which anything skipped.
+ids() {
+  python -c "
+import json, re, sys
+held = {h['journey'].lower() for h in json.load(open('qa/go/flows/hold.json', encoding='utf8'))}
+all = re.findall(r'id = \"flow-(uj-cli-[0-9]+)\"', open('journeys.toml', encoding='utf8').read())
+print(' '.join('--id flow-' + i for i in all if (i in held) == (sys.argv[1] == 'held')))" "$1" | tr -d '\r'
+}
+for part in runnable held; do
+  "$RUNNER" run --root . --commit "$COMMIT" $RECORDS --out "$OUT/$part" $(ids $part) > "$OUT/$part.txt" 2>&1
+  echo "$part: run exit $?"
+  "$RUNNER" verify "$OUT/$part/result.json" --root . $RECORDS > "$OUT/$part-verify.txt" 2>&1
+  echo "$part: verify exit $?"
+done
 python -c "
 import json, sys
 for l in open(sys.argv[1], encoding='utf8'):

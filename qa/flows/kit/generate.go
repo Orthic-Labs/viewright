@@ -574,8 +574,7 @@ func generate(flows, bindings, out, manifest string) error {
 	var toTOML strings.Builder
 	for _, a := range areas {
 		code := map[[2]string]string{}    // package & system -> functions
-		terminal := map[string][]string{} // platforms -> test names
-		var window []Journey
+		var window, terminal []Journey
 		journeys := slices.Clone(a.Journeys)
 		slices.SortFunc(journeys, func(x, y Journey) int { return strings.Compare(x.ID, y.ID) })
 		for _, j := range journeys {
@@ -602,8 +601,7 @@ func generate(flows, bindings, out, manifest string) error {
 			pkg := "window"
 			if isTerminal {
 				pkg = "terminal"
-				key := strings.Join(sorted(j.Platforms), ",")
-				terminal[key] = append(terminal[key], testName(j.ID))
+				terminal = append(terminal, j)
 			} else {
 				window = append(window, j)
 			}
@@ -618,21 +616,8 @@ func generate(flows, bindings, out, manifest string) error {
 			}
 			output[pkg+"/"+strings.ToLower(a.Area)+"_journeys"+at[1]+"_test.go"] = formatted
 		}
-		var sets []string
-		for k := range terminal {
-			sets = append(sets, k)
-		}
-		slices.Sort(sets)
-		for _, k := range sets {
-			id := "flow-terminal-" + strings.ToLower(a.Area)
-			if len(sets) > 1 {
-				id += "-" + strings.ReplaceAll(k, ",", "-")
-			}
-			list := "[\n"
-			for _, name := range terminal[k] {
-				list += "  " + toml(name) + ",\n"
-			}
-			entry(&toTOML, id, "User flows, terminal: "+a.Title, strings.Split(k, ","), "engine", "flows-terminal", "read-only", "terminal", list+"]")
+		for _, j := range terminal {
+			entry(&toTOML, "flow-"+strings.ToLower(j.ID), j.Title, sorted(j.Platforms), "engine", "flows-terminal", "read-only", "terminal", toml(testName(j.ID)))
 		}
 		for _, j := range window {
 			name := testName(j.ID)
