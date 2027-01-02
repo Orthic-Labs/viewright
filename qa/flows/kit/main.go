@@ -40,12 +40,12 @@ func main() {
 
 var commands = map[string][]string{
 	"check":    {"schema", "input", "flows"},
-	"index":    {"flows", "out"},
+	"index":    {"flows", "input", "out"},
 	"link":     {"links", "workorders", "out"},
 	"affected": {"links", "evidence", "pins", "out"},
 	"html":     {"flows", "out"},
 	"generate": {"flows", "bindings", "out", "manifest"},
-	"repeat":   {"flows", "bindings", "work"},
+	"repeat":   {"flows", "input", "bindings", "work"},
 	"controls": {"real", "refuse", "accept", "out"},
 	"levels":   {"links", "hold", "real", "repeat", "controls", "out"},
 }
@@ -81,7 +81,7 @@ func run(args []string) error {
 	case "check":
 		return check(v("schema"), v("input"), v("flows"))
 	case "index":
-		return indexFile(v("flows"), v("out"))
+		return indexFile(v("flows"), v("input"), v("out"))
 	case "link":
 		return linkFile(v("links"), v("workorders"), v("out"))
 	case "affected":
@@ -95,7 +95,7 @@ func run(args []string) error {
 	case "levels":
 		return levelsFile(v("links"), v("hold"), v("real"), v("repeat"), v("controls"), v("out"))
 	}
-	return repeat(v("flows"), v("bindings"), v("work"))
+	return repeat(v("flows"), v("input"), v("bindings"), v("work"))
 }
 
 func encode(v any, indent string) ([]byte, error) {
@@ -128,7 +128,7 @@ func sum(data []byte) string {
 }
 
 // repeat builds everything twice and compares every file.
-func repeat(flows, bindings, work string) error {
+func repeat(flows, input, bindings, work string) error {
 	if err := os.MkdirAll(work, 0o755); err != nil {
 		return err
 	}
@@ -138,7 +138,7 @@ func repeat(flows, bindings, work string) error {
 		if err != nil {
 			return err
 		}
-		if err := indexFile(flows, filepath.Join(dir, "links.json")); err != nil {
+		if err := indexFile(flows, input, filepath.Join(dir, "links.json")); err != nil {
 			return err
 		}
 		if err := htmlFile(flows, filepath.Join(dir, "flows.html")); err != nil {

@@ -253,7 +253,7 @@ func localName(name string) bool {
 }
 
 func checkGraph(areas []*Area, p *problems) {
-	screens, actions, journeys := map[string]string{}, map[string]string{}, map[string]string{}
+	journeys := map[string]string{}
 	unique := func(seen map[string]string, kind, id, area string) {
 		if other, ok := seen[id]; ok {
 			p.add("%s: %s id %q is already used in %s", area, kind, id, other)
@@ -262,6 +262,8 @@ func checkGraph(areas []*Area, p *problems) {
 		seen[id] = area
 	}
 	for _, a := range areas {
+		// Screen and action ids are unique within their area; journey ids across all.
+		screens, actions := map[string]string{}, map[string]string{}
 		for _, s := range a.Screens {
 			unique(screens, "screen", s.ID, a.Area)
 		}

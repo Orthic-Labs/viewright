@@ -31,7 +31,7 @@ func TestGoodFlows(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(holds)) != "[]" {
 		t.Errorf("holds: %s %v", holds, err)
 	}
-	if err := repeat(good, "testdata/good/bindings", t.TempDir()); err != nil {
+	if err := repeat(good, input, "testdata/good/bindings", t.TempDir()); err != nil {
 		t.Error(err)
 	}
 }
@@ -75,6 +75,39 @@ func TestNoReuseWithoutPins(t *testing.T) {
 	plan := affected(l, []Run{{Journey: "UJ-DEMO-001", Definition: "d", Result: "pass"}}, Pins{})
 	if len(plan.Reuse) != 0 || len(plan.Run) != 1 {
 		t.Fatalf("%+v", plan)
+	}
+}
+
+func TestIDsAreScopedByArea(t *testing.T) {
+	area := func(name string) *Area {
+		return &Area{Area: name, Screens: []Screen{{ID: "home"}},
+			Actions: []Action{{ID: "go", From: "home", To: "home", Do: "look"}},
+			Journeys: []Journey{{ID: "UJ-" + name + "-001", State: "pending", Start: Start{Screen: "home"},
+				Path: []Step{{Action: "go", Outcomes: []Outcome{{See: "file absent", File: "x"}}}}}}}
+	}
+	var p problems
+	checkGraph([]*Area{area("ONE"), area("TWO")}, &p)
+	if p.err() != nil {
+		t.Error(p.err())
+	}
+	twice := area("ONE")
+	twice.Screens = append(twice.Screens, twice.Screens[0])
+	checkGraph([]*Area{twice}, &p)
+	if p.err() == nil {
+		t.Error("a screen id given twice in one area passed")
+	}
+}
+
+func TestAuthority(t *testing.T) {
+	states := map[string]string{"VR-DEMO-001": "current"}
+	for want, j := range map[string]Journey{
+		"decision":    {Requirements: []string{"VR-DEMO-001"}, Sources: []Source{{Kind: "decision"}}},
+		"requirement": {Requirements: []string{"VR-DEMO-001"}, Sources: []Source{{Kind: "doc"}}},
+		"documents":   {Sources: []Source{{Kind: "contract"}}},
+	} {
+		if got := authority(j, states); got != want {
+			t.Errorf("want %s, got %s", want, got)
+		}
 	}
 }
 

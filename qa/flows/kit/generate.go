@@ -239,6 +239,7 @@ func goTarget(b *strings.Builder, name string, t *Target, bound Bindings) {
 
 // applied is the part of the bindings that bears on one journey; its digest is the binding digest.
 type applied struct {
+	Area       string                   `json:"area"`
 	Targets    map[string]TargetBinding `json:"targets"`
 	Holds      map[string]string        `json:"holds"`
 	WindowHold string                   `json:"window_hold"`
@@ -255,7 +256,7 @@ func emit(a *Area, j Journey, b Bindings, terminal bool) (string, []hold, Digest
 	if err != nil {
 		return "", nil, Digests{}, err
 	}
-	used := applied{Targets: map[string]TargetBinding{}, Holds: map[string]string{}}
+	used := applied{Area: a.Area, Targets: map[string]TargetBinding{}, Holds: map[string]string{}}
 	var holds []hold
 	add := func(step int, reason string) {
 		if reason != "" {
@@ -264,7 +265,7 @@ func emit(a *Area, j Journey, b Bindings, terminal bool) (string, []hold, Digest
 	}
 	bound := func(step int, key string, m map[string]Held) {
 		if h, ok := m[key]; ok {
-			used.Holds[key] = h.Hold
+			used.Holds[a.Area+"/"+key] = h.Hold
 			add(step, h.Hold)
 		}
 	}
@@ -276,7 +277,7 @@ func emit(a *Area, j Journey, b Bindings, terminal bool) (string, []hold, Digest
 	var s strings.Builder
 	fields(&s, "id", j.ID, "title", j.Title, "definition", def)
 	fmt.Fprintf(&s, "platforms: []string{%s},\n", quoted(sorted(j.Platforms)))
-	fmt.Fprintf(&s, "start: start{\nscreen: %q,\n", j.Start.Screen)
+	fmt.Fprintf(&s, "start: start{\nscreen: %q,\n", a.Area+"/"+j.Start.Screen)
 	if len(j.Start.Files) > 0 {
 		s.WriteString("files: []startFile{\n")
 		for _, f := range j.Start.Files {
@@ -329,7 +330,7 @@ func emit(a *Area, j Journey, b Bindings, terminal bool) (string, []hold, Digest
 		v, why := stepValue(a, x, st, terminal)
 		add(n, why)
 		s.WriteString("{\n")
-		fields(&s, "action", x.ID, "do", x.Do, "says", x.Says, "file", st.File, "picture", st.Picture)
+		fields(&s, "action", a.Area+"/"+x.ID, "do", x.Do, "says", x.Says, "file", st.File, "picture", st.Picture)
 		if v.kind != "" {
 			fmt.Fprintf(&s, "value: %s,\n", goValue(v))
 		}

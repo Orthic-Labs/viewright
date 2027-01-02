@@ -9,105 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/santhosh-tekuri/jsonschema/v6"
 )
-
-// pattern adds leading negative look-aheads ("^(?!a)(?!b)rest") to Go's regexp; the schema uses them.
-type pattern struct {
-	source string
-	not    []*regexp.Regexp
-	rest   *regexp.Regexp
-}
-
-func (p *pattern) String() string { return p.source }
-
-func (p *pattern) MatchString(s string) bool {
-	for _, n := range p.not {
-		if n.MatchString(s) {
-			return false
-		}
-	}
-	return p.rest.MatchString(s)
-}
-
-func compilePattern(source string) (jsonschema.Regexp, error) {
-	p := &pattern{source: source}
-	rest := source
-	for strings.HasPrefix(rest, "^(?!") {
-		depth, end := 1, -1
-		for i := 4; i < len(rest) && end < 0; i++ {
-			switch rest[i] {
-			case '\\':
-				i++
-			case '(':
-				depth++
-			case ')':
-				if depth--; depth == 0 {
-					end = i
-				}
-			}
-		}
-		if end < 0 {
-			return nil, fmt.Errorf("unclosed look-ahead in %q", source)
-		}
-		n, err := regexp.Compile("^(?:" + rest[4:end] + ")")
-		if err != nil {
-			return nil, err
-		}
-		p.not = append(p.not, n)
-		rest = "^" + rest[end+1:]
-	}
-	r, err := regexp.Compile(rest)
-	if err != nil {
-		return nil, err
-	}
-	p.rest = r
-	return p, nil
-}
-
-func validate(schemaPath, flows string) error {
-	data, err := os.ReadFile(schemaPath)
-	if err != nil {
-		return fmt.Errorf("cannot read the schema")
-	}
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
-	if err != nil {
-		return fmt.Errorf("schema: %w", err)
-	}
-	// A fixed address keeps machine paths out of the messages.
-	const address = "https://flowkit.invalid/flow.schema.json"
-	c := jsonschema.NewCompiler()
-	c.UseRegexpEngine(compilePattern)
-	if err := c.AddResource(address, doc); err != nil {
-		return fmt.Errorf("schema: %w", err)
-	}
-	schema, err := c.Compile(address)
-	if err != nil {
-		return fmt.Errorf("schema: %w", err)
-	}
-	names, err := filepath.Glob(filepath.Join(flows, "*.json"))
-	if err != nil {
-		return err
-	}
-	slices.Sort(names)
-	var p problems
-	for _, name := range names {
-		data, err := os.ReadFile(name)
-		if err != nil {
-			p.add("%s: cannot read", filepath.Base(name))
-			continue
-		}
-		v, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
-		if err == nil {
-			err = schema.Validate(v)
-		}
-		if err != nil {
-			p.add("%s: %v", filepath.Base(name), err)
-		}
-	}
-	return p.err()
-}
 
 func fold(s string) string { return strings.Join(strings.Fields(s), " ") }
 
@@ -175,18 +77,17 @@ func checkInput(input string, areas []*Area) error {
 	var p problems
 	states := requirements(input, &p)
 	lines := map[string][]string{}
+	var notes []string
 	for _, a := range areas {
 		for _, j := range a.Journeys {
-			approved := false
 			for _, id := range j.Requirements {
-				state, ok := states[id]
-				if !ok {
+				if _, ok := states[id]; !ok {
 					p.add("%s: requirement %s is not in the input", j.ID, id)
 				}
-				approved = approved || state == "current"
 			}
+			documented := false
 			for _, s := range j.Sources {
-				approved = approved || s.Kind == "decision"
+				documented = documented || s.Kind == "contract" || s.Kind == "doc"
 				if !localName(s.Path) {
 					p.add("%s: source path %q must be relative to the input folder", j.ID, s.Path)
 					continue
@@ -208,10 +109,17 @@ func checkInput(input string, areas []*Area) error {
 					p.add("%s: quote %q is not on %s line %d", j.ID, s.Quote, s.Path, s.Line)
 				}
 			}
-			if j.State == "current" && !approved {
-				p.add("%s: current, but no requirement is current and no source is a decision", j.ID)
+			if j.State == "current" && authority(j, states) == "documents" {
+				if documented {
+					notes = append(notes, j.ID+": authority: documents only")
+				} else {
+					p.add("%s: current, but it has no current requirement and no source", j.ID)
+				}
 			}
 		}
+	}
+	for _, note := range sorted(notes) {
+		fmt.Println(note)
 	}
 	return p.err()
 }

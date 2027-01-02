@@ -22,6 +22,7 @@ type Linked struct {
 	Issues       []string   `json:"issues"`
 	Workorders   []string   `json:"workorders"`
 	Definition   string     `json:"definition"`
+	Authority    string     `json:"authority"`
 	Sources      []QuoteRef `json:"sources"`
 	Ready        *bool      `json:"ready,omitempty"`
 }
@@ -75,7 +76,7 @@ func definition(a *Area, j Journey) (string, error) {
 	}
 	// These are sets; the order of steps, outcomes and open files is meaningful and stays.
 	j.Platforms, j.Requirements, j.Issues, j.Workorders = sorted(j.Platforms), sorted(j.Requirements), sorted(j.Issues), sorted(j.Workorders)
-	return canonical(map[string]any{"journey": j, "actions": actions, "screens": screens})
+	return canonical(map[string]any{"area": a.Area, "journey": j, "actions": actions, "screens": screens})
 }
 
 func reverse(l *Links) {
@@ -92,7 +93,18 @@ func reverse(l *Links) {
 	}
 }
 
-func buildLinks(areas []*Area) (*Links, error) {
+// authority says what approves a journey: a decision, else a current requirement, else documents.
+func authority(j Journey, states map[string]string) string {
+	if slices.ContainsFunc(j.Sources, func(s Source) bool { return s.Kind == "decision" }) {
+		return "decision"
+	}
+	if slices.ContainsFunc(j.Requirements, func(id string) bool { return states[id] == "current" }) {
+		return "requirement"
+	}
+	return "documents"
+}
+
+func buildLinks(areas []*Area, states map[string]string) (*Links, error) {
 	l := &Links{Journeys: map[string]*Linked{}}
 	for _, a := range areas {
 		for _, j := range a.Journeys {
@@ -109,19 +121,24 @@ func buildLinks(areas []*Area) (*Links, error) {
 			})
 			l.Journeys[j.ID] = &Linked{Title: j.Title, State: j.State, Kind: j.Kind,
 				Platforms: sorted(j.Platforms), Requirements: sorted(j.Requirements),
-				Issues: sorted(j.Issues), Workorders: sorted(j.Workorders), Definition: def, Sources: refs}
+				Issues: sorted(j.Issues), Workorders: sorted(j.Workorders), Definition: def, Sources: refs, Authority: authority(j, states)}
 		}
 	}
 	reverse(l)
 	return l, nil
 }
 
-func indexFile(flows, out string) error {
+func indexFile(flows, input, out string) error {
 	areas, err := loadAreas(flows)
 	if err != nil {
 		return err
 	}
-	l, err := buildLinks(areas)
+	var p problems
+	states := requirements(input, &p)
+	if err := p.err(); err != nil {
+		return err
+	}
+	l, err := buildLinks(areas, states)
 	if err != nil {
 		return err
 	}
