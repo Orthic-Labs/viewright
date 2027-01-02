@@ -4,19 +4,19 @@ version = "0.0.0"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
-autobins = false
 description = "Unpublished test entry point: the real ViewRight app plus the control service. Never packaged or shipped."
-
-[[bin]]
-name = "viewright-dev"
-path = "src/main.rs"
 
 [dependencies]
 viewright = { path = ".." }
+viewright-document-workspace = { path = "../document-workspace" }
 viewright-env = { path = "../env" }
+rightkit-db = "=0.5.16"
+rightkit-docs = { version = "=0.1.13", features = ["files"] }
+rightkit-http = { version = "=0.4.5", default-features = false }
 rightkit-qa-host = "=0.4.9"
 # `qa-probes` reads the window buttons. The shipped app is built without this crate, so without it.
 rightkit-tauri-shell = { version = "=0.10.13", default-features = false, features = ["qa-probes"] }
+serde = "1"
 serde_json = "1"
 # Serves the built frontend from `../dist`, as the shipped app does.
 tauri = { version = "2.12.5", features = ["custom-protocol"] }

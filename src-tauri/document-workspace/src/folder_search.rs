@@ -335,7 +335,7 @@ pub fn run_folder_search(
 }
 
 /// A hit is spelled as the folder list spells it, so that a hit on a mapped drive can be opened.
-fn hit_path(asked: &str, root: &Path, canon: &Path, real: String) -> String {
+pub fn hit_path(asked: &str, root: &Path, canon: &Path, real: String) -> String {
     match canon.strip_prefix(root) {
         Ok(below) => entry_path(asked, &below.to_string_lossy(), real),
         Err(_) => real,
@@ -343,7 +343,7 @@ fn hit_path(asked: &str, root: &Path, canon: &Path, real: String) -> String {
 }
 
 /// Literal text or a compiled pattern.
-enum Matcher {
+pub enum Matcher {
     Literal {
         /// Exact query string for case-sensitive search.
         needle_str: String,
@@ -356,7 +356,7 @@ enum Matcher {
 }
 
 impl Matcher {
-    fn new(req: &FolderSearchRequest) -> Result<Self, WorkspaceError> {
+    pub fn new(req: &FolderSearchRequest) -> Result<Self, WorkspaceError> {
         if req.pattern {
             let source = if req.whole_word {
                 format!(r"\b(?:{})\b", req.query)
@@ -395,7 +395,7 @@ impl Matcher {
 
     /// Stream non-empty match byte spans `(start_byte, end_byte)` in `line`, stopping as soon as
     /// `on_span` breaks or `cancel` is set.
-    fn visit_spans(
+    pub fn visit_spans(
         &self,
         line: &str,
         cancel: &AtomicBool,
@@ -586,7 +586,7 @@ impl Batcher {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ScanEnd {
+pub enum ScanEnd {
     Done,
     Cancelled,
     Limit,
@@ -594,7 +594,7 @@ enum ScanEnd {
 
 /// Find every match in `text`, one row per occurrence. Stops at `budget` matches (plus one
 /// lookahead match to detect whether more matches exist).
-fn scan_text(
+pub fn scan_text(
     text: &str,
     matcher: &Matcher,
     cancel: &AtomicBool,
@@ -691,128 +691,4 @@ fn read_bounded(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
         return Ok(None);
     }
     Ok(Some(bytes))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_hit_on_a_mapped_drive_keeps_the_drive() {
-        let (root, hit) = (Path::new("/share"), Path::new("/share/sub/a.md"));
-        let real = r"\\server\share\sub\a.md".to_string();
-        let mapped = hit_path("Z:", root, hit, real.clone());
-        assert!(
-            mapped.starts_with("Z:") && mapped.ends_with("a.md"),
-            "{mapped}"
-        );
-        assert_eq!(hit_path(r"\\server\share", root, hit, real.clone()), real);
-        assert_eq!(
-            hit_path("/share", root, hit, "/share/sub/a.md".into()),
-            "/share/sub/a.md"
-        );
-    }
-
-    fn req(query: &str, match_case: bool, whole_word: bool, pattern: bool) -> FolderSearchRequest {
-        FolderSearchRequest {
-            root: String::new(),
-            query: query.to_string(),
-            match_case,
-            whole_word,
-            pattern,
-        }
-    }
-
-    #[test]
-    fn dense_8mib_line_streams_with_bounded_work_and_cancellation() {
-        let dense = "a".repeat(8 * 1024 * 1024);
-        let cancel = AtomicBool::new(false);
-
-        for (match_case, pattern) in [(true, false), (false, false), (false, true)] {
-            let matcher = Matcher::new(&req("a", match_case, false, pattern)).unwrap();
-            let mut visited = 0usize;
-            let end = matcher.visit_spans(&dense, &cancel, &mut |_, _| {
-                visited += 1;
-                if visited > 5 {
-                    ControlFlow::Break(())
-                } else {
-                    ControlFlow::Continue(())
-                }
-            });
-            assert_eq!(end, ScanEnd::Limit);
-            assert_eq!(visited, 6, "stops at budget + 1 lookahead");
-
-            let mut out = Vec::new();
-            let scan_end = scan_text(&dense, &matcher, &cancel, 5, &mut out);
-            assert_eq!(scan_end, ScanEnd::Limit);
-            assert_eq!(out.len(), 5);
-        }
-
-        // Mid-line cancellation triggers periodically inside the matching loop.
-        let mid_cancel = AtomicBool::new(false);
-        let matcher = Matcher::new(&req("a", false, false, false)).unwrap();
-        let mut seen = 0usize;
-        let end = matcher.visit_spans(&dense, &mid_cancel, &mut |_, _| {
-            seen += 1;
-            if seen == 2 {
-                mid_cancel.store(true, Ordering::Relaxed);
-            }
-            ControlFlow::Continue(())
-        });
-        assert_eq!(end, ScanEnd::Cancelled);
-        assert!(seen <= CANCEL_CHECK_INTERVAL + 2);
-    }
-
-    #[test]
-    fn window_enforces_max_shown_chars_for_long_literal_and_unicode_regex() {
-        // 256-char Unicode literal after 80 prefix chars.
-        let literal_query = "é".repeat(MAX_QUERY_CHARS);
-        let line_lit = format!("{}{}{}", "α".repeat(80), literal_query, "β".repeat(80));
-        let matcher_lit = Matcher::new(&req(&literal_query, true, false, false)).unwrap();
-        let cancel = AtomicBool::new(false);
-        let mut lit_out = Vec::new();
-        assert_eq!(
-            scan_text(&line_lit, &matcher_lit, &cancel, 10, &mut lit_out),
-            ScanEnd::Done
-        );
-        assert_eq!(lit_out.len(), 1);
-        let m = &lit_out[0];
-        let shown_len = m.text.chars().count();
-        assert_eq!(shown_len, MAX_SHOWN_CHARS);
-        assert_eq!((m.start, m.end), (0, MAX_SHOWN_CHARS as u32));
-        assert_eq!(m.text, "é".repeat(MAX_SHOWN_CHARS));
-
-        // 1000-char Unicode regex match after 80 prefix chars.
-        let line_rx = format!(
-            "{}{}{}",
-            "中".repeat(80),
-            "🎉".repeat(1000),
-            "文".repeat(80)
-        );
-        let matcher_rx = Matcher::new(&req("🎉+", true, false, true)).unwrap();
-        let mut rx_out = Vec::new();
-        assert_eq!(
-            scan_text(&line_rx, &matcher_rx, &cancel, 10, &mut rx_out),
-            ScanEnd::Done
-        );
-        assert_eq!(rx_out.len(), 1);
-        let r = &rx_out[0];
-        assert_eq!(r.text.chars().count(), MAX_SHOWN_CHARS);
-        assert_eq!((r.start, r.end), (0, MAX_SHOWN_CHARS as u32));
-        assert_eq!(r.text, "🎉".repeat(MAX_SHOWN_CHARS));
-
-        // 200-char match shrinks leading context from 60 to 40 so the full match fits in 240 chars.
-        let mid_query = "é".repeat(200);
-        let line_mid = format!("{}{}{}", "α".repeat(80), mid_query, "β".repeat(80));
-        let matcher_mid = Matcher::new(&req(&mid_query, true, false, false)).unwrap();
-        let mut mid_out = Vec::new();
-        assert_eq!(
-            scan_text(&line_mid, &matcher_mid, &cancel, 10, &mut mid_out),
-            ScanEnd::Done
-        );
-        assert_eq!(mid_out.len(), 1);
-        let mid = &mid_out[0];
-        assert_eq!(mid.text.chars().count(), MAX_SHOWN_CHARS);
-        assert_eq!((mid.start, mid.end), (40, MAX_SHOWN_CHARS as u32));
-    }
 }

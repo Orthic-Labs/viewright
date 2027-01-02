@@ -497,26 +497,3 @@ fn normalize_date(text: String) -> String {
         text
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{format_exposure, normalize_date, read_camera_details, read_location};
-
-    #[test]
-    fn exposure_and_date_format() {
-        assert_eq!(format_exposure((1, 125)).as_deref(), Some("1/125 s"));
-        assert_eq!(format_exposure((2, 1)).as_deref(), Some("2.0 s"));
-        assert_eq!(
-            normalize_date("2024:05:06 07:08:09".to_string()),
-            "2024-05-06 07:08:09"
-        );
-    }
-
-    #[test]
-    fn hostile_bytes_read_as_nothing() {
-        let junk = [0xFFu8, 0xD8, 0xFF, 0xE1, 0xFF, 0xFF, 0x00];
-        assert_eq!(read_camera_details(&junk), Default::default());
-        assert!(read_location(&junk).is_none());
-        assert!(read_camera_details(&[]).model.is_none());
-    }
-}

@@ -31,7 +31,7 @@ fn log_pdf(log: LogSink) -> impl Fn(&str, &str) {
 
 /// Authorizes a PDF the page names for reading. Shared with pdf_tools; a refused grant is a file
 /// that may not be read, not malformed content.
-pub(super) fn readable(path: &str, grants: &dyn PathGrants) -> Result<String, PdfEditError> {
+pub fn readable(path: &str, grants: &dyn PathGrants) -> Result<String, PdfEditError> {
     authorize_existing_for_read(path, grants).map_err(|_| PdfEditError::FileNotReadable)
 }
 
@@ -150,17 +150,4 @@ pub async fn commit_pdf_save(
     })
     .await
     .map_err(|_| PdfEditError::VerificationFailed)?
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::grants::testing::MemoryGrants;
-
-    #[test]
-    fn an_ungranted_pdf_is_named_as_not_readable() {
-        let grants = MemoryGrants::default();
-        let refused = readable("/nonexistent/ungranted.pdf", &grants).expect_err("ungranted");
-        assert_eq!(refused.code(), "file_not_readable");
-    }
 }

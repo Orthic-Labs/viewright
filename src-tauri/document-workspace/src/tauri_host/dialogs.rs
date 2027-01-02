@@ -158,25 +158,8 @@ pub fn regrant_saved_target(
 
 /// The broker answers first: it judges a network path by its text, and asking the disk would
 /// already contact its server.
-fn regrant_saved_file(broker: &PathBroker, path: &str) -> Result<String, WorkspaceError> {
+pub fn regrant_saved_file(broker: &PathBroker, path: &str) -> Result<String, WorkspaceError> {
     let granted = broker.regrant_saved_target(path).map_err(broker_error)?;
     super::path_broker::normalize_existing_file(&granted).map_err(broker_error)?;
     Ok(granted)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_network_path_the_app_did_not_write_is_refused_before_the_disk_is_asked() {
-        let broker = PathBroker::shared(Default::default(), "the app");
-        for path in [r"\\server\share\a.md", "//server/share/a.md"] {
-            let refused = regrant_saved_file(&broker, path);
-            assert!(
-                matches!(refused, Err(WorkspaceError::BrokerDenied(_))),
-                "{path}"
-            );
-        }
-    }
 }

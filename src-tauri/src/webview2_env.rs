@@ -29,34 +29,19 @@ const DEFAULT_BACKGROUND: OpaqueRgb = OpaqueRgb {
     b: 0xEC,
 };
 
+/// The colour the window has before the page paints.
+pub fn first_paint() -> ProfileEnv {
+    ProfileEnv::new().default_background_color(Some(DEFAULT_BACKGROUND.to_rgba()))
+}
+
 /// The first-paint colour, and a per-app WebView2 folder under the local app-data directory unless
 /// the launcher already chose one.
 pub(crate) fn configure_profile() {
-    let mut profile = ProfileEnv::new()
-        .default_background_color(Some(DEFAULT_BACKGROUND.to_rgba()))
-        .keep_existing_user_data_folder(true);
+    let mut profile = first_paint().keep_existing_user_data_folder(true);
     if let Some(root) = crate::app_paths::root_path() {
         profile = profile.user_data_folder(root.join("webview2"));
     }
     if let Err(error) = webview2_env::apply(&profile) {
         eprintln!("ViewRight: WebView2 profile not set ({error})");
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn default_background_formats_opaque_paper_aarrggbb() {
-        let profile =
-            ProfileEnv::new().default_background_color(Some(DEFAULT_BACKGROUND.to_rgba()));
-        let planned = webview2_env::plan(&profile).expect("valid WebView2 profile");
-        assert!(
-            planned.iter().any(|(name, value)| {
-                *name == webview2_env::ENV_DEFAULT_BACKGROUND_COLOR && value == "FFF7F3EC"
-            }),
-            "expected opaque FFF7F3EC background, got {planned:?}"
-        );
     }
 }

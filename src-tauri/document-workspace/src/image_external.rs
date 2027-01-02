@@ -48,18 +48,3 @@ pub fn edit(path: &str) -> Result<(), WorkspaceError> {
     let scope = PathScope::new([path]).map_err(|e| WorkspaceError::Other(e.to_string()))?;
     reveal::open(Path::new(path), &scope).map_err(|e| WorkspaceError::Other(e.to_string()))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn only_pictures_leave_for_another_program() {
-        for path in [
-            "/tmp/run.command",
-            "/tmp/App.app",
-            "/tmp/link.lnk",
-            "/tmp/png",
-        ] {
-            assert!(super::edit(path).is_err(), "{path}");
-        }
-    }
-}

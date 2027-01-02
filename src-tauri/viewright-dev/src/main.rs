@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod door_checks;
+mod engine;
 mod window_checks;
 
 use rightkit_qa_host::{isolated, OwnerSession};
@@ -19,20 +20,6 @@ const CMD_STAGE_BOARD: &str = "viewright.stage_board";
 const CMD_FORGET_SETTINGS: &str = "viewright.forget_settings";
 const CMD_RESET_WORKSPACE: &str = "viewright.reset_workspace";
 const CMD_OPENED_EXTERNALS: &str = "viewright.opened_externals";
-
-#[cfg(test)]
-const REGISTERED_COMMANDS: &[&str] = &[
-    CMD_PROCESS,
-    CMD_OPEN,
-    CMD_WINDOW_BUTTONS,
-    CMD_WINDOW_COMMANDS,
-    CMD_DRAFTS,
-    CMD_READ_STAGED_BOARD,
-    CMD_STAGE_BOARD,
-    CMD_FORGET_SETTINGS,
-    CMD_RESET_WORKSPACE,
-    CMD_OPENED_EXTERNALS,
-];
 
 /// Records external open requests in memory during QA sessions without launching any real browser,
 /// mail client, Finder/Explorer, or system Settings window.
@@ -149,6 +136,13 @@ fn main() {
     if viewright_lib::run_ocr_worker_if_requested() {
         return;
     }
+    if std::env::args().nth(1).as_deref() == Some(engine::FLAG) {
+        if let Err(error) = engine::serve() {
+            eprintln!("viewright-dev: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let session = session();
     let opened_externals = Arc::new(Mutex::new(Vec::new()));
     let opener: Option<Arc<dyn ExternalOpener>> = session.is_some().then(|| {
@@ -161,33 +155,4 @@ fn main() {
         },
         opener,
     );
-}
-
-#[cfg(test)]
-mod command_contract_tests {
-    use super::*;
-    use std::collections::HashSet;
-
-    /// Tokens refused by `right-ctl`'s exposure policy (e.g. `viewright.paste_from_board`).
-    const FORBIDDEN_EXPOSURE_TOKENS: &[&str] =
-        &["paste", "clipboard", "eval", "exec", "shell", "script"];
-
-    #[test]
-    fn open_command_is_registered_and_names_are_unique_and_exposable() {
-        assert!(
-            REGISTERED_COMMANDS.contains(&CMD_OPEN),
-            "viewright-dev must expose the 'open' product command for QA sessions"
-        );
-        let mut seen = HashSet::new();
-        for &cmd in REGISTERED_COMMANDS {
-            assert!(seen.insert(cmd), "duplicate product command: {cmd}");
-            let lower = cmd.to_ascii_lowercase();
-            for &token in FORBIDDEN_EXPOSURE_TOKENS {
-                assert!(
-                    !lower.contains(token),
-                    "product command '{cmd}' contains right-ctl forbidden exposure token '{token}'"
-                );
-            }
-        }
-    }
 }

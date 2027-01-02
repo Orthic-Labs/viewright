@@ -47,7 +47,7 @@ use tauri::http::{Request, Response};
 const SITE_ROOT_MARKER: &str = ".viewright-site-root";
 
 /// Default denied names (dotenv family, `.npmrc`, `.netrc`) plus ViewRight's own root marker.
-pub(crate) fn policy() -> &'static SitePolicy {
+pub fn policy() -> &'static SitePolicy {
     static POLICY: OnceLock<SitePolicy> = OnceLock::new();
     POLICY.get_or_init(|| SitePolicy::default().marker(SITE_ROOT_MARKER))
 }
@@ -62,46 +62,4 @@ where
     F: FnOnce(Response<Vec<u8>>) + Send + 'static,
 {
     site::serve_site_request(broker.upstream(), policy(), request, respond);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::path::{Path, PathBuf};
-
-    /// The root and marker flag the document commands get under this policy.
-    fn infer_site_root(doc_path: &Path) -> Option<(PathBuf, bool)> {
-        site::infer_site_root_report(doc_path, policy())
-            .map(|found| (found.root, found.marker_found))
-    }
-
-    /// Under the OS temp folder, not the repository: inference walks upward for project markers and
-    /// would find this repository's own.
-    #[test]
-    fn viewrights_marker_file_decides_the_site_root() {
-        let started = std::time::SystemTime::UNIX_EPOCH
-            .elapsed()
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("viewright-site-marker-{started}"));
-        std::fs::create_dir_all(dir.join("pages")).unwrap();
-        let root = std::fs::canonicalize(&dir).unwrap();
-        let pages = root.join("pages");
-        let doc = pages.join("a.html");
-        std::fs::write(&doc, b"x").unwrap();
-
-        assert_eq!(infer_site_root(&doc), Some((pages.clone(), false)));
-
-        std::fs::write(root.join(SITE_ROOT_MARKER), b"").unwrap();
-        assert_eq!(infer_site_root(&doc), Some((root.clone(), true)));
-
-        // The nearest marker wins, also in the document's own folder.
-        std::fs::write(pages.join(SITE_ROOT_MARKER), b"").unwrap();
-        assert_eq!(infer_site_root(&doc), Some((pages.clone(), true)));
-        std::fs::remove_file(&doc).unwrap();
-        std::fs::remove_file(pages.join(SITE_ROOT_MARKER)).unwrap();
-        std::fs::remove_file(root.join(SITE_ROOT_MARKER)).unwrap();
-        std::fs::remove_dir(&pages).unwrap();
-        std::fs::remove_dir(&root).unwrap();
-    }
 }

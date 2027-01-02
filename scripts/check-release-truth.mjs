@@ -259,5 +259,18 @@ if (!/\.rk-legal-gate\s*\{[^}]*color-scheme:\s*light\s*;/s.test(indexCss)) {
   failures.push("src/styles/index.css must set .rk-legal-gate { color-scheme: light; } to match its fixed light palette");
 }
 
+// Tests are written in Go (Adrian, 2 January 2027): a Rust test makes every build compile the app a second
+// time. Rules are tested in qa/go/engine through `viewright-dev --engine`.
+for (const file of readdirSync(pathOf("src-tauri"), { recursive: true }).map((name) => name.replaceAll("\\", "/"))) {
+  if (/(^|\/)(target|gen)\//.test(file)) continue;
+  const source = /\.rs$/.test(file) ? text(`src-tauri/${file}`) : "";
+  if (/#!?\[[^\]"]*\btest\b|\bproptest!/.test(source) || /(^|\/)(tests|benches)\/.*\.rs$/.test(file)) {
+    failures.push(`src-tauri/${file}: a Rust test. Write it in Go, in qa/go/engine`);
+  }
+  if (/(^|\/)Cargo\.toml$/.test(file) && /dev-dependencies\]|^\[\[(test|bench)\]\]/m.test(text(`src-tauri/${file}`))) {
+    failures.push(`src-tauri/${file}: packages for Rust tests. Tests are in Go, in qa/go/engine`);
+  }
+}
+
 if (failures.length) throw new Error(failures.join("\n"));
 console.log(`Verified ViewRight ${version} product identity, pins, ACLs, legal hashes & CI guardrails`);

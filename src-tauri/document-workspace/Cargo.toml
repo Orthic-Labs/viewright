@@ -1,7 +1,7 @@
 [package]
 name = "viewright-document-workspace"
 version = "0.5.3"
-# Names this package for `DEP_RIGHTKIT_DOCUMENT_WORKSPACE_COMMANDS` (see build.rs).
+# Names this package for `DEP_RIGHTKIT_DOCUMENT_WORKSPACE_COMMANDS` (see the build script).
 links = "rightkit_document_workspace"
 edition = "2021"
 rust-version = "1.98.0"
@@ -12,7 +12,6 @@ publish = false
 
 [lib]
 name = "rightkit_document_workspace"
-path = "src/lib.rs"
 
 [features]
 default = []
@@ -82,10 +81,6 @@ windows = { version = "0.62.2", default-features = false, features = [
 
 [build-dependencies]
 viewright-env = { path = "../env" }
-
-[dev-dependencies]
-tempfile = "3"
-tokio = { version = "1.53.3", features = ["rt"] }
 
 # The one crate of the app with unsafe code (Windows and macOS picture APIs; rightkit-lint.json `ffi`): the workspace
 # lint table with the two rules for unsafe blocks in place of `unsafe_code`.

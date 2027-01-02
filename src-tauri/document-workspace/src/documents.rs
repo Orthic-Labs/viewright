@@ -62,59 +62,22 @@ pub trait DocumentBackend {
     fn write_bytes(&self, path: &str, content_base64: &str) -> Result<(), String>;
     /// Write raw bytes.
     fn write_raw_bytes(&self, path: &str, bytes: &[u8]) -> Result<(), String>;
-    /// [`DocumentBackend::write_bytes`] that rejects a stale save when a digest is given. A backend
-    /// that does not override this refuses a digest rather than save without checking it.
+    /// [`Self::write_bytes`], refused when the file no longer has the digest `expected_source_sha256`.
     fn write_bytes_checked(
         &self,
         path: &str,
         content_base64: &str,
         expected_source_sha256: Option<&str>,
-    ) -> Result<(), String> {
-        match expected_source_sha256 {
-            None => self.write_bytes(path, content_base64),
-            Some(_) => Err("this build cannot check a binary save for outside changes".into()),
-        }
-    }
-    /// [`DocumentBackend::write_raw_bytes`] with the check of
-    /// [`DocumentBackend::write_bytes_checked`].
+    ) -> Result<(), String>;
+    /// [`Self::write_raw_bytes`] with the same check.
     fn write_raw_bytes_checked(
         &self,
         path: &str,
         bytes: &[u8],
         expected_source_sha256: Option<&str>,
-    ) -> Result<(), String> {
-        match expected_source_sha256 {
-            None => self.write_raw_bytes(path, bytes),
-            Some(_) => Err("this build cannot check a binary save for outside changes".into()),
-        }
-    }
+    ) -> Result<(), String>;
     /// Copy a document to a new location.
     fn copy_document(&self, source: &str, target: &str) -> Result<(), String>;
     /// Metadata-only fingerprint.
     fn fingerprint(&self, path: &str) -> Result<FileFingerprint, String>;
-}
-
-#[cfg(test)]
-pub(crate) mod testing;
-
-#[cfg(test)]
-mod tests {
-    use super::testing::StubDocs;
-    use super::DocumentBackend;
-
-    /// `StubDocs` overrides neither checked save, so both are the trait's defaults.
-    #[test]
-    fn a_backend_without_checked_saves_refuses_a_digest() {
-        let refused = Err("this build cannot check a binary save for outside changes".to_string());
-        assert_eq!(StubDocs.write_bytes_checked("a", "", Some("d")), refused);
-        assert_eq!(
-            StubDocs.write_raw_bytes_checked("a", b"", Some("d")),
-            refused
-        );
-
-        // With no digest the backend's own unchecked write answers.
-        let unchecked = Err("not supported".to_string());
-        assert_eq!(StubDocs.write_bytes_checked("a", "", None), unchecked);
-        assert_eq!(StubDocs.write_raw_bytes_checked("a", b"", None), unchecked);
-    }
 }

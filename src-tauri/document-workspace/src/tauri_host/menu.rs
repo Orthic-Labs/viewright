@@ -66,7 +66,7 @@ impl Shortcut {
         }
     }
 
-    fn accelerator(self) -> Option<String> {
+    pub fn accelerator(self) -> Option<String> {
         let keys = self.keys();
         let rest = keys.strip_prefix("meta+")?;
         let mut accelerator = String::from("CmdOrCtrl");
@@ -151,22 +151,4 @@ pub fn set_native_menu_state(app: AppHandle, enabled: Vec<String>, checked: Vec<
 
 fn note(app: &AppHandle<Wry>, event: &str, error: &str) {
     (app.state::<DocumentHost>().log.detail)(event, Level::Warn, error);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn accelerators_spell_the_replayed_keys() {
-        assert_eq!(
-            Shortcut::ReopenClosed.accelerator().as_deref(),
-            Some("CmdOrCtrl+Shift+T")
-        );
-        assert_eq!(
-            Shortcut::ToggleSidebar.accelerator().as_deref(),
-            Some("CmdOrCtrl+\\")
-        );
-        assert_eq!(Shortcut::Replace.accelerator(), None);
-    }
 }

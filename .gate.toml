@@ -28,9 +28,17 @@ build = [
   { systems = ["windows"], cmd = "set TAURI_CONFIG={\"bundle\":{\"externalBin\":null,\"resources\":null}}&& cargo build -p viewright-dev --locked --release", outputs = ["release/viewright-dev.exe"] },
 ]
 
+[workspace.viewright-cli]
+# Stored for the same reason: the Go tests in qa/go/engine run it.
+build = [
+  { systems = ["macos"], cmd = "cargo build -p viewright-cli --locked --release", outputs = ["release/viewright-cli"] },
+  { systems = ["windows"], cmd = "cargo build -p viewright-cli --locked --release", outputs = ["release/viewright-cli.exe"] },
+]
+
 # The Go journeys are compiled and vetted here. They run outside gate, against viewright-dev.
 # `functions` and `fixture` are plain tests: no app, no network; `functions` needs node and
-# reads a file outside the module, so its result is never taken from the test cache.
+# reads a file outside the module, so its result is never taken from the test cache. `engine` checks the
+# sources here; its tests that ask the built programs wait for `qa-journeys` and skip themselves.
 [workspace.qa-go]
 dir = "qa/go"
 kind = "go"
@@ -38,9 +46,11 @@ toolchain = "go1.27.5"
 systems = ["windows", "macos"]
 build = [
   { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\viewright-journeys.exe\" ./journeys", outputs = ["viewright-journeys.exe"] },
+  { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\viewright-engine.exe\" ./engine", outputs = ["viewright-engine.exe"] },
   { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-journeys\" ./journeys", outputs = ["viewright-journeys"] },
+  { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-engine\" ./engine", outputs = ["viewright-engine"] },
 ]
-tests = ["go vet ./...", "go test -count=1 ./functions ./fixture ./vr"]
+tests = ["go vet ./...", "go test -count=1 ./functions ./fixture ./vr ./engine"]
 
 # The same check CI and the web build run first. A version refresh that leaves the licence notices behind stops
 # here, not in CI (31 December 2026).

@@ -935,6 +935,140 @@ batch = "clipboard"
 reset = "verified"
 go = { output = "qa-go/viewright-journeys", dir = "qa/go/journeys", test = "TestCopyDocumentButtonPutsTheWholeFileOnTheClipboard" }
 
+# ViewRight's own rules, asked of `viewright-dev --engine`: no window, a few seconds.
+[[journey]]
+id = "rules-folders"
+title = "Folders, search and the workspace store"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "rules"
+reset = "read-only"
+go = { output = "qa-go/viewright-engine", dir = "qa/go/engine", test = [
+  "TestPinnedNetworkFolderOpensWhatIsBelowItAndUnpinsByText",
+  "TestSearchOfAnUnopenedNetworkFolderIsRefusedBeforeTheDisk",
+  "TestLocalFolderIsSearched",
+  "TestUnopenedNetworkFileIsNotReadableAndNotAskedFor",
+  "TestFolderSwappedForALinkOpensAsTheFileItLeadsTo",
+  "TestUnopenedNetworkPathsAreRefusedBeforeTheDisk",
+  "TestFoldersOfAGrantedNetworkFileAreOpen",
+  "TestUsersOwnFoldersOnAShareAreOpenWithWhatTheyHold",
+  "TestMappedDriveKeepsItsLetter",
+  "TestLocalFolderListsFoldersThenFilesWithTheirKind",
+  "TestLinksThatLeaveTheFolderAreNotListed",
+  "TestListedEntryCarriesItsRealPathAndSize",
+  "TestNamesThatDifferOnlyByCaseAreListedAsTheDiskHoldsThem",
+  "TestFolderWatchReportsAChangeAndStopsByTheShownPath",
+  "TestTextContainmentAcceptsBelowAndRefusesClimbing",
+  "TestNaturalOrderComparesNumbersByValue",
+  "TestDenseLineIsSearchedWithBoundedWorkAndStops",
+  "TestShownLineIsCutAt240CharactersAroundTheMatch",
+  "TestRecentLimitStaysBetweenOneAndFifty",
+  "TestRecentListKeepsAtMost200",
+  "TestUnreadableStoreIsMovedAsideWholeAndReplacedOnDisk",
+  "TestStoreThatCannotBeOpenedIsAnErrorAndStaysUntouched",
+  "TestPurgeSaysWhenPathsMayRemain",
+] }
+
+[[journey]]
+id = "rules-documents"
+title = "Documents, links, Markdown files and settings"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "rules"
+reset = "read-only"
+go = { output = "qa-go/viewright-engine", dir = "qa/go/engine", test = [
+  "TestNetworkLinksAreRefusedBeforeTheDiskAndLocalLinksOpen",
+  "TestTypedPathOpensOnlyALocalDocument",
+  "TestLinkOpensADocumentOfTheSameSiteAndNothingOutsideIt",
+  "TestLinkFromADocumentThatIsNotOpenGrantsNothing",
+  "TestPageInTheSandboxedPreviewCanOpenNothing",
+  "TestPathInASaveHeaderIsHexText",
+  "TestStaleBinarySaveIsAConflictAndKeepsTheNewerBytes",
+  "TestSaveWithoutADigestOverwritesAFileChangedOutside",
+  "TestCheckedSaveOverALargeDocumentIsNotAFalseConflict",
+  "TestSaveRequestCarriesTheDigestOfTheOpenedFile",
+  "TestUndoOfAPastedPictureRefusesAChangedFileAndWorksOnce",
+  "TestPictureFolderThatIsALinkElsewhereIsRefused",
+  "TestOneInspectionReturnsNoMoreTextThanItsLimit",
+  "TestSvgWithAScriptIsRefused",
+  "TestMarkdownIndexSkipsBuildFolders",
+  "TestFolderNamedLikeABuildFolderCanItselfBeOpened",
+  "TestBrokerMessagesBecomeTheirErrorCode",
+  "TestSettingsAreReadBackWithTheirRevision",
+  "TestSettingsWithoutADataFolderAreAnError",
+  "TestExplorerRecordIsReadBack",
+  "TestSettingsLieDirectlyInTheAppFolder",
+] }
+
+[[journey]]
+id = "rules-host"
+title = "Previews, tabs, terms, pictures and the command line tool"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "rules"
+reset = "read-only"
+go = { output = "qa-go/viewright-engine", dir = "qa/go/engine", test = [
+  "TestLinksFromAPageLeaveForTheSystemOrAreBlocked",
+  "TestMainWindowRunsOnlyItsOwnScriptsAndCanFramePreviews",
+  "TestPreviewsAreServedUnderTheSharedPolicies",
+  "TestOnlyTheMainWindowMayRegisterAPreview",
+  "TestSavedScriptTabsAreForgotten",
+  "TestTermsAcceptedInAnOlderVersionAreKeptOnlyForTheShippedOnes",
+  "TestEveryFormatHasAFileType",
+  "TestMenuShowsTheKeysThePageHandles",
+  "TestDocumentThatOpensAlsoStreams",
+  "TestPdfThatIsNotOpenIsNamedAsNotReadable",
+  "TestMarkerFileDecidesTheSiteFolder",
+  "TestChosenSiteFolderMustHoldTheOpenDocument",
+  "TestNetworkPathsThePageNamesAreRefusedBeforeTheDisk",
+  "TestSettingsKeysMatchThePage",
+  "TestPublishedCommandListNamesEveryCommand",
+  "TestTestEntryRegistersEachCommandOnceUnderAnAllowedName",
+  "TestCommandLineToolPrintsThePublishedContract",
+  "TestCommandLineToolDescribesAFileAndRefusesWhatIsNotOne",
+  "TestCameraDetailsShowExposureAndDate",
+  "TestBrokenCameraDetailsReadAsNothing",
+  "TestPictureFitKeepsItsShapeAndNeverGrows",
+  "TestTiffDecodesToPngThroughTheSystem",
+  "TestOnlyPicturesLeaveForAnotherProgram",
+  "TestRemotePictureIsNeverFetchedFromAPrivateAddress",
+  "TestRemotePictureDoesNotFollowARedirectToAnotherServer",
+] }
+
+[[journey]]
+id = "rules-links"
+title = "Links that only macOS can make"
+platforms = ["macos"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "rules"
+reset = "read-only"
+go = { output = "qa-go/viewright-engine", dir = "qa/go/engine", test = [
+  "TestPinBehindANewLinkToAnotherComputerIsLeftOut",
+  "TestLinkToAnUnopenedShareIsListedButLeadsNowhere",
+  "TestUnreadableSubfolderDoesNotEmptyTheIndex",
+] }
+
+[[journey]]
+id = "rules-webview"
+title = "The colour a window starts in"
+platforms = ["windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "rules"
+reset = "read-only"
+go = { output = "qa-go/viewright-engine", dir = "qa/go/engine", test = [
+  "TestWindowStartsInOpaquePaper",
+] }
+
 [[journey]]
 id = "hidden"
 title = "All hidden journeys"

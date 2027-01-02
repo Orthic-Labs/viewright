@@ -48,7 +48,7 @@ fn authorize_relative_doc(
 
 /// The open document `doc_path` names. The broker refuses a network path that is not open by its
 /// text, before anything looks at it and so contacts its server.
-fn granted_document(
+pub fn granted_document(
     broker: &PathBroker,
     doc_path: &str,
 ) -> Result<std::path::PathBuf, WorkspaceError> {
@@ -93,7 +93,7 @@ pub async fn grant_site_root(
 /// Grant a user-chosen directory as this document's site root. Shared by `choose_site_root` after
 /// the native picker returns; refuses any directory that does not contain the (already brokered)
 /// document, so the grant can never cover folders unrelated to the open file.
-pub(crate) fn grant_chosen_site_root(
+pub fn grant_chosen_site_root(
     broker: &PathBroker,
     doc_path: &str,
     chosen: &std::path::Path,
@@ -218,73 +218,4 @@ pub async fn read_relative_script(
     })
     .await
     .map_err(|e| WorkspaceError::Other(e.to_string()))?
-}
-
-#[cfg(test)]
-mod network_tests {
-    use super::*;
-
-    #[test]
-    fn an_unopened_network_document_is_refused_before_the_disk_is_asked() {
-        let broker = PathBroker::shared(Default::default(), "the app");
-        for path in [r"\\server\share\a.html", "//server/share/a.html"] {
-            let refused = granted_document(&broker, path);
-            assert!(
-                matches!(refused, Err(WorkspaceError::BrokerDenied(_))),
-                "{path}"
-            );
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::path::Path;
-    use std::sync::Arc;
-
-    #[test]
-    fn a_chosen_site_root_must_hold_the_open_document() {
-        let started = std::time::SystemTime::UNIX_EPOCH
-            .elapsed()
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("chosen-site-root-{started}"));
-        std::fs::create_dir_all(dir.join("site")).unwrap();
-        std::fs::create_dir_all(dir.join("other")).unwrap();
-        let root = std::fs::canonicalize(&dir).unwrap();
-        let site = root.join("site");
-        let doc = site.join("a.html");
-        std::fs::write(&doc, b"x").unwrap();
-        let doc_path = doc.to_string_lossy().to_string();
-        let broker = PathBroker::shared(
-            Arc::new(rightkit_tauri_shell::broker::PathBroker::with_app_name(
-                "the app",
-            )),
-            "the app",
-        );
-
-        assert!(
-            grant_chosen_site_root(&broker, &doc_path, &site).is_err(),
-            "a document that is not open grants nothing"
-        );
-        broker.grant_existing_file_path(&doc).unwrap();
-
-        for chosen in [&site, &root] {
-            let granted = grant_chosen_site_root(&broker, &doc_path, chosen).unwrap();
-            assert_eq!(granted.root, path_broker::path_to_string(chosen));
-        }
-        for refused in [
-            root.join("other").as_path(),
-            doc.as_path(),
-            site.join("missing").as_path(),
-            Path::new("/"),
-        ] {
-            assert!(
-                grant_chosen_site_root(&broker, &doc_path, refused).is_err(),
-                "{}",
-                refused.display()
-            );
-        }
-    }
 }

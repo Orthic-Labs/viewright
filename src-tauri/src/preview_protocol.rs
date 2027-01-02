@@ -49,27 +49,3 @@ pub fn host_service(app: &tauri::AppHandle) -> Result<PreviewService, ShellError
     let store = app.state::<Arc<PreviewStore>>().inner().clone();
     PreviewService::new(store, SCHEME)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use rightkit_tauri_shell::preview::{interactive_csp, KIND_MDX, MDX_CSP};
-
-    #[test]
-    fn the_store_holds_the_preset_for_this_apps_site_scheme() {
-        let store = new_store().unwrap();
-        let interactive = interactive_csp("viewright-site").unwrap();
-        assert_eq!(store.kinds(), [KIND_INTERACTIVE, KIND_MDX]);
-        assert_eq!(store.csp(KIND_MDX), Some(MDX_CSP));
-        assert_eq!(store.csp(KIND_INTERACTIVE), Some(interactive.as_str()));
-    }
-
-    #[test]
-    fn only_the_main_window_may_register_or_revoke() {
-        let trust = trust();
-        assert!(trust.trusts_label("main"));
-        assert!(!trust.trusts_label("print-preview"));
-        assert!(!trust.trusts_label(crate::html_devtools::CONTENT_LABEL));
-        assert!(trust.enables("register") && trust.enables("revoke"));
-    }
-}

@@ -28,32 +28,3 @@ fn openable(saved: &[(String, bool)]) -> Vec<(&str, bool)> {
     }
     kept
 }
-
-#[cfg(test)]
-mod tests {
-    use super::openable;
-
-    fn tabs(saved: &[(&str, bool)]) -> Vec<(String, bool)> {
-        saved
-            .iter()
-            .map(|(path, active)| (path.to_string(), *active))
-            .collect()
-    }
-
-    #[test]
-    fn a_script_tab_goes_and_the_last_document_left_opens() {
-        let saved = tabs(&[("a.md", false), ("b.html", false), ("run.cmd", true)]);
-        assert_eq!(openable(&saved), [("a.md", false), ("b.html", true)]);
-    }
-
-    #[test]
-    fn the_open_document_stays_open_and_the_order_is_kept() {
-        let saved = tabs(&[("a.md", true), ("run.cmd", false), ("b.pdf", false)]);
-        assert_eq!(openable(&saved), [("a.md", true), ("b.pdf", false)]);
-    }
-
-    #[test]
-    fn script_tabs_alone_leave_nothing() {
-        assert!(openable(&tabs(&[("run.cmd", true)])).is_empty());
-    }
-}

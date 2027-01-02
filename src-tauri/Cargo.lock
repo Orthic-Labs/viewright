@@ -6015,11 +6015,16 @@ dependencies = [
 name = "viewright-dev"
 version = "0.0.0"
 dependencies = [
+ "rightkit-db",
+ "rightkit-docs",
+ "rightkit-http",
  "rightkit-qa-host",
  "rightkit-tauri-shell",
+ "serde",
  "serde_json",
  "tauri",
  "viewright",
+ "viewright-document-workspace",
  "viewright-env",
 ]
 
@@ -6052,7 +6057,6 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-plugin-dialog",
- "tempfile",
  "tokio",
  "url",
  "viewright-env",

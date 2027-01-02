@@ -60,19 +60,26 @@ pub struct RemoteImages {
     client: OnceLock<Result<AsyncClient, String>>,
     requests: Semaphore,
     connections: Semaphore,
-    // Always public-web outside this module's tests, which serve images from loopback.
+    // Public addresses only, in the app. The Go tests serve images from this computer.
     address_policy: AddressPolicy,
 }
 
-impl Default for RemoteImages {
-    fn default() -> Self {
+impl RemoteImages {
+    /// The state with another rule for which addresses may be reached. The app uses the default.
+    pub fn with_address_policy(address_policy: AddressPolicy) -> Self {
         Self {
             grant: Mutex::default(),
             client: OnceLock::new(),
             requests: Semaphore::new(MAX_OUTSTANDING_REQUESTS),
             connections: Semaphore::new(MAX_CONNECTIONS),
-            address_policy: AddressPolicy::public_web(),
+            address_policy,
         }
+    }
+}
+
+impl Default for RemoteImages {
+    fn default() -> Self {
+        Self::with_address_policy(AddressPolicy::public_web())
     }
 }
 
@@ -296,6 +303,3 @@ impl RemoteImages {
         Ok(RemoteImage { mime, base64 })
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -20,10 +20,10 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 
 const MAX_ASSET_BYTES: usize = 20 * 1024 * 1024;
-const MAX_MARKDOWN_TARGET_BYTES: u64 = 2 * 1024 * 1024;
+pub const MAX_MARKDOWN_TARGET_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_INSPECTION_REQUESTS: usize = 128;
 /// Text returned by one inspection call, across all its targets.
-const MAX_INSPECTION_TEXT_BYTES: u64 = 16 * 1024 * 1024;
+pub const MAX_INSPECTION_TEXT_BYTES: u64 = 16 * 1024 * 1024;
 const ALLOWED_MIMES: &[&str] = &["png", "jpeg", "webp", "gif", "svg"];
 
 #[derive(Debug, Deserialize)]
@@ -563,7 +563,7 @@ fn escape_error(error: rightkit_fs::ContainError) -> WorkspaceError {
     }
 }
 
-fn is_safe_svg(bytes: &[u8]) -> bool {
+pub fn is_safe_svg(bytes: &[u8]) -> bool {
     let text = match std::str::from_utf8(bytes) {
         Ok(text) => text,
         Err(_) => return false,
@@ -706,142 +706,4 @@ fn relative_path(base: &Path, target: &Path) -> String {
         .strip_prefix(base)
         .map(|path| path.to_string_lossy().replace('\\', "/"))
         .unwrap_or_else(|_| target.to_string_lossy().replace('\\', "/"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{
-        rollback_markdown_asset, save_markdown_asset, MarkdownAssetTransactions,
-        SaveMarkdownAssetRequest,
-    };
-    use crate::grants::testing::MemoryGrants;
-    use crate::grants::PathGrants;
-    use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
-    use std::fs;
-
-    struct TestDir(std::path::PathBuf);
-
-    impl TestDir {
-        fn new() -> Self {
-            let mut nonce = [0_u8; 12];
-            getrandom::fill(&mut nonce).unwrap();
-            let suffix = rightkit_crypto::hex_encode(&nonce);
-            let path = std::env::temp_dir().join(format!("rightkit-markdown-assets-{suffix}"));
-            fs::create_dir(&path).unwrap();
-            Self(path)
-        }
-
-        fn path(&self) -> &std::path::Path {
-            &self.0
-        }
-    }
-
-    impl Drop for TestDir {
-        fn drop(&mut self) {
-            crate::test_folder::clear(&self.0);
-        }
-    }
-
-    fn save_request(document_path: String, bytes: &[u8]) -> SaveMarkdownAssetRequest {
-        SaveMarkdownAssetRequest {
-            payload_base64: BASE64.encode(bytes),
-            hint_name: "diagram.png".to_string(),
-            mime_kind: "png".to_string(),
-            document_path,
-            assets_folder: Some("assets".to_string()),
-        }
-    }
-
-    #[test]
-    fn rollback_refuses_a_changed_file_and_consumes_authority() {
-        let dir = TestDir::new();
-        let document = dir.path().join("doc.md");
-        fs::write(&document, "# doc").unwrap();
-        let broker = MemoryGrants::default();
-        let granted = broker.grant_existing_file_path(&document).unwrap();
-        let transactions = MarkdownAssetTransactions::default();
-        let saved = save_markdown_asset(save_request(granted, b"original"), &broker, &transactions)
-            .unwrap();
-        fs::write(&saved.absolute_path, b"changed").unwrap();
-        let token = saved.rollback_token.unwrap();
-        assert!(rollback_markdown_asset(&transactions, &token).is_err());
-        assert_eq!(fs::read(&saved.absolute_path).unwrap(), b"changed");
-        assert!(!rollback_markdown_asset(&transactions, &token).unwrap());
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn symlink_asset_folder_escape_is_rejected() {
-        use std::os::unix::fs::symlink;
-
-        let dir = TestDir::new();
-        let outside = TestDir::new();
-        let document = dir.path().join("doc.md");
-        fs::write(&document, "# doc").unwrap();
-        symlink(outside.path(), dir.path().join("assets")).unwrap();
-        let broker = MemoryGrants::default();
-        let granted = broker.grant_existing_file_path(&document).unwrap();
-        let result = save_markdown_asset(
-            save_request(granted, b"escape"),
-            &broker,
-            &MarkdownAssetTransactions::default(),
-        );
-        assert!(result.is_err());
-        assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
-    }
-}
-
-#[cfg(test)]
-mod inspection_budget_tests {
-    use super::{
-        inspect_markdown_resources, MarkdownResourceRequest, MAX_INSPECTION_TEXT_BYTES,
-        MAX_MARKDOWN_TARGET_BYTES,
-    };
-    use crate::grants::testing::MemoryGrants;
-    use crate::grants::PathGrants;
-
-    #[test]
-    fn one_inspection_returns_no_more_text_than_its_budget() {
-        let dir =
-            std::env::temp_dir().join(format!("rightkit-md-inspect-budget-{}", std::process::id()));
-        crate::test_folder::clear(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let document = dir.join("doc.md");
-        std::fs::write(&document, "# doc").unwrap();
-        let big = "x".repeat(MAX_MARKDOWN_TARGET_BYTES as usize);
-        let mut requests = Vec::new();
-        for n in 0..9 {
-            std::fs::write(dir.join(format!("big-{n}.md")), &big).unwrap();
-            requests.push(MarkdownResourceRequest {
-                raw_url: format!("big-{n}.md"),
-                need_text: true,
-            });
-        }
-        let broker = MemoryGrants::default();
-        let granted = broker.grant_existing_file_path(&document).unwrap();
-        let results = inspect_markdown_resources(&broker, &granted, requests).unwrap();
-        crate::test_folder::clear(&dir);
-        let returned: u64 = results
-            .iter()
-            .filter_map(|result| result.text.as_ref())
-            .map(|text| text.len() as u64)
-            .sum();
-        assert!(
-            returned <= MAX_INSPECTION_TEXT_BYTES,
-            "{returned} bytes of text"
-        );
-    }
-}
-
-#[cfg(test)]
-mod svg_check_tests {
-    use super::is_safe_svg;
-
-    #[test]
-    fn a_handler_after_a_slash_and_an_encoded_script_link_are_refused() {
-        assert!(!is_safe_svg(b"<svg/onload=alert(1)>"));
-        assert!(!is_safe_svg(b"<svg><a href=\"&#106;avascript:x\"/></svg>"));
-        assert!(!is_safe_svg(b"<svg><a href=\"javascript&colon;x\"/></svg>"));
-        assert!(is_safe_svg(b"<svg><text>&#169; 2026</text></svg>"));
-    }
 }

@@ -154,15 +154,3 @@ fn check_pixels(size: ImageSize) -> Result<(), DecodeError> {
     }
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::fit_within;
-
-    #[test]
-    fn fit_keeps_aspect_and_never_upscales() {
-        assert_eq!(fit_within(4000, 2000, 1000), (1000, 500));
-        assert_eq!(fit_within(300, 200, 1000), (300, 200));
-        assert_eq!(fit_within(1, 4000, 100), (1, 100));
-    }
-}

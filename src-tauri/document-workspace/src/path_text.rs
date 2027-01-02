@@ -32,7 +32,7 @@ pub(crate) fn same_folder(a: &str, b: &str) -> bool {
 
 /// What follows the folder `root` in `path`, by text only; `None` when `path` is elsewhere or
 /// holds a `..` that could climb back out.
-pub(crate) fn text_below(root: &str, path: &str) -> Option<String> {
+pub fn text_below(root: &str, path: &str) -> Option<String> {
     let (_, root) = read_text(root);
     let (_, path) = read_text(path);
     if path.len() <= root.len()

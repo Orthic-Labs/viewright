@@ -4,8 +4,10 @@
 
 Write the regression test at the lowest layer that can genuinely reproduce the bug, and run that focused test first with the warm local cache.
 
-- **Unit:** does the rule work? Parsing, calculations, validation and state changes, with their edge cases, without launching the app.
-- **Integration:** do the pieces agree? Command payloads between the interface and Rust, real migrations against temporary databases, and whether a refused or failed operation leaves state unchanged.
+**Every test is written in Go** (Adrian, 2 January 2027: "i want zero rust tests in your app"). A Rust test makes each build compile the app a second time. `scripts/check-release-truth.mjs` refuses one in preflight, & so does Gate.
+
+- **Rule:** does the rule work? Paths, saves, parsing, limits & settings, with their edge cases, without a window. The tests are in [`qa/go/engine`](../qa/go/engine) & ask the built app: `viewright-dev --engine` reads one JSON request a line & calls the app's own code (`src-tauri/viewright-dev/src/engine`). It only calls & reports; the cases & expected results are in Go. Add a call there for a rule that has none, never a copy of the rule.
+- **Integration:** do the pieces agree? The same tests use real files, a real store & real grants, & check that a refused or failed operation leaves them unchanged.
 - **Journey in the app:** can someone use it? Add one when the bug depends on wiring, packaging, OS behavior or what the user sees.
 
 Test no mocks and no implementation details. Unit tests alone never prove that a feature works. Delete a test only if it protects no distinct behavior, never because a broader test also runs the feature. This replaces the "end-to-end tests only" rule of 3 November 2026; no approval is needed to add a test. The full rule is D7 and D9 of `rightkit/docs/E2E-TESTING-STANDARD.md`.
@@ -25,7 +27,7 @@ Data rule for journeys (Adrian, OD-54): the real app on a separate test profile 
 | Version, identity and update-channel facts | `pnpm release:truth` |
 | Update route in `functions/` | `gate build . --workspace qa-go` (Go test `qa/go/functions`; needs `node`, no app, no network) |
 
-`pnpm test` runs the frontend tests in `src`. The first one, the restart after an update (`src/settings/publishedSections.test.tsx`), has not run yet: its packages come with the lockfile refresh after the RightKit release. In Rust, the command-line tool and the app's own rules have tests in their own files: link handling, preview policies, the legal receipt, settings keys, file types and the site marker (`src-tauri/src`). Those in `src-tauri/src` have not run yet.
+`pnpm test` runs the frontend tests in `src`. The first one, the restart after an update (`src/settings/publishedSections.test.tsx`), has not run yet: its packages come with the lockfile refresh after the RightKit release. The rule tests & the command-line tool's run through `qa-journeys` with the `rules-` entries of `journeys.toml`, in a few seconds. They need `VIEWRIGHT_QA_BIN` & `VIEWRIGHT_QA_CLI`, the stored `viewright-dev` & `viewright-cli`; without `VIEWRIGHT_QA_JOURNEYS=1` they skip themselves.
 
 ## Journeys
 
@@ -76,6 +78,7 @@ These rules date from 11 October 2026, when a test opened a person's own recent 
 All unit tests, browser journeys and the PDF benchmark were removed on 3 November 2026. What was deleted, and what replaced it, is recorded in git: `git show 6d6e9262:docs/TESTING.md` and the four `docs/TEST_*` files at the same commit.
 They were removed under a rule that no longer holds. One that covered real behavior or a past bug may come back where its code still exists.
 
+- 2 January 2027, all 82 Rust tests: 81 are Go tests now (`docs/qa/2027-01-02-rust-tests-to-go.md` lists each one). `a_backend_without_checked_saves_refuses_a_digest` protected a default that only a test double used; the default is gone, so the compiler makes every backend check a save.
 - 24 December 2026, `the_contract_lists_exactly_the_tools_the_program_serves` (`src-tauri/cli/src/main.rs`): the contract and the served commands now both come from `rightkit-agent-tools`, where the same check runs (`src/file_commands.rs`). The app pins its printed contract in `the_printed_contract_is_the_published_one`.
 - 25 December 2026, ViewRight became free and the update licence was removed; these protected only removed behaviour:
   `TestCheckoutIntentRedirectsEveryMethodToRightApps` (`qa/go/functions`, the retired checkout route; its node helpers are in
