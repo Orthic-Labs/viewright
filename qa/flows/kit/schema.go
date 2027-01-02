@@ -63,6 +63,14 @@ func (c *compiler) at(pointer string) (*node, error) {
 	}
 	v := c.root
 	for _, part := range strings.Split(rest, "/")[1:] {
+		if list, isList := v.([]any); isList {
+			i, err := strconv.Atoi(part)
+			if err != nil || i < 0 || i >= len(list) {
+				return nil, fmt.Errorf("%s: nothing is there", pointer)
+			}
+			v = list[i]
+			continue
+		}
 		m, ok := v.(map[string]any)
 		part = strings.ReplaceAll(strings.ReplaceAll(part, "~1", "/"), "~0", "~")
 		if !ok || m[part] == nil {
