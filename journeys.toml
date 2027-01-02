@@ -1170,12 +1170,12 @@ members = [
 # blind benchmark: start (qa/blind/scripts/declare.py writes this part)
 [[journey]]
 id = "blind-access"
-title = "Blind contracts: access"
+title = "Blind contracts, access"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_ACCESS_001",
@@ -1186,12 +1186,12 @@ go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
 
 [[journey]]
 id = "blind-cli"
-title = "Blind contracts: cli"
+title = "Blind contracts, cli"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_CLI_001",
@@ -1201,12 +1201,12 @@ go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
 
 [[journey]]
 id = "blind-docx"
-title = "Blind contracts: docx"
+title = "Blind contracts, docx"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_DOCX_002",
@@ -1216,12 +1216,12 @@ go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
 
 [[journey]]
 id = "blind-explorer"
-title = "Blind contracts: explorer"
+title = "Blind contracts, explorer"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_EXPLORER_006",
@@ -1231,12 +1231,12 @@ go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
 
 [[journey]]
 id = "blind-html"
-title = "Blind contracts: html"
+title = "Blind contracts, html"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_HTML_007",
@@ -1248,12 +1248,12 @@ go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
 
 [[journey]]
 id = "blind-image"
-title = "Blind contracts: image"
+title = "Blind contracts, image"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_IMAGE_001",
@@ -1262,12 +1262,12 @@ go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
 
 [[journey]]
 id = "blind-lib"
-title = "Blind contracts: lib"
+title = "Blind contracts, lib"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_LIB_001",
@@ -1276,12 +1276,12 @@ go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
 
 [[journey]]
 id = "blind-md"
-title = "Blind contracts: md"
+title = "Blind contracts, md"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_MD_040",
@@ -1294,12 +1294,12 @@ go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
 
 [[journey]]
 id = "blind-save"
-title = "Blind contracts: save"
+title = "Blind contracts, save"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_SAVE_004",
@@ -1311,12 +1311,12 @@ go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
 
 [[journey]]
 id = "blind-shell"
-title = "Blind contracts: shell"
+title = "Blind contracts, shell"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_SHELL_021",
@@ -1324,16 +1324,421 @@ go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
 
 [[journey]]
 id = "blind-web"
-title = "Blind contracts: web"
+title = "Blind contracts, web"
 platforms = ["macos", "windows"]
 surface = "engine"
 tier = "fast"
 class = "core"
-batch = "blind"
+batch = "{batch}"
 reset = "read-only"
 go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
   "TestVR_WEB_001",
   "TestVR_WEB_004",
+] }
+
+[[journey]]
+id = "blind-hold-access"
+title = "Blind contracts, access"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_ACCESS_004",
+  "TestVR_ACCESS_005",
+  "TestVR_ACCESS_006",
+  "TestVR_ACCESS_011",
+  "TestVR_ACCESS_012",
+  "TestVR_ACCESS_013",
+  "TestVR_ACCESS_014",
+] }
+
+[[journey]]
+id = "blind-hold-cli"
+title = "Blind contracts, cli"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_CLI_003",
+  "TestVR_CLI_005",
+] }
+
+[[journey]]
+id = "blind-hold-docx"
+title = "Blind contracts, docx"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_DOCX_001",
+  "TestVR_DOCX_003",
+  "TestVR_DOCX_005",
+  "TestVR_DOCX_007",
+  "TestVR_DOCX_008",
+  "TestVR_DOCX_010",
+  "TestVR_DOCX_012",
+  "TestVR_DOCX_013",
+  "TestVR_DOCX_014",
+  "TestVR_DOCX_015",
+  "TestVR_DOCX_016",
+  "TestVR_DOCX_017",
+  "TestVR_DOCX_018",
+] }
+
+[[journey]]
+id = "blind-hold-explorer"
+title = "Blind contracts, explorer"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_EXPLORER_001",
+  "TestVR_EXPLORER_002",
+  "TestVR_EXPLORER_003",
+  "TestVR_EXPLORER_004",
+  "TestVR_EXPLORER_005",
+  "TestVR_EXPLORER_010",
+  "TestVR_EXPLORER_011",
+  "TestVR_EXPLORER_013",
+] }
+
+[[journey]]
+id = "blind-hold-html"
+title = "Blind contracts, html"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_HTML_001",
+  "TestVR_HTML_002",
+  "TestVR_HTML_003",
+  "TestVR_HTML_004",
+  "TestVR_HTML_006",
+  "TestVR_HTML_009",
+  "TestVR_HTML_012",
+  "TestVR_HTML_013",
+  "TestVR_HTML_023",
+  "TestVR_HTML_024",
+  "TestVR_HTML_025",
+  "TestVR_HTML_026",
+  "TestVR_HTML_027",
+  "TestVR_HTML_028",
+  "TestVR_HTML_029",
+  "TestVR_HTML_030",
+  "TestVR_HTML_031",
+  "TestVR_HTML_032",
+  "TestVR_HTML_033",
+  "TestVR_HTML_041",
+  "TestVR_HTML_043",
+  "TestVR_HTML_045",
+  "TestVR_HTML_050",
+  "TestVR_HTML_051",
+  "TestVR_HTML_052",
+  "TestVR_HTML_060",
+  "TestVR_HTML_061",
+  "TestVR_HTML_062",
+  "TestVR_HTML_070",
+  "TestVR_HTML_071",
+] }
+
+[[journey]]
+id = "blind-hold-image"
+title = "Blind contracts, image"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_IMAGE_002",
+  "TestVR_IMAGE_003",
+  "TestVR_IMAGE_004",
+  "TestVR_IMAGE_006",
+] }
+
+[[journey]]
+id = "blind-hold-legal"
+title = "Blind contracts, legal"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_LEGAL_001",
+  "TestVR_LEGAL_002",
+  "TestVR_LEGAL_003",
+  "TestVR_LEGAL_004",
+  "TestVR_LEGAL_005",
+] }
+
+[[journey]]
+id = "blind-hold-lib"
+title = "Blind contracts, lib"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_LIB_003",
+  "TestVR_LIB_004",
+  "TestVR_LIB_005",
+  "TestVR_LIB_006",
+  "TestVR_LIB_007",
+] }
+
+[[journey]]
+id = "blind-hold-log"
+title = "Blind contracts, log"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_LOG_001",
+  "TestVR_LOG_002",
+  "TestVR_LOG_003",
+  "TestVR_LOG_004",
+  "TestVR_LOG_005",
+  "TestVR_LOG_006",
+  "TestVR_LOG_007",
+  "TestVR_LOG_008",
+  "TestVR_LOG_009",
+] }
+
+[[journey]]
+id = "blind-hold-md"
+title = "Blind contracts, md"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_MD_001",
+  "TestVR_MD_002",
+  "TestVR_MD_003",
+  "TestVR_MD_005",
+  "TestVR_MD_006",
+  "TestVR_MD_007",
+  "TestVR_MD_010",
+  "TestVR_MD_011",
+  "TestVR_MD_012",
+  "TestVR_MD_013",
+  "TestVR_MD_014",
+  "TestVR_MD_015",
+  "TestVR_MD_016",
+  "TestVR_MD_020",
+  "TestVR_MD_021",
+  "TestVR_MD_022",
+  "TestVR_MD_026",
+  "TestVR_MD_030",
+  "TestVR_MD_031",
+  "TestVR_MD_032",
+  "TestVR_MD_033",
+  "TestVR_MD_041",
+  "TestVR_MD_050",
+  "TestVR_MD_060",
+  "TestVR_MD_061",
+  "TestVR_MD_062",
+  "TestVR_MD_064",
+] }
+
+[[journey]]
+id = "blind-hold-pdf"
+title = "Blind contracts, pdf"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_PDF_001",
+  "TestVR_PDF_002",
+  "TestVR_PDF_003",
+  "TestVR_PDF_004",
+  "TestVR_PDF_005",
+  "TestVR_PDF_006",
+  "TestVR_PDF_007",
+  "TestVR_PDF_008",
+  "TestVR_PDF_009",
+  "TestVR_PDF_010",
+  "TestVR_PDF_011",
+  "TestVR_PDF_012",
+  "TestVR_PDF_013",
+  "TestVR_PDF_014",
+  "TestVR_PDF_015",
+  "TestVR_PDF_017",
+  "TestVR_PDF_018",
+  "TestVR_PDF_019",
+  "TestVR_PDF_020",
+  "TestVR_PDF_022",
+  "TestVR_PDF_023",
+  "TestVR_PDF_024",
+  "TestVR_PDF_025",
+  "TestVR_PDF_027",
+  "TestVR_PDF_028",
+  "TestVR_PDF_029",
+  "TestVR_PDF_032",
+  "TestVR_PDF_033",
+  "TestVR_PDF_034",
+  "TestVR_PDF_036",
+  "TestVR_PDF_037",
+  "TestVR_PDF_038",
+  "TestVR_PDF_039",
+  "TestVR_PDF_040",
+  "TestVR_PDF_041",
+  "TestVR_PDF_042",
+  "TestVR_PDF_043",
+  "TestVR_PDF_044",
+] }
+
+[[journey]]
+id = "blind-hold-save"
+title = "Blind contracts, save"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_SAVE_001",
+  "TestVR_SAVE_002",
+  "TestVR_SAVE_003",
+  "TestVR_SAVE_005",
+  "TestVR_SAVE_006",
+  "TestVR_SAVE_008",
+  "TestVR_SAVE_011",
+  "TestVR_SAVE_012",
+  "TestVR_SAVE_013",
+  "TestVR_SAVE_014",
+  "TestVR_SAVE_015",
+  "TestVR_SAVE_016",
+  "TestVR_SAVE_017",
+] }
+
+[[journey]]
+id = "blind-hold-set"
+title = "Blind contracts, set"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_SET_001",
+  "TestVR_SET_002",
+  "TestVR_SET_003",
+  "TestVR_SET_004",
+  "TestVR_SET_005",
+  "TestVR_SET_006",
+  "TestVR_SET_007",
+] }
+
+[[journey]]
+id = "blind-hold-shell"
+title = "Blind contracts, shell"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_SHELL_001",
+  "TestVR_SHELL_002",
+  "TestVR_SHELL_003",
+  "TestVR_SHELL_005",
+  "TestVR_SHELL_006",
+  "TestVR_SHELL_007",
+  "TestVR_SHELL_009",
+  "TestVR_SHELL_011",
+  "TestVR_SHELL_012",
+  "TestVR_SHELL_013",
+  "TestVR_SHELL_014",
+  "TestVR_SHELL_015",
+  "TestVR_SHELL_018",
+  "TestVR_SHELL_020",
+] }
+
+[[journey]]
+id = "blind-hold-text"
+title = "Blind contracts, text"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_TEXT_001",
+  "TestVR_TEXT_002",
+  "TestVR_TEXT_003",
+  "TestVR_TEXT_004",
+  "TestVR_TEXT_005",
+  "TestVR_TEXT_006",
+  "TestVR_TEXT_007",
+  "TestVR_TEXT_008",
+] }
+
+[[journey]]
+id = "blind-hold-update"
+title = "Blind contracts, update"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_UPDATE_001",
+  "TestVR_UPDATE_002",
+  "TestVR_UPDATE_003",
+  "TestVR_UPDATE_004",
+  "TestVR_UPDATE_005",
+  "TestVR_UPDATE_006",
+] }
+
+[[journey]]
+id = "blind-hold-web"
+title = "Blind contracts, web"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "{batch}"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_WEB_002",
+  "TestVR_WEB_003",
+  "TestVR_WEB_005",
+  "TestVR_WEB_006",
+  "TestVR_WEB_011",
 ] }
 
 # blind benchmark: end
