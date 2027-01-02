@@ -22,6 +22,11 @@ reviewer who had not seen the control result predicted it. Evidence: [levels](ev
 
 These are journey counts, not a share of what customers do.
 
+**Corrected after review, 2 January 2027.** This report first called that result a "false pass". Every step of `UJ-CLI-004` expects a refusal, so
+passing on the refusing program is right, and it does fail on the accepting one. It is still not verified: it never checks which refusal was given,
+and has no accepted command, so it cannot tell a working program from one that refuses everything. The results are unchanged; the report as
+reviewed is commit `a8f2b5e4`.
+
 ## Why 180 are held
 
 | Blocker | Journeys it touches | Who can lift it |
@@ -59,7 +64,7 @@ checked the program's SHA-256 against Gate's stored record.
 | Generated twice and compared | 33 files equal |
 | Gate: flowkit, Go QA, `viewright-cli`, `viewright-dev` at `f441221b` | pass |
 | Runner's own verification of both real runs | pass |
-| Stand-in that refuses everything | `UJ-CLI-004` passed: **false pass** |
+| Stand-in that refuses everything | `UJ-CLI-004` passed. Expected for a refusal, but see the correction above |
 | Stand-in that accepts everything | `UJ-CLI-004` failed at step 1, as it should |
 
 ## Compared with the old journeys
