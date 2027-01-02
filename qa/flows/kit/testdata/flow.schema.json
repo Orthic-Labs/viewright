@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orthiclabs.com/schemas/ux-flow-1.json",
+  "title": "User flows of one product area",
+  "description": "The canonical user flows. Screens are nodes, actions are edges, journeys are paths through them. Everything is said in the words a person sees, never in selectors or function names.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "product", "area", "title", "screens", "actions", "journeys"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema": { "const": "ux-flow/1" },
+    "product": { "type": "string", "minLength": 1 },
+    "area": { "type": "string", "pattern": "^[A-Z]{2,8}$" },
+    "title": { "type": "string", "minLength": 1 },
+    "screens": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/screen" } },
+    "actions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/action" } },
+    "journeys": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/journey" } }
+  },
+  "$defs": {
+    "slug": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,47}$" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "line", "quote", "kind"],
+      "properties": {
+        "path": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "quote": { "type": "string", "minLength": 8, "description": "Words copied from that line." },
+        "kind": { "enum": ["decision", "contract", "doc"] },
+        "dated": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      }
+    },
+    "screen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "shows"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "name": { "type": "string", "minLength": 1 },
+        "shows": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "name"],
+      "properties": {
+        "role": {
+          "enum": ["button", "menu", "menu item", "tab", "text", "text field", "checkbox", "switch", "choice", "link", "list",
+            "list item", "tree item", "heading", "image", "page", "editor", "toolbar", "dialog", "notice", "sidebar", "status",
+            "window", "document", "thumbnail", "table", "slider", "any"]
+        },
+        "name": { "type": "string", "minLength": 1, "description": "The label or text a person sees or a screen reader says." },
+        "in": { "type": "string", "minLength": 1, "description": "The named part of the screen that holds it." },
+        "label_known": { "type": "boolean", "description": "False when no source gives the exact label; the name then describes it." }
+      }
+    },
+    "value": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "array", "items": { "oneOf": [{ "type": "string" }, { "$ref": "#/$defs/fileref" }] } },
+        { "$ref": "#/$defs/fileref" }
+      ]
+    },
+    "fileref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file"],
+      "properties": { "file": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.)[^\\\\:]+$" } }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["see"],
+      "properties": {
+        "see": {
+          "enum": ["shown", "not shown", "text is", "text contains", "text does not contain", "value is", "enabled", "disabled",
+            "selected", "not selected", "focused", "count is", "file is", "file contains", "file unchanged", "file exists",
+            "file absent", "exit code is", "output is", "output contains", "output does not contain", "output field is", "looks"]
+        },
+        "target": { "$ref": "#/$defs/target" },
+        "file": { "type": "string" },
+        "field": { "type": "string", "pattern": "^/", "description": "A JSON pointer into a command's printed answer." },
+        "value": { "$ref": "#/$defs/value" },
+        "within_ms": { "type": "integer", "minimum": 0, "description": "Only when a source states a time." }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "see": { "enum": ["file is", "file contains"] } } },
+          "then": { "required": ["file", "value"] }
+        },
+        {
+          "if": { "properties": { "see": { "enum": ["file unchanged", "file exists", "file absent"] } } },
+          "then": { "required": ["file"] }
+        },
+        {
+          "if": { "properties": { "see": { "const": "output field is" } } },
+          "then": { "required": ["field", "value"] }
+        },
+        {
+          "if": { "properties": { "see": { "enum": ["exit code is", "output is", "output contains", "output does not contain"] } } },
+          "then": { "required": ["value"] }
+        },
+        {
+          "if": {
+            "properties": {
+              "see": {
+                "enum": ["text is", "text contains", "text does not contain", "value is", "count is", "looks"]
+              }
+            }
+          },
+          "then": { "required": ["target", "value"] }
+        },
+        {
+          "if": {
+            "properties": {
+              "see": { "enum": ["shown", "not shown", "enabled", "disabled", "selected", "not selected", "focused"] }
+            }
+          },
+          "then": { "required": ["target"] }
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "from", "to", "do", "says", "outcomes"],
+      "properties": {
+        "id": { "$ref": "#/$defs/slug" },
+        "from": { "$ref": "#/$defs/slug" },
+        "to": { "$ref": "#/$defs/slug" },
+        "do": {
+          "enum": ["launch", "open file", "open folder", "click", "double-click", "right-click", "press", "type", "replace text",
+            "select text", "drag", "drop files", "scroll", "resize window", "choose", "quit", "relaunch", "run command",
+            "another program writes", "another program deletes", "look"]
+        },
+        "target": { "$ref": "#/$defs/target" },
+        "to_target": { "$ref": "#/$defs/target" },
+        "value": { "$ref": "#/$defs/value" },
+        "takes_value": { "type": "boolean", "description": "True when each journey gives its own value." },
+        "says": { "type": "string", "minLength": 1, "description": "The step as one sentence for a person." },
+        "outcomes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/outcome" } }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action"],
+      "properties": {
+        "action": { "$ref": "#/$defs/slug" },
+        "value": { "$ref": "#/$defs/value" },
+        "file": { "type": "string" },
+        "outcomes": { "type": "array", "items": { "$ref": "#/$defs/outcome" }, "description": "What this journey expects after the step, besides the action's own outcomes." },
+        "picture": { "type": "string", "minLength": 1, "description": "What a person must judge on a picture taken here." }
+      }
+    },
+    "startfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/fileref/properties/file" },
+        "text": { "type": "string" },
+        "base64": { "type": "string" },
+        "sample": { "type": "string", "minLength": 1, "description": "A file that must be made or supplied, described exactly." }
+      },
+      "oneOf": [{ "required": ["text"] }, { "required": ["base64"] }, { "required": ["sample"] }]
+    },
+    "journey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "actor", "goal", "state", "kind", "platforms", "start", "path", "requirements", "issues", "workorders", "sources"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^UJ-[A-Z]{2,8}-\\d{3}$" },
+        "title": { "type": "string", "minLength": 1 },
+        "actor": { "type": "string", "minLength": 1 },
+        "goal": { "type": "string", "minLength": 1 },
+        "state": { "enum": ["current", "pending", "disputed"] },
+        "kind": { "enum": ["main", "failure", "recovery", "boundary"] },
+        "question": { "type": "string", "minLength": 1 },
+        "platforms": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["windows", "macos"] } },
+        "start": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["screen"],
+          "properties": {
+            "screen": { "$ref": "#/$defs/slug" },
+            "files": { "type": "array", "items": { "$ref": "#/$defs/startfile" } },
+            "open": { "type": "array", "items": { "type": "string" }, "description": "Files already open in tabs, in order." },
+            "facts": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] } }
+          }
+        },
+        "path": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "requirements": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^VR-[A-Z]{2,8}-\\d{3}$" } },
+        "issues": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[\\w.-]+/[\\w.-]+#\\d+$" } },
+        "workorders": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/source" } }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "state": { "const": "disputed" } } },
+          "then": { "required": ["question"], "properties": { "path": { "maxItems": 0 } } },
+          "else": { "properties": { "path": { "minItems": 1 }, "question": false } }
+        }
+      ]
+    }
+  }
+}

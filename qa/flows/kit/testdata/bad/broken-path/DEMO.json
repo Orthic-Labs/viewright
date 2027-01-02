@@ -1,0 +1,27 @@
+{
+  "schema": "ux-flow/1",
+  "product": "Demo",
+  "area": "DEMO",
+  "title": "Made-up demo",
+  "screens": [
+    {"id": "terminal", "name": "Terminal", "shows": ["a prompt"]},
+    {"id": "editor", "name": "Editor", "shows": ["the text of one file"]}
+  ],
+  "actions": [
+    {"id": "ask-version", "from": "terminal", "to": "terminal", "do": "run command", "value": ["version"],
+      "says": "Ask for the version.", "outcomes": [{"see": "exit code is", "value": 0}, {"see": "output contains", "value": "demo"}]},
+    {"id": "save", "from": "editor", "to": "editor", "do": "click", "target": {"role": "button", "name": "Save"},
+      "says": "Click Save.", "outcomes": [{"see": "file contains", "file": "a.txt", "value": "hello"}]}
+  ],
+  "journeys": [
+    {"id": "UJ-DEMO-001", "title": "Ask for the version", "actor": "A person in a terminal", "goal": "Know the version",
+      "state": "current", "kind": "main", "platforms": ["windows", "macos"], "start": {"screen": "editor"},
+      "path": [{"action": "ask-version"}], "requirements": ["VR-DEMO-001"], "issues": ["example/demo#1"], "workorders": [],
+      "sources": [{"path": "notes.md", "line": 3, "quote": "The version command prints", "kind": "doc"}]},
+    {"id": "UJ-DEMO-002", "title": "Save a file", "actor": "A writer", "goal": "Keep the text",
+      "state": "current", "kind": "main", "platforms": ["windows"],
+      "start": {"screen": "editor", "files": [{"name": "a.txt", "text": "hello"}], "open": ["a.txt"]},
+      "path": [{"action": "save"}], "requirements": ["VR-DEMO-001"], "issues": [], "workorders": ["WO-1"],
+      "sources": [{"path": "notes.md", "line": 4, "quote": "Save writes the text", "kind": "decision"}]}
+  ]
+}

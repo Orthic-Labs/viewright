@@ -1,0 +1,3 @@
+{
+  "targets": {"button|Save|": {"selector": "button.save", "text": "exact", "value": "hello"}}
+}

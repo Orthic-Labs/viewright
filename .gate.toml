@@ -52,6 +52,18 @@ build = [
 ]
 tests = ["go vet ./...", "go test -count=1 ./functions ./fixture ./vr ./engine"]
 
+# The blind QA benchmark's tool (Adrian, 2 January 2027): user flows in, Go journeys out. See qa/flows/README.md.
+[workspace.qa-flowkit]
+dir = "qa/flows/kit"
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["windows", "macos"]
+build = [
+  { systems = ["windows"], cmd = "go build -buildvcs=false -o \"%GATE_TARGET_DIR%\\flowkit.exe\" . && go build -buildvcs=false -o \"%GATE_TARGET_DIR%\\standin.exe\" ./standin", outputs = ["flowkit.exe", "standin.exe"] },
+  { systems = ["macos"], cmd = "go build -buildvcs=false -o \"$GATE_TARGET_DIR/flowkit\" . && go build -buildvcs=false -o \"$GATE_TARGET_DIR/standin\" ./standin", outputs = ["flowkit", "standin"] },
+]
+tests = ["go vet ./...", "go test -count=1 ./..."]
+
 # The same check CI and the web build run first. A version refresh that leaves the licence notices behind stops
 # here, not in CI (31 December 2026).
 [[check]]

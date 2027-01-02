@@ -1,0 +1,7 @@
+{
+  "targets": {"button|Save|": {"selector": "button.save", "text": "exact", "nth": 1}},
+  "actions": {},
+  "outcomes": {},
+  "journeys": {},
+  "window_hold": ""
+}
