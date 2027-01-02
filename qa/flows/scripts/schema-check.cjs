@@ -5,12 +5,13 @@ const path = require("node:path");
 const [, , ajvFolder, schemaFile, flows] = process.argv;
 const Ajv = require(path.join(ajvFolder, "dist/2020.js")).default;
 const check = new Ajv({ allErrors: true, strict: false }).compile(JSON.parse(fs.readFileSync(schemaFile, "utf8")));
+const say = (...words) => process.stdout.write(`${words.join(" ")}\n`);
 let bad = 0;
 for (const name of fs.readdirSync(flows).filter((n) => n.endsWith(".json")).sort()) {
   const ok = check(JSON.parse(fs.readFileSync(path.join(flows, name), "utf8")));
   const errors = ok ? [] : check.errors;
   bad += errors.length;
-  console.log(name, ok ? "ok" : `${errors.length} errors`);
-  for (const e of errors.slice(0, 12)) console.log("  ", e.instancePath, e.message, JSON.stringify(e.params).slice(0, 120));
+  say(name, ok ? "ok" : `${errors.length} errors`);
+  for (const e of errors.slice(0, 12)) say("  ", e.instancePath, e.message, JSON.stringify(e.params).slice(0, 120));
 }
 process.exit(bad ? 1 : 0);
