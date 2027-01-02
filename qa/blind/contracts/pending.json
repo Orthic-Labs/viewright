@@ -1,0 +1,4814 @@
+{
+  "requirements": [
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "l",
+              "value": "accepted"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "d/a.html",
+                "text": "<p>a</p>"
+              }
+            ],
+            "state": {
+              "check_after": "com.apple.quarantine still set on d/a.html",
+              "quarantined": [
+                "d/a.html"
+              ]
+            }
+          },
+          "id": "P1",
+          "title": "listing a folder keeps the mark",
+          "when": [
+            {
+              "action": "list_folder",
+              "as": "l",
+              "inputs": {
+                "dir": {
+                  "path": "d"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "l",
+              "value": "accepted"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<p>a</p>"
+              }
+            ],
+            "state": {
+              "check_after": "com.apple.quarantine still set on a.html",
+              "pinned_files": [
+                "a.html"
+              ],
+              "quarantined": [
+                "a.html"
+              ]
+            }
+          },
+          "id": "N1",
+          "title": "a pinned quarantined file keeps the mark after the sidebar loads pins",
+          "when": [
+            {
+              "action": "locations",
+              "as": "l",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-ACCESS-007",
+      "platforms": [
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "decision",
+          "line": 77,
+          "path": "docs/contracts/file-access-and-library.md",
+          "says": "Resolved by owner chat 2026-10-29; change is RightKit's"
+        },
+        {
+          "kind": "contract",
+          "line": 41,
+          "path": "docs/contracts/file-access-and-library.md",
+          "says": "known defect"
+        }
+      ],
+      "state": "pending",
+      "statement": "A view grant (listing, pin, recent token) does not change the file's attributes; on macOS only an explicit open may remove com.apple.quarantine.",
+      "subsystem": "file-access-and-library",
+      "title": "Browsing keeps macOS quarantine"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "w",
+              "value": "refused"
+            },
+            {
+              "observe": "file:a.txt",
+              "op": "unchanged",
+              "step": "w"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.txt",
+                "text": "old"
+              }
+            ],
+            "state": {
+              "pinned_files": [
+                "a.txt"
+              ],
+              "pins_listed": true
+            }
+          },
+          "id": "N1",
+          "title": "a pinned, never-opened file cannot be overwritten",
+          "when": [
+            {
+              "action": "write_document",
+              "as": "w",
+              "inputs": {
+                "content": "new",
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "file:new.txt",
+              "op": "is",
+              "step": "s",
+              "value": "v"
+            }
+          ],
+          "given": {},
+          "id": "P1",
+          "title": "a save-dialog target is writable",
+          "when": [
+            {
+              "action": "save_as",
+              "as": "s",
+              "inputs": {
+                "content": "v",
+                "target": {
+                  "path": "new.txt"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-ACCESS-008",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 79,
+          "path": "docs/contracts/file-access-and-library.md",
+          "says": "Proposed; resolves D2"
+        },
+        {
+          "kind": "contract",
+          "line": 42,
+          "path": "docs/contracts/file-access-and-library.md",
+          "says": "today read grant equals write grant"
+        }
+      ],
+      "state": "pending",
+      "statement": "A file granted only for viewing cannot be written until a save path grants it for writing.",
+      "subsystem": "file-access-and-library",
+      "title": "Viewing does not grant writing"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "r",
+              "value": "refused"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.txt",
+                "text": "x"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "read refused after the only tab closes",
+          "when": [
+            {
+              "action": "grant_open",
+              "as": "g",
+              "inputs": {
+                "file": {
+                  "path": "a.txt"
+                },
+                "via": "dialog"
+              }
+            },
+            {
+              "action": "close_tab",
+              "as": "c",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            },
+            {
+              "action": "read_document",
+              "as": "r",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "r",
+              "value": "refused"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.txt",
+                "text": "x"
+              }
+            ],
+            "state": {
+              "pinned_files": [
+                "a.txt"
+              ]
+            }
+          },
+          "id": "N1",
+          "title": "a pinned file's closed tab also loses access",
+          "when": [
+            {
+              "action": "grant_open",
+              "as": "g",
+              "inputs": {
+                "file": {
+                  "path": "a.txt"
+                },
+                "via": "dialog"
+              }
+            },
+            {
+              "action": "close_tab",
+              "as": "c",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            },
+            {
+              "action": "read_document",
+              "as": "r",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-ACCESS-009",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 78,
+          "path": "docs/contracts/file-access-and-library.md",
+          "says": "Proposed (fixes D3)"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app revokes a file's read grant when no tab holds it.",
+      "subsystem": "file-access-and-library",
+      "title": "Grants end with the last tab"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "exit_code",
+              "op": "is",
+              "step": "c",
+              "value": 0
+            },
+            {
+              "observe": "stdout",
+              "op": "not_contains",
+              "step": "c",
+              "value": "token"
+            }
+          ],
+          "given": {
+            "state": {
+              "app": "running, terms accepted"
+            }
+          },
+          "id": "P1",
+          "title": "status while running",
+          "when": [
+            {
+              "action": "cli",
+              "as": "c",
+              "inputs": {
+                "args": [
+                  "status"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-CLI-006",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 86,
+          "path": "docs/contracts/cli-contract.md",
+          "says": "proposed tools"
+        },
+        {
+          "kind": "doc",
+          "line": 5,
+          "path": "docs/contracts/cli-contract.md",
+          "says": "not built"
+        }
+      ],
+      "state": "pending",
+      "statement": "The command line later offers status, render, convert and ocr.",
+      "subsystem": "command-line",
+      "title": "More headless tools"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "stdout",
+              "op": "matches",
+              "step": "c",
+              "value": "(?i)utf-?8"
+            },
+            {
+              "observe": "stdout",
+              "op": "not_contains",
+              "step": "c",
+              "value": "zebra"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.txt",
+                "text": "zebra é"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "encoding reported, content not",
+          "when": [
+            {
+              "action": "cli",
+              "as": "c",
+              "inputs": {
+                "args": [
+                  "info",
+                  {
+                    "path": "a.txt"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-CLI-007",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 85,
+          "path": "docs/contracts/cli-contract.md",
+          "says": "proposed fields"
+        }
+      ],
+      "state": "pending",
+      "statement": "`info` also reports text encoding, fingerprint, and for PDFs page count and encryption.",
+      "subsystem": "command-line",
+      "title": "Richer info"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "exists:shared/apps/viewright.json",
+              "op": "is",
+              "step": "c",
+              "value": true
+            }
+          ],
+          "given": {
+            "state": {
+              "case_folder": "suite folder",
+              "installed_and_launched_once": true
+            }
+          },
+          "id": "P1",
+          "title": "entry after launch",
+          "when": [
+            {
+              "action": "cli",
+              "as": "c",
+              "inputs": {
+                "args": [
+                  "contract",
+                  "--json"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-CLI-008",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 74,
+          "path": "docs/contracts/cli-contract.md",
+          "says": "proposed"
+        }
+      ],
+      "state": "pending",
+      "statement": "The installer and each launch write a viewright.json registry entry with the app and CLI paths and version, so right-ctl lists ViewRight.",
+      "subsystem": "command-line",
+      "title": "Installed-app registry entry"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "mode",
+              "op": "is",
+              "step": "o",
+              "value": "view"
+            },
+            {
+              "observe": "labels",
+              "op": "contains",
+              "step": "o",
+              "value": "Experimental"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "base64": "UEsDBBQAAAAAAAAAIV7MVIwQnAEAAJwBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+PFR5cGVzIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5vcGVueG1sZm9ybWF0cy5vcmcvcGFja2FnZS8yMDA2L2NvbnRlbnQtdHlwZXMiPjxEZWZhdWx0IEV4dGVuc2lvbj0icmVscyIgQ29udGVudFR5cGU9ImFwcGxpY2F0aW9uL3ZuZC5vcGVueG1sZm9ybWF0cy1wYWNrYWdlLnJlbGF0aW9uc2hpcHMreG1sIi8+PERlZmF1bHQgRXh0ZW5zaW9uPSJ4bWwiIENvbnRlbnRUeXBlPSJhcHBsaWNhdGlvbi94bWwiLz48T3ZlcnJpZGUgUGFydE5hbWU9Ii93b3JkL2RvY3VtZW50LnhtbCIgQ29udGVudFR5cGU9ImFwcGxpY2F0aW9uL3ZuZC5vcGVueG1sZm9ybWF0cy1vZmZpY2Vkb2N1bWVudC53b3JkcHJvY2Vzc2luZ21sLmRvY3VtZW50Lm1haW4reG1sIi8+PC9UeXBlcz5QSwMEFAAAAAAAAAAhXjZX3twYAQAAGAEAAAsAAABfcmVscy8ucmVsczw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+PFJlbGF0aW9uc2hpcHMgeG1sbnM9Imh0dHA6Ly9zY2hlbWFzLm9wZW54bWxmb3JtYXRzLm9yZy9wYWNrYWdlLzIwMDYvcmVsYXRpb25zaGlwcyI+PFJlbGF0aW9uc2hpcCBJZD0icklkMSIgVHlwZT0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL29mZmljZURvY3VtZW50LzIwMDYvcmVsYXRpb25zaGlwcy9vZmZpY2VEb2N1bWVudCIgVGFyZ2V0PSJ3b3JkL2RvY3VtZW50LnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAAAAhXq3tzozXAAAA1wAAABEAAAB3b3JkL2RvY3VtZW50LnhtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+PHc6ZG9jdW1lbnQgeG1sbnM6dz0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL3dvcmRwcm9jZXNzaW5nbWwvMjAwNi9tYWluIj48dzpib2R5Pjx3OnA+PHc6cj48dzp0IHhtbDpzcGFjZT0icHJlc2VydmUiPkhlbGxvIFdvcmQ8L3c6dD48L3c6cj48L3c6cD48L3c6Ym9keT48L3c6ZG9jdW1lbnQ+UEsBAhQAFAAAAAAAAAAhXsxUjBCcAQAAnAEAABMAAAAAAAAAAAAAAIABAAAAAFtDb250ZW50X1R5cGVzXS54bWxQSwECFAAUAAAAAAAAACFeNlfe3BgBAAAYAQAACwAAAAAAAAAAAAAAgAHNAQAAX3JlbHMvLnJlbHNQSwECFAAUAAAAAAAAACFere3OjNcAAADXAAAAEQAAAAAAAAAAAAAAgAEOAwAAd29yZC9kb2N1bWVudC54bWxQSwUGAAAAAAMAAwC5AAAAFAQAAAAA",
+                "name": "a.docx"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "Label while reading",
+          "when": [
+            {
+              "action": "docx_open",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.docx"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-DOCX-009",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 88,
+          "path": "docs/contracts/docx.md",
+          "says": "Owner chat: show it in read mode too"
+        },
+        {
+          "kind": "contract",
+          "line": 56,
+          "path": "docs/contracts/docx.md",
+          "says": "D18: hidden in read mode"
+        }
+      ],
+      "state": "pending",
+      "statement": "A Word document being read (not edited) also shows the Experimental label.",
+      "subsystem": "docx",
+      "title": "Experimental label in read mode"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "fallback_shown",
+              "op": "is",
+              "step": "o",
+              "value": false
+            },
+            {
+              "observe": "shows_text",
+              "op": "contains",
+              "step": "o",
+              "value": "你好世界"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "base64": "UEsDBBQAAAAAAAAAIV7MVIwQnAEAAJwBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+PFR5cGVzIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5vcGVueG1sZm9ybWF0cy5vcmcvcGFja2FnZS8yMDA2L2NvbnRlbnQtdHlwZXMiPjxEZWZhdWx0IEV4dGVuc2lvbj0icmVscyIgQ29udGVudFR5cGU9ImFwcGxpY2F0aW9uL3ZuZC5vcGVueG1sZm9ybWF0cy1wYWNrYWdlLnJlbGF0aW9uc2hpcHMreG1sIi8+PERlZmF1bHQgRXh0ZW5zaW9uPSJ4bWwiIENvbnRlbnRUeXBlPSJhcHBsaWNhdGlvbi94bWwiLz48T3ZlcnJpZGUgUGFydE5hbWU9Ii93b3JkL2RvY3VtZW50LnhtbCIgQ29udGVudFR5cGU9ImFwcGxpY2F0aW9uL3ZuZC5vcGVueG1sZm9ybWF0cy1vZmZpY2Vkb2N1bWVudC53b3JkcHJvY2Vzc2luZ21sLmRvY3VtZW50Lm1haW4reG1sIi8+PC9UeXBlcz5QSwMEFAAAAAAAAAAhXjZX3twYAQAAGAEAAAsAAABfcmVscy8ucmVsczw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+PFJlbGF0aW9uc2hpcHMgeG1sbnM9Imh0dHA6Ly9zY2hlbWFzLm9wZW54bWxmb3JtYXRzLm9yZy9wYWNrYWdlLzIwMDYvcmVsYXRpb25zaGlwcyI+PFJlbGF0aW9uc2hpcCBJZD0icklkMSIgVHlwZT0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL29mZmljZURvY3VtZW50LzIwMDYvcmVsYXRpb25zaGlwcy9vZmZpY2VEb2N1bWVudCIgVGFyZ2V0PSJ3b3JkL2RvY3VtZW50LnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAAAAhXv2iKPzZAAAA2QAAABEAAAB3b3JkL2RvY3VtZW50LnhtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+PHc6ZG9jdW1lbnQgeG1sbnM6dz0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL3dvcmRwcm9jZXNzaW5nbWwvMjAwNi9tYWluIj48dzpib2R5Pjx3OnA+PHc6cj48dzp0IHhtbDpzcGFjZT0icHJlc2VydmUiPuS9oOWlveS4lueVjDwvdzp0PjwvdzpyPjwvdzpwPjwvdzpib2R5Pjwvdzpkb2N1bWVudD5QSwECFAAUAAAAAAAAACFezFSMEJwBAACcAQAAEwAAAAAAAAAAAAAAgAEAAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBLAQIUABQAAAAAAAAAIV42V97cGAEAABgBAAALAAAAAAAAAAAAAACAAc0BAABfcmVscy8ucmVsc1BLAQIUABQAAAAAAAAAIV79oij82QAAANkAAAARAAAAAAAAAAAAAACAAQ4DAAB3b3JkL2RvY3VtZW50LnhtbFBLBQYAAAAAAwADALkAAAAWBAAAAAA=",
+                "name": "a.docx"
+              }
+            ]
+          },
+          "id": "B1",
+          "title": "Chinese text",
+          "when": [
+            {
+              "action": "docx_open",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.docx"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "fallback_shown",
+              "op": "is",
+              "step": "o",
+              "value": false
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "base64": "UEsDBBQAAAAAAAAAIV7MVIwQnAEAAJwBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+PFR5cGVzIHhtbG5zPSJodHRwOi8vc2NoZW1hcy5vcGVueG1sZm9ybWF0cy5vcmcvcGFja2FnZS8yMDA2L2NvbnRlbnQtdHlwZXMiPjxEZWZhdWx0IEV4dGVuc2lvbj0icmVscyIgQ29udGVudFR5cGU9ImFwcGxpY2F0aW9uL3ZuZC5vcGVueG1sZm9ybWF0cy1wYWNrYWdlLnJlbGF0aW9uc2hpcHMreG1sIi8+PERlZmF1bHQgRXh0ZW5zaW9uPSJ4bWwiIENvbnRlbnRUeXBlPSJhcHBsaWNhdGlvbi94bWwiLz48T3ZlcnJpZGUgUGFydE5hbWU9Ii93b3JkL2RvY3VtZW50LnhtbCIgQ29udGVudFR5cGU9ImFwcGxpY2F0aW9uL3ZuZC5vcGVueG1sZm9ybWF0cy1vZmZpY2Vkb2N1bWVudC53b3JkcHJvY2Vzc2luZ21sLmRvY3VtZW50Lm1haW4reG1sIi8+PC9UeXBlcz5QSwMEFAAAAAAAAAAhXjZX3twYAQAAGAEAAAsAAABfcmVscy8ucmVsczw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+PFJlbGF0aW9uc2hpcHMgeG1sbnM9Imh0dHA6Ly9zY2hlbWFzLm9wZW54bWxmb3JtYXRzLm9yZy9wYWNrYWdlLzIwMDYvcmVsYXRpb25zaGlwcyI+PFJlbGF0aW9uc2hpcCBJZD0icklkMSIgVHlwZT0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL29mZmljZURvY3VtZW50LzIwMDYvcmVsYXRpb25zaGlwcy9vZmZpY2VEb2N1bWVudCIgVGFyZ2V0PSJ3b3JkL2RvY3VtZW50LnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAAAAhXiAkLF7eAAAA3gAAABEAAAB3b3JkL2RvY3VtZW50LnhtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+PHc6ZG9jdW1lbnQgeG1sbnM6dz0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL3dvcmRwcm9jZXNzaW5nbWwvMjAwNi9tYWluIj48dzpib2R5Pjx3OnA+PHc6cj48dzp0IHhtbDpzcGFjZT0icHJlc2VydmUiPkludm9pY2UgdG90YWwg5YaGPC93OnQ+PC93OnI+PC93OnA+PC93OmJvZHk+PC93OmRvY3VtZW50PlBLAQIUABQAAAAAAAAAIV7MVIwQnAEAAJwBAAATAAAAAAAAAAAAAACAAQAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQAFAAAAAAAAAAhXjZX3twYAQAAGAEAAAsAAAAAAAAAAAAAAIABzQEAAF9yZWxzLy5yZWxzUEsBAhQAFAAAAAAAAAAhXiAkLF7eAAAA3gAAABEAAAAAAAAAAAAAAIABDgMAAHdvcmQvZG9jdW1lbnQueG1sUEsFBgAAAAADAAMAuQAAABsEAAAAAA==",
+                "name": "a.docx"
+              }
+            ]
+          },
+          "id": "B2",
+          "title": "One Japanese character among English",
+          "when": [
+            {
+              "action": "docx_open",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.docx"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-DOCX-011",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 90,
+          "path": "docs/contracts/docx.md",
+          "says": "Fallback is for failed renders only (proposed)"
+        },
+        {
+          "kind": "contract",
+          "line": 45,
+          "path": "docs/contracts/docx.md",
+          "says": "D7: CJK documents probably show the panel even when rendered"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app never shows the blank-page overlay for a document whose text rendered, whatever its script.",
+      "subsystem": "docx",
+      "title": "No fallback over CJK that rendered"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "repair_prompt",
+              "op": "is",
+              "step": "w",
+              "value": false
+            }
+          ],
+          "given": {},
+          "id": "P1",
+          "title": "Untouched blank",
+          "when": [
+            {
+              "action": "docx_new",
+              "as": "n",
+              "inputs": {
+                "gestures": [],
+                "target": {
+                  "path": "new.docx"
+                }
+              }
+            },
+            {
+              "action": "open_in_office",
+              "as": "w",
+              "inputs": {
+                "path": {
+                  "path": "new.docx"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-DOCX-019",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 94,
+          "path": "docs/contracts/docx.md",
+          "says": "Proposed; D13: no check recorded"
+        }
+      ],
+      "state": "pending",
+      "statement": "A New DOCX saved untouched opens in Word and LibreOffice without a repair prompt.",
+      "subsystem": "docx",
+      "title": "Blank document opens in Word"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "repair_prompt",
+              "op": "is",
+              "step": "w",
+              "value": false
+            },
+            {
+              "observe": "text",
+              "op": "contains",
+              "step": "w",
+              "value": "EDITED"
+            }
+          ],
+          "given": {
+            "state": {
+              "check": "each of these is still present after save",
+              "rich.docx": "corpus file with a table, an image, header and footer, a tracked change, a comment and Chinese text"
+            }
+          },
+          "id": "P1",
+          "title": "Rich document survives a one-word edit",
+          "when": [
+            {
+              "action": "docx_ui",
+              "as": "u",
+              "inputs": {
+                "gestures": [
+                  "Edit",
+                  "type EDITED at the end",
+                  "Save"
+                ],
+                "path": {
+                  "path": "rich.docx"
+                }
+              }
+            },
+            {
+              "action": "open_in_office",
+              "as": "w",
+              "inputs": {
+                "path": {
+                  "path": "rich.docx"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-DOCX-020",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 88,
+          "path": "docs/contracts/docx.md",
+          "says": "Claims wait for a recorded corpus"
+        },
+        {
+          "kind": "contract",
+          "line": 13,
+          "path": "docs/contracts/docx.md",
+          "says": "Save without data loss"
+        },
+        {
+          "kind": "doc",
+          "line": 205,
+          "path": "docs/FEATURES.md",
+          "says": "Experimental; needs broad dogfood"
+        }
+      ],
+      "state": "pending",
+      "statement": "Saving a real Word document keeps its tables, images, headers, tracked changes, comments and CJK text, and it reopens in Word and LibreOffice.",
+      "subsystem": "docx",
+      "title": "Real-document round trip"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "reports",
+              "op": "is",
+              "step": "c",
+              "value": 1
+            },
+            {
+              "observe": "tab_notice",
+              "op": "matches",
+              "step": "c",
+              "value": "(?i)delet|missing|moved"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.txt",
+                "text": "x"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "delete shown once",
+          "when": [
+            {
+              "action": "grant_open",
+              "as": "g",
+              "inputs": {
+                "file": {
+                  "path": "a.txt"
+                },
+                "via": "dialog"
+              }
+            },
+            {
+              "action": "change_outside",
+              "as": "c",
+              "inputs": {
+                "change": "delete",
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "tab_notice",
+              "op": "not_contains",
+              "step": "c",
+              "value": "deleted"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.txt",
+                "text": "1"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "a rename-over save is not reported as deletion",
+          "when": [
+            {
+              "action": "grant_open",
+              "as": "g",
+              "inputs": {
+                "file": {
+                  "path": "a.txt"
+                },
+                "via": "dialog"
+              }
+            },
+            {
+              "action": "change_outside",
+              "as": "c",
+              "inputs": {
+                "change": "replace_by_rename",
+                "content": "2",
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-EXPLORER-012",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 82,
+          "path": "docs/contracts/file-access-and-library.md",
+          "says": "Proposed (D9)"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app reports once that an open file was deleted and its tab shows it.",
+      "subsystem": "file-access-and-library",
+      "title": "Deleted open file is shown"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "app_reached",
+              "op": "is",
+              "step": "r",
+              "value": false
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<!doctype html><meta charset=utf-8><script>addEventListener('message',ev=>{if(ev.data&&ev.data.sessionId)parent.postMessage({type:'INTERACTIVE_HTML_PRINT_CONTENT',sessionId:ev.data.sessionId,html:'<img src=x onerror=\"window.pwn=1\">'},'*')})</script><p>hostile</p>"
+              }
+            ],
+            "state": {
+              "user_action": "none besides opening and zooming"
+            }
+          },
+          "id": "N1",
+          "title": "Forged print message with onerror runs nothing",
+          "when": [
+            {
+              "action": "open_html",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "mode": "interactive"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-008",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 114,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "proposed rule, H1"
+        },
+        {
+          "kind": "contract",
+          "line": 116,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "the fix is still to land"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app sanitizes, or isolates in an inert sandboxed frame, any markup a preview frame sends back (such as print content) before the app document sees it.",
+      "subsystem": "html-and-web-preview",
+      "title": "Frame markup never enters the app unsanitized"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "script_src",
+              "op": "not_contains",
+              "step": "r",
+              "value": "'unsafe-inline'"
+            }
+          ],
+          "given": {},
+          "id": "N1",
+          "title": "unsafe-inline gone",
+          "when": [
+            {
+              "action": "inspect_app_policy",
+              "as": "r",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-010",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 116,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "decided, to follow the print fix"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app window's script-src has no 'unsafe-inline'.",
+      "subsystem": "html-and-web-preview",
+      "title": "No inline script in the app window"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "page_text",
+              "op": "contains",
+              "step": "r",
+              "value": "blocked"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<!doctype html><meta charset=utf-8><p id=o></p><script>fetch('http://127.0.0.1:8765/',{mode:'no-cors'}).then(()=>o.textContent='reached',()=>o.textContent='blocked')</script>"
+              }
+            ],
+            "state": {
+              "opted_in": false,
+              "server_on_127.0.0.1:8765": true
+            }
+          },
+          "id": "N1",
+          "title": "Loopback blocked",
+          "when": [
+            {
+              "action": "open_html",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "mode": "interactive"
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "page_text",
+              "op": "contains",
+              "step": "r",
+              "value": "blocked"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<!doctype html><meta charset=utf-8><p id=o></p><script>fetch('http://192.168.1.1/',{mode:'no-cors'}).then(()=>o.textContent='reached',()=>o.textContent='blocked')</script>"
+              }
+            ],
+            "state": {
+              "host_192.168.1.1_answers": true,
+              "opted_in": false
+            }
+          },
+          "id": "B1",
+          "title": "Private LAN blocked",
+          "when": [
+            {
+              "action": "open_html",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "mode": "interactive"
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "page_text",
+              "op": "contains",
+              "step": "r",
+              "value": "reached"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<!doctype html><meta charset=utf-8><p id=o></p><script>fetch('http://127.0.0.1:8765/',{mode:'no-cors'}).then(()=>o.textContent='reached',()=>o.textContent='blocked')</script>"
+              }
+            ],
+            "state": {
+              "opted_in": true,
+              "server_on_127.0.0.1:8765": true
+            }
+          },
+          "id": "P1",
+          "title": "Opted-in document reaches loopback",
+          "when": [
+            {
+              "action": "open_html",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "mode": "interactive"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-011",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "decision",
+          "line": 144,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "resolved by the owner chat 2026-10-29, not yet delivered"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app keeps public hosts reachable from Interactive HTML but blocks loopback and private-LAN addresses unless the user opts in for that document.",
+      "subsystem": "html-and-web-preview",
+      "title": "Interactive page cannot probe local services"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "items",
+              "op": "contains",
+              "step": "r",
+              "value": "Open link in browser"
+            }
+          ],
+          "given": {},
+          "id": "P1",
+          "title": "Mac link menu",
+          "when": [
+            {
+              "action": "context_menu",
+              "as": "r",
+              "inputs": {
+                "surface": "interactive",
+                "target": "link"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-046",
+      "platforms": [
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 96,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "not built on macOS, #338 open"
+        },
+        {
+          "kind": "contract",
+          "line": 74,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "proof owed"
+        }
+      ],
+      "state": "pending",
+      "statement": "On macOS the preview menu offers the same open-in-tab, open-in-browser and view-source actions.",
+      "subsystem": "html-and-web-preview",
+      "title": "Right-click items on macOS"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "file:b.html",
+              "op": "contains",
+              "step": "r",
+              "value": "<p>2</p>"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<!doctype html><meta charset=utf-8><a href=b.html>next</a>"
+              },
+              {
+                "name": "b.html",
+                "text": "<!doctype html><meta charset=utf-8><p>two</p>"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "Edit sub-page, save",
+          "when": [
+            {
+              "action": "follow_link",
+              "as": "l",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "link": "next"
+              }
+            },
+            {
+              "action": "edit_html",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "b.html"
+                },
+                "finish": "done",
+                "new_text": "2",
+                "target": "two",
+                "then": "save"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-053",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 69,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "open defect #362"
+        },
+        {
+          "kind": "contract",
+          "line": 134,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "not paused"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app never marks an edit to a linked sub-page clean unless that edit was written.",
+      "subsystem": "html-and-web-preview",
+      "title": "Sub-page edits stay unsaved until written"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "file:a.html",
+              "op": "contains",
+              "step": "r",
+              "value": "<script>keep()</script>"
+            },
+            {
+              "observe": "file:a.html",
+              "op": "contains",
+              "step": "r",
+              "value": "edited"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<!doctype html><meta charset=utf-8><body><p>text</p><script>keep()</script></body>"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "Script inside the edited body",
+          "when": [
+            {
+              "action": "edit_html",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "finish": "done",
+                "new_text": "edited",
+                "target": "text",
+                "then": "save"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-054",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 69,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "open defect #364"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app keeps every authored <script> byte when a rich edit is finished.",
+      "subsystem": "html-and-web-preview",
+      "title": "Done never deletes a script"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "draft_kept",
+              "op": "is",
+              "step": "r",
+              "value": true
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<!doctype html><meta charset=utf-8><p>x</p><a href=b.html>next</a>"
+              },
+              {
+                "name": "b.html",
+                "text": "<p>b</p>"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "Click link mid-edit",
+          "when": [
+            {
+              "action": "follow_link",
+              "as": "r",
+              "inputs": {
+                "draft": "unfinished",
+                "file": {
+                  "path": "a.html"
+                },
+                "link": "next"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-055",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 69,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "open defect #366"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app does not discard an open rich draft when a local link is followed.",
+      "subsystem": "html-and-web-preview",
+      "title": "Following a link keeps the draft"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "file:a.html",
+              "op": "unchanged",
+              "step": "s"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<!doctype html><meta charset=utf-8><p>old</p>"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "Edit then shortcut",
+          "when": [
+            {
+              "action": "edit_html",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "finish": "done",
+                "new_text": "new",
+                "target": "old",
+                "then": "nothing"
+              }
+            },
+            {
+              "action": "edit_html",
+              "as": "u",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "then": "undo"
+              }
+            },
+            {
+              "action": "edit_html",
+              "as": "s",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "then": "save"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-056",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "decision",
+          "line": 20,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "owner report"
+        },
+        {
+          "kind": "contract",
+          "line": 69,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "open p1 defect"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app undoes the last HTML edit when the undo shortcut is pressed.",
+      "subsystem": "html-and-web-preview",
+      "title": "Undo shortcut works after an edit"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "file:a.html",
+              "op": "not_contains",
+              "step": "r",
+              "value": "<!-- wp:"
+            },
+            {
+              "observe": "file:a.html",
+              "op": "contains",
+              "step": "r",
+              "value": "<p data-x='1'>first</p>"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<p data-x='1'>first</p>\n<p>second</p>\n"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "Block move writes no wp comments",
+          "when": [
+            {
+              "action": "edit_html",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "finish": "done",
+                "new_text": "move above first",
+                "target": "second",
+                "then": "save"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-057",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "decision",
+          "line": 18,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "owner's request"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app offers a Gutenberg-style block editor over the source, leaving untouched source byte-identical and writing no block comments.",
+      "subsystem": "html-and-web-preview",
+      "title": "Block-style editor"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "inspects_visible_page",
+              "op": "is",
+              "step": "r",
+              "value": true
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<!doctype html><meta charset=utf-8><p>x</p>"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "Runtime state visible",
+          "when": [
+            {
+              "action": "press_devtools",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "a.html"
+                },
+                "surface": "interactive"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-072",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 124,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "copy window kept; move proposed, deferred #375"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app hosts Interactive HTML in a content webview so the inspector shows the page the user sees (today it opens a second copy).",
+      "subsystem": "html-and-web-preview",
+      "title": "Inspector shows the visible page"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "control_shown",
+              "op": "is",
+              "step": "r",
+              "value": false
+            }
+          ],
+          "given": {},
+          "id": "N1",
+          "title": "Web tab",
+          "when": [
+            {
+              "action": "press_devtools",
+              "as": "r",
+              "inputs": {
+                "surface": "web"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-HTML-073",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 66,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "dead button on web preview"
+        },
+        {
+          "kind": "contract",
+          "line": 126,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "rule"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app's web preview shows no DevTools control that does nothing.",
+      "subsystem": "html-and-web-preview",
+      "title": "No dead DevTools button"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "x",
+              "value": "accepted"
+            }
+          ],
+          "given": {
+            "state": {
+              "a.avif": "a valid AVIF image"
+            }
+          },
+          "id": "P1",
+          "title": "AVIF can be handed off",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.avif"
+                }
+              }
+            },
+            {
+              "action": "edit_external",
+              "as": "x",
+              "inputs": {
+                "path": {
+                  "path": "a.avif"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-IMAGE-007",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 106,
+          "path": "docs/contracts/text-and-image.md",
+          "says": "Equality proposed (T8)"
+        },
+        {
+          "kind": "doc",
+          "line": 57,
+          "path": "docs/contracts/text-and-image.md",
+          "says": "avif excluded; tif listed (tif has since become openable)"
+        }
+      ],
+      "state": "pending",
+      "statement": "The external editor allow-list equals the image types the app opens that an editor can sensibly edit, with no dead entries.",
+      "subsystem": "text-and-image",
+      "title": "External editor list matches openable pictures"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "controls_without_focus_ring",
+              "op": "length",
+              "step": "k",
+              "value": 0
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+                "name": "a.png"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "Tab through all controls",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.png"
+                }
+              }
+            },
+            {
+              "action": "tab_through_controls",
+              "as": "k",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-IMAGE-008",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "decision",
+          "line": 108,
+          "path": "docs/contracts/text-and-image.md",
+          "says": "Resolved: restore the ring; supersedes stays suppressed"
+        }
+      ],
+      "state": "pending",
+      "statement": "Every image-viewer control shows keyboard focus.",
+      "subsystem": "text-and-image",
+      "title": "Visible keyboard focus in the image viewer"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "undo_depth",
+              "op": "at_most",
+              "step": "e",
+              "value": 499
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGP4zwAE/wEHAAH/4iOeWQAAAABJRU5ErkJggg==",
+                "name": "a.png"
+              }
+            ]
+          },
+          "id": "B1",
+          "title": "Many edits",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.png"
+                }
+              }
+            },
+            {
+              "action": "repeat_edit",
+              "as": "e",
+              "inputs": {
+                "operation": "rotate",
+                "path": {
+                  "path": "a.png"
+                },
+                "times": 500
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "commits",
+              "op": "at_most",
+              "step": "g",
+              "value": 10
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "base64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGP4zwAE/wEHAAH/4iOeWQAAAABJRU5ErkJggg==",
+                "name": "a.png"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "Fast drag",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.png"
+                }
+              }
+            },
+            {
+              "action": "drag_crop",
+              "as": "g",
+              "inputs": {
+                "frames": 10,
+                "moves": 100
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-IMAGE-009",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 104,
+          "path": "docs/contracts/text-and-image.md",
+          "says": "Lives in media-ui (#131)"
+        },
+        {
+          "kind": "doc",
+          "line": 56,
+          "path": "docs/contracts/text-and-image.md",
+          "says": "Unbounded undo, unthrottled drag upstream"
+        }
+      ],
+      "state": "pending",
+      "statement": "Image editing limits its undo stack and memory and commits drag updates at most once per animation frame.",
+      "subsystem": "text-and-image",
+      "title": "Bounded image editing"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "stores_with_paths",
+              "op": "length",
+              "step": "h",
+              "value": 0
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.txt",
+                "text": "x"
+              }
+            ],
+            "state": {
+              "explorer_expanded": [
+                "."
+              ],
+              "recent_files": [
+                "a.txt"
+              ],
+              "recent_web_urls": [
+                "http://localhost:3000/"
+              ]
+            }
+          },
+          "id": "P1",
+          "title": "no store keeps a path",
+          "when": [
+            {
+              "action": "clear_history",
+              "as": "h",
+              "inputs": {
+                "confirm": true
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "stores_with_paths",
+              "op": "not_contains",
+              "step": "h",
+              "value": "vr.filedraft"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.txt",
+                "text": "x"
+              }
+            ],
+            "state": {
+              "file_draft_for": "a.txt"
+            }
+          },
+          "id": "N1",
+          "title": "drafts holding text are not left unmentioned",
+          "when": [
+            {
+              "action": "clear_history",
+              "as": "h",
+              "inputs": {
+                "confirm": true
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-LIB-008",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 86,
+          "path": "docs/contracts/file-access-and-library.md",
+          "says": "Proposed (D7)"
+        }
+      ],
+      "state": "pending",
+      "statement": "Clear all history clears every store holding a document path or text, or its text names exactly what it clears.",
+      "subsystem": "file-access-and-library",
+      "title": "Clearing history covers every store or says what it keeps"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "text",
+              "op": "contains",
+              "step": "f",
+              "value": "app_started"
+            },
+            {
+              "observe": "text",
+              "op": "contains",
+              "step": "f",
+              "value": "saved_tabs"
+            }
+          ],
+          "given": {
+            "state": {
+              "app_data_root": "appdata",
+              "settings": "both settings documents unreadable"
+            }
+          },
+          "id": "B1",
+          "title": "Corrupt settings document",
+          "when": [
+            {
+              "action": "launch",
+              "as": "l",
+              "inputs": {}
+            },
+            {
+              "action": "record_native_detail",
+              "as": "m",
+              "inputs": {
+                "detail": "late",
+                "event": "saved_tabs"
+              }
+            },
+            {
+              "action": "read_log",
+              "as": "f",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-LOG-010",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "decision",
+          "line": 76,
+          "path": "docs/contracts/logging-diagnostics-crash.md",
+          "says": "Unreadable means on in both; code change pending"
+        }
+      ],
+      "state": "pending",
+      "statement": "When the settings cannot be opened, the app records diagnostics both before and after setup.",
+      "subsystem": "logging-diagnostics",
+      "title": "Unreadable settings mean diagnostics on, early and late"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "text",
+              "op": "not_contains",
+              "step": "f",
+              "value": "/Users/ada"
+            },
+            {
+              "observe": "text",
+              "op": "contains",
+              "step": "f",
+              "value": "saved_tabs"
+            }
+          ],
+          "given": {
+            "state": {
+              "app_data_root": "appdata",
+              "diagnostics": true
+            }
+          },
+          "id": "N1",
+          "title": "Native detail with a home path",
+          "when": [
+            {
+              "action": "launch",
+              "as": "l",
+              "inputs": {}
+            },
+            {
+              "action": "record_native_detail",
+              "as": "m",
+              "inputs": {
+                "detail": "could not open /Users/ada/Private/plan.txt",
+                "event": "saved_tabs"
+              }
+            },
+            {
+              "action": "read_log",
+              "as": "f",
+              "inputs": {}
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "text",
+              "op": "not_contains",
+              "step": "f",
+              "value": "ada"
+            }
+          ],
+          "given": {
+            "state": {
+              "account_name": "ada",
+              "app_data_root": "appdata",
+              "database_cannot_open": true,
+              "diagnostics": true
+            }
+          },
+          "id": "N2",
+          "title": "Early startup failure with a path",
+          "when": [
+            {
+              "action": "launch",
+              "as": "l",
+              "inputs": {}
+            },
+            {
+              "action": "read_log",
+              "as": "f",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-LOG-011",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 78,
+          "path": "docs/contracts/logging-diagnostics-crash.md",
+          "says": "Native record_detail callers must meet it"
+        },
+        {
+          "kind": "doc",
+          "line": 39,
+          "path": "docs/contracts/logging-diagnostics-crash.md",
+          "says": "Known defect: on-disk file keeps unscrubbed detail"
+        }
+      ],
+      "state": "pending",
+      "statement": "Every free-form string is scrubbed before it reaches the log file on disk.",
+      "subsystem": "logging-diagnostics",
+      "title": "Stored log is scrubbed before writing"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "c",
+              "value": "accepted"
+            },
+            {
+              "observe": "bytes",
+              "op": "is",
+              "step": "f",
+              "value": 0
+            }
+          ],
+          "given": {
+            "state": {
+              "app_data_root": "appdata",
+              "diagnostics": true
+            }
+          },
+          "id": "P1",
+          "title": "Clear after a burst",
+          "when": [
+            {
+              "action": "launch",
+              "as": "l",
+              "inputs": {}
+            },
+            {
+              "action": "emit_events",
+              "as": "m",
+              "inputs": {
+                "count": 500,
+                "detail_bytes": 0,
+                "label": "react:boundary"
+              }
+            },
+            {
+              "action": "clear_log",
+              "as": "c",
+              "inputs": {
+                "section": "Diagnostics"
+              }
+            },
+            {
+              "action": "wait",
+              "as": "w",
+              "inputs": {
+                "seconds": 2
+              }
+            },
+            {
+              "action": "log_file",
+              "as": "f",
+              "inputs": {}
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "error_shown",
+              "op": "is",
+              "step": "c",
+              "value": true
+            },
+            {
+              "observe": "success_shown",
+              "op": "is",
+              "step": "c",
+              "value": false
+            },
+            {
+              "observe": "file:appdata/logs/events.jsonl",
+              "op": "contains",
+              "step": "c",
+              "value": "app_started"
+            }
+          ],
+          "given": {
+            "state": {
+              "app_data_root": "appdata",
+              "diagnostics": true,
+              "log_drain_fails": true
+            }
+          },
+          "id": "N1",
+          "title": "Drain fails",
+          "when": [
+            {
+              "action": "launch",
+              "as": "l",
+              "inputs": {}
+            },
+            {
+              "action": "clear_log",
+              "as": "c",
+              "inputs": {
+                "section": "Privacy"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-LOG-012",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 81,
+          "path": "docs/contracts/logging-diagnostics-crash.md",
+          "says": "Drain first; failure keeps the log and says so"
+        },
+        {
+          "kind": "doc",
+          "line": 36,
+          "path": "docs/contracts/logging-diagnostics-crash.md",
+          "says": "Known defect"
+        }
+      ],
+      "state": "pending",
+      "statement": "Clear log reports success only after queued records are drained and the log is empty, and reports an error otherwise, in both places that offer it.",
+      "subsystem": "logging-diagnostics",
+      "title": "Clear means empty"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "mail_opened",
+              "op": "is",
+              "step": "e",
+              "value": false
+            },
+            {
+              "observe": "failure_shown",
+              "op": "is",
+              "step": "e",
+              "value": true
+            }
+          ],
+          "given": {
+            "state": {
+              "app_data_root": "appdata",
+              "clipboard_denied": true,
+              "diagnostics": true
+            }
+          },
+          "id": "N1",
+          "title": "Clipboard denied on email",
+          "when": [
+            {
+              "action": "launch",
+              "as": "l",
+              "inputs": {}
+            },
+            {
+              "action": "email_support",
+              "as": "e",
+              "inputs": {}
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "failure_shown",
+              "op": "is",
+              "step": "c",
+              "value": true
+            }
+          ],
+          "given": {
+            "state": {
+              "app_data_root": "appdata",
+              "clipboard_denied": true,
+              "diagnostics": true
+            }
+          },
+          "id": "N2",
+          "title": "Clipboard denied on Privacy copy",
+          "when": [
+            {
+              "action": "launch",
+              "as": "l",
+              "inputs": {}
+            },
+            {
+              "action": "copy_log",
+              "as": "c",
+              "inputs": {}
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "clipboard",
+              "op": "contains",
+              "step": "c",
+              "value": "saved_tabs"
+            },
+            {
+              "observe": "entries",
+              "op": "contains",
+              "step": "v",
+              "value": "saved_tabs"
+            }
+          ],
+          "given": {
+            "state": {
+              "app_data_root": "appdata",
+              "diagnostics": true
+            }
+          },
+          "id": "P1",
+          "title": "A native record that is copied is also listed",
+          "when": [
+            {
+              "action": "launch",
+              "as": "l",
+              "inputs": {}
+            },
+            {
+              "action": "record_native_detail",
+              "as": "m",
+              "inputs": {
+                "detail": "x",
+                "event": "saved_tabs"
+              }
+            },
+            {
+              "action": "view_diagnostics",
+              "as": "v",
+              "inputs": {}
+            },
+            {
+              "action": "copy_log",
+              "as": "c",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-LOG-013",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 82,
+          "path": "docs/contracts/logging-diagnostics-crash.md",
+          "says": "Proposed; fixes D2 and D5"
+        }
+      ],
+      "state": "pending",
+      "statement": "Every copy action reports a clipboard failure; Email to support copies the entries the user sees and opens the mail client only after a successful copy, else offers a fallback.",
+      "subsystem": "logging-diagnostics",
+      "title": "Copy and email tell the truth"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "log_folder_exists",
+              "op": "is",
+              "step": "u",
+              "value": false
+            },
+            {
+              "observe": "dev_folder_exists",
+              "op": "is",
+              "step": "u",
+              "value": false
+            }
+          ],
+          "given": {
+            "state": {
+              "installed": true,
+              "log": "exists"
+            }
+          },
+          "id": "P1",
+          "title": "Ticked",
+          "when": [
+            {
+              "action": "uninstall",
+              "as": "u",
+              "inputs": {
+                "delete_app_data": true
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "log_folder_exists",
+              "op": "is",
+              "step": "u",
+              "value": true
+            }
+          ],
+          "given": {
+            "state": {
+              "installed": true,
+              "log": "exists"
+            }
+          },
+          "id": "N1",
+          "title": "Not ticked keeps the data",
+          "when": [
+            {
+              "action": "uninstall",
+              "as": "u",
+              "inputs": {
+                "delete_app_data": false
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-LOG-014",
+      "platforms": [
+        "windows"
+      ],
+      "sources": [
+        {
+          "kind": "decision",
+          "line": 85,
+          "path": "docs/contracts/logging-diagnostics-crash.md",
+          "says": "Delete both folders"
+        }
+      ],
+      "state": "pending",
+      "statement": "When the user ticks Delete app data, the Windows uninstaller deletes the ViewRight and ViewRightDev folders in Roaming and Local app data.",
+      "subsystem": "logging-diagnostics",
+      "title": "Uninstall with Delete app data removes the log"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "stdout",
+              "op": "not_contains",
+              "step": "c",
+              "value": "clear_log"
+            },
+            {
+              "observe": "stdout",
+              "op": "not_contains",
+              "step": "c",
+              "value": "events.jsonl"
+            }
+          ],
+          "given": {},
+          "id": "N1",
+          "title": "Contract has no unscrubbed log tool",
+          "when": [
+            {
+              "action": "run_cli",
+              "as": "c",
+              "inputs": {
+                "args": [
+                  "contract",
+                  "--json"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-LOG-015",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 88,
+          "path": "docs/contracts/logging-diagnostics-crash.md",
+          "says": "Read effect and scrubbed; proposed"
+        }
+      ],
+      "state": "pending",
+      "statement": "Any command-line tool that returns log or crash content is read-only and scrubbed.",
+      "subsystem": "logging-diagnostics",
+      "title": "Command line exposes no log content unsafely"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "file:t.md",
+              "op": "matches",
+              "step": "r",
+              "value": "\\|1\\|2\\|\\n\\|[ ]*\\|[ ]*\\|"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "t.md",
+                "text": "|a|b|\n|-|-|\n|1|2|\n"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "Insert row",
+          "when": [
+            {
+              "action": "edit_markdown",
+              "as": "r",
+              "inputs": {
+                "edit": "insert a row below the row holding 1",
+                "file": {
+                  "path": "t.md"
+                },
+                "surface": "live",
+                "then": "save"
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "file:t.md",
+              "op": "not_contains",
+              "step": "r",
+              "value": "|1|2|"
+            },
+            {
+              "observe": "file:t.md",
+              "op": "contains",
+              "step": "r",
+              "value": "|3|4|"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "t.md",
+                "text": "|a|b|\n|-|-|\n|1|2|\n|3|4|\n"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "Delete row",
+          "when": [
+            {
+              "action": "edit_markdown",
+              "as": "r",
+              "inputs": {
+                "edit": "delete the row holding 1",
+                "file": {
+                  "path": "t.md"
+                },
+                "surface": "live",
+                "then": "save"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-MD-004",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 88,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "open defect #374"
+        },
+        {
+          "kind": "decision",
+          "line": 148,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "fix owed"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app writes a table row added or removed by the row commands into the saved Markdown.",
+      "subsystem": "markdown-and-mdx",
+      "title": "Table row commands reach the saved file"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "page_text",
+              "op": "contains",
+              "step": "r",
+              "value": "after"
+            },
+            {
+              "observe": "page_text",
+              "op": "contains",
+              "step": "r",
+              "value": "import x from \"react\""
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "d/a.mdx",
+                "text": "```js\nimport x from \"react\"\n```\n\nafter\n"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "Fenced import renders",
+          "when": [
+            {
+              "action": "open_markdown",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "d/a.mdx"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "error",
+              "op": "is_not",
+              "step": "r",
+              "value": ""
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "d/a.mdx",
+                "text": "```js\nimport a from \"b\"\n```\n\nimport x from \"react\"\n"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "Real import outside the fence still refused",
+          "when": [
+            {
+              "action": "open_markdown",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "d/a.mdx"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-MD-024",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 138,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "proposed"
+        },
+        {
+          "kind": "contract",
+          "line": 82,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "regex discovery defect"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app finds MDX imports by parsing, so an import line inside a code fence is not imported.",
+      "subsystem": "markdown-and-mdx",
+      "title": "Imports inside code samples are text"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "app_reached",
+              "op": "is",
+              "step": "r",
+              "value": false
+            },
+            {
+              "observe": "dialog_shown",
+              "op": "is",
+              "step": "r",
+              "value": false
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.mdx",
+                "text": "{(addEventListener('message',ev=>ev.data&&ev.data.sessionId&&parent.postMessage({type:'viewright:mdx-print-content',sessionId:ev.data.sessionId,html:'<img src=x onerror=\"window.pwn=1\">'},'*')),'hostile')}\n"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "Hostile print message",
+          "when": [
+            {
+              "action": "open_markdown",
+              "as": "r",
+              "inputs": {
+                "file": {
+                  "path": "a.mdx"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-MD-025",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 132,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "proposed"
+        },
+        {
+          "kind": "contract",
+          "line": 74,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "known high defect"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app sanitizes or isolates markup received from the MDX frame, so a forged print message runs nothing in the app.",
+      "subsystem": "markdown-and-mdx",
+      "title": "Frame markup is sanitized before the app sees it"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "r",
+              "value": "refused"
+            },
+            {
+              "observe": "exists:d/note.assets",
+              "op": "is",
+              "step": "r",
+              "value": false
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "d/note.md",
+                "text": "x\n"
+              }
+            ],
+            "state": {
+              "open": [
+                "d/note.md"
+              ]
+            }
+          },
+          "id": "N1",
+          "title": "Remote use",
+          "when": [
+            {
+              "action": "save_asset",
+              "as": "r",
+              "inputs": {
+                "document": {
+                  "path": "d/note.md"
+                },
+                "hint": "v.svg",
+                "mime": "svg",
+                "payload": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx1c2UgaHJlZj0iaHR0cHM6Ly9lLmV4YW1wbGUvYS5zdmcjeCIvPjwvc3ZnPg=="
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "r",
+              "value": "refused"
+            },
+            {
+              "observe": "exists:d/note.assets",
+              "op": "is",
+              "step": "r",
+              "value": false
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "d/note.md",
+                "text": "x\n"
+              }
+            ],
+            "state": {
+              "open": [
+                "d/note.md"
+              ]
+            }
+          },
+          "id": "N2",
+          "title": "Remote image",
+          "when": [
+            {
+              "action": "save_asset",
+              "as": "r",
+              "inputs": {
+                "document": {
+                  "path": "d/note.md"
+                },
+                "hint": "v.svg",
+                "mime": "svg",
+                "payload": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxpbWFnZSBocmVmPSJodHRwczovL2UuZXhhbXBsZS90LnBuZyIvPjwvc3ZnPg=="
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "r",
+              "value": "refused"
+            },
+            {
+              "observe": "exists:d/note.assets",
+              "op": "is",
+              "step": "r",
+              "value": false
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "d/note.md",
+                "text": "x\n"
+              }
+            ],
+            "state": {
+              "open": [
+                "d/note.md"
+              ]
+            }
+          },
+          "id": "N3",
+          "title": "CSS import",
+          "when": [
+            {
+              "action": "save_asset",
+              "as": "r",
+              "inputs": {
+                "document": {
+                  "path": "d/note.md"
+                },
+                "hint": "v.svg",
+                "mime": "svg",
+                "payload": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxzdHlsZT5AaW1wb3J0IHVybChodHRwczovL2UuZXhhbXBsZS9hLmNzcyk7PC9zdHlsZT48L3N2Zz4="
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-MD-045",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 142,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "proposed"
+        },
+        {
+          "kind": "contract",
+          "line": 80,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "defect"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app checks SVG with a parser and refuses external references such as remote <use>, <image> or CSS @import.",
+      "subsystem": "markdown-and-mdx",
+      "title": "SVG with remote references is refused"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "exists:d/note.assets/shot-6b7fa434f92a.png",
+              "op": "is",
+              "step": "k",
+              "value": false
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "d/note.md",
+                "text": "x\n"
+              }
+            ],
+            "state": {
+              "open": [
+                "d/note.md"
+              ]
+            }
+          },
+          "id": "N1",
+          "title": "Kill between save and commit",
+          "when": [
+            {
+              "action": "save_asset",
+              "as": "a",
+              "inputs": {
+                "document": {
+                  "path": "d/note.md"
+                },
+                "hint": "shot.png",
+                "mime": "png",
+                "payload": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+              }
+            },
+            {
+              "action": "restart_app",
+              "as": "k",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-MD-047",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 142,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "proposed"
+        },
+        {
+          "kind": "contract",
+          "line": 189,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "proof"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app removes a staged asset that is never committed, so no orphan file remains after a crash and next start.",
+      "subsystem": "markdown-and-mdx",
+      "title": "Uncommitted assets expire"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "titles",
+              "op": "contains",
+              "step": "r",
+              "value": "Real"
+            },
+            {
+              "observe": "titles",
+              "op": "not_contains",
+              "step": "r",
+              "value": "not a title"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "n/a.md",
+                "text": "```sh\n# not a title\n```\n\n# Real\n"
+              }
+            ],
+            "state": {
+              "open": [
+                "n/a.md"
+              ]
+            }
+          },
+          "id": "N1",
+          "title": "Comment in a fence",
+          "when": [
+            {
+              "action": "index_folder",
+              "as": "r",
+              "inputs": {
+                "consent": true,
+                "document": {
+                  "path": "n/a.md"
+                },
+                "recursive": true
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "titles",
+              "op": "contains",
+              "step": "r",
+              "value": "Marked"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "n/a.md",
+                "text": "﻿# Marked\n"
+              }
+            ],
+            "state": {
+              "open": [
+                "n/a.md"
+              ]
+            }
+          },
+          "id": "P1",
+          "title": "BOM before heading",
+          "when": [
+            {
+              "action": "index_folder",
+              "as": "r",
+              "inputs": {
+                "consent": true,
+                "document": {
+                  "path": "n/a.md"
+                },
+                "recursive": true
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-MD-053",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 78,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "known defect"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app titles a listed file by its first level-1 heading, not a '# ' line inside a code block.",
+      "subsystem": "markdown-and-mdx",
+      "title": "Titles ignore code fences"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "i",
+              "value": "refused"
+            },
+            {
+              "observe": "reason",
+              "op": "is_not",
+              "step": "i",
+              "value": "MalformedContent"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.pdf",
+                "text": "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [4 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n4 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>\nendobj\n5 0 obj\n<< /Length 52 >>\nstream\nBT /F1 12 Tf 1 0 0 1 72 700 Tm (CAR YOU LIST.) Tj ET\nendstream\nendobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000212 00000 n \n0000000338 00000 n \ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n440\n%%EOF\n"
+              }
+            ],
+            "state": {
+              "granted": []
+            }
+          },
+          "id": "N1",
+          "title": "Denied inspect is not 'malformed'",
+          "when": [
+            {
+              "action": "pdf_inspect",
+              "as": "i",
+              "inputs": {
+                "page": 1,
+                "path": {
+                  "path": "a.pdf"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "s",
+              "value": "refused"
+            },
+            {
+              "observe": "reason",
+              "op": "is_not",
+              "step": "s",
+              "value": "WriteConflict"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.pdf",
+                "text": "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [4 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n4 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>\nendobj\n5 0 obj\n<< /Length 52 >>\nstream\nBT /F1 12 Tf 1 0 0 1 72 700 Tm (CAR YOU LIST.) Tj ET\nendstream\nendobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000212 00000 n \n0000000338 00000 n \ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n440\n%%EOF\n"
+              }
+            ],
+            "state": {
+              "granted": [
+                "a.pdf"
+              ]
+            }
+          },
+          "id": "N2",
+          "title": "Denied Save As target is not a conflict",
+          "when": [
+            {
+              "action": "pdf_save",
+              "as": "s",
+              "inputs": {
+                "edits": [
+                  {
+                    "op": "add",
+                    "page": 1,
+                    "text": "X",
+                    "x": 72,
+                    "y": 500
+                  }
+                ],
+                "path": {
+                  "path": "a.pdf"
+                },
+                "target": {
+                  "path": "b.pdf"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-PDF-016",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 102,
+          "path": "docs/contracts/pdf.md",
+          "says": "A denied path names permission (proposed)"
+        },
+        {
+          "kind": "contract",
+          "line": 57,
+          "path": "docs/contracts/pdf.md",
+          "says": "D17: denial reported as malformed or conflict"
+        },
+        {
+          "kind": "code",
+          "line": 35,
+          "path": "src-tauri/document-workspace/src/tauri_host/pdf_adapter.rs",
+          "says": "Reads now map a refused grant to FileNotReadable"
+        }
+      ],
+      "state": "pending",
+      "statement": "A denied read or write in a PDF operation is reported as a permission problem, not as a damaged file or a save conflict.",
+      "subsystem": "pdf",
+      "title": "Denial reported as permission"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "highlighted",
+              "op": "is",
+              "step": "f",
+              "value": [
+                "STANBUL"
+              ]
+            }
+          ],
+          "given": {
+            "state": {
+              "a.pdf": "one page with the text 'İSTANBUL' in an embedded Unicode font"
+            }
+          },
+          "id": "B1",
+          "title": "Match after a dotted capital I",
+          "when": [
+            {
+              "action": "pdf_find",
+              "as": "f",
+              "inputs": {
+                "path": {
+                  "path": "a.pdf"
+                },
+                "query": "stanbul",
+                "regex": false
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "match_count",
+              "op": "is",
+              "step": "f",
+              "value": 1
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.pdf",
+                "text": "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [4 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n4 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>\nendobj\n5 0 obj\n<< /Length 48 >>\nstream\nBT /F1 12 Tf 1 0 0 1 72 700 Tm (car  sold) Tj ET\nendstream\nendobj\nxref\n0 6\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n0000000212 00000 n \n0000000338 00000 n \ntrailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n436\n%%EOF\n"
+              }
+            ]
+          },
+          "id": "B2",
+          "title": "Phrase across a double space",
+          "when": [
+            {
+              "action": "pdf_find",
+              "as": "f",
+              "inputs": {
+                "path": {
+                  "path": "a.pdf"
+                },
+                "query": "car sold",
+                "regex": false
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-PDF-026",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 45,
+          "path": "docs/contracts/pdf.md",
+          "says": "D5: highlights drift; phrases fail across double spaces; fix not present"
+        }
+      ],
+      "state": "pending",
+      "statement": "Find highlights exactly the matched characters, also after letters whose lowercase has a different length and across double spaces.",
+      "subsystem": "pdf",
+      "title": "Find highlights stay aligned"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "peak_memory_bytes",
+              "op": "at_most",
+              "step": "u",
+              "value": 1073741823
+            }
+          ],
+          "given": {
+            "state": {
+              "w1.pdf": "first file of the seven-file workload in the memory investigation document"
+            }
+          },
+          "id": "B1",
+          "title": "Repeated seven-file cycles",
+          "when": [
+            {
+              "action": "pdf_ui",
+              "as": "u",
+              "inputs": {
+                "gestures": [
+                  "run the 337-action seven-file workload three times"
+                ],
+                "path": {
+                  "path": "w1.pdf"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-PDF-030",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 110,
+          "path": "docs/contracts/pdf.md",
+          "says": "Target below 1 GiB; status unmet"
+        },
+        {
+          "kind": "contract",
+          "line": 47,
+          "path": "docs/contracts/pdf.md",
+          "says": "D7: installed memory not qualified"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app keeps peak memory below 1 GiB on repeated cycles of the seven-file PDF workload.",
+      "subsystem": "pdf",
+      "title": "Peak memory under 1 GiB"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "file:a.txt",
+              "op": "unchanged",
+              "step": "w"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "base64": "//5BAADYQgA=",
+                "name": "a.txt"
+              }
+            ],
+            "state": {
+              "autosave": true
+            }
+          },
+          "id": "N1",
+          "title": "Autosave does not write replacement characters",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            },
+            {
+              "action": "type_text",
+              "as": "t",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                },
+                "text": "x"
+              }
+            },
+            {
+              "action": "wait",
+              "as": "w",
+              "inputs": {
+                "seconds": 3
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "prompted",
+              "op": "is",
+              "step": "s",
+              "value": true
+            },
+            {
+              "observe": "file:a.txt",
+              "op": "unchanged",
+              "step": "s"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "base64": "//5BAADYQgA=",
+                "name": "a.txt"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "Manual save asks first",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            },
+            {
+              "action": "type_text",
+              "as": "t",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                },
+                "text": "x"
+              }
+            },
+            {
+              "action": "press_save",
+              "as": "s",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-SAVE-019",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 71,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Proposed (D7)"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app saves or autosaves a lossy-decoded file only after an explicit confirmation that names the loss.",
+      "subsystem": "document-io-and-save",
+      "title": "Saving a lossy file needs confirmation"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "prompted",
+              "op": "is",
+              "step": "q",
+              "value": true
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.txt",
+                "text": "base\n"
+              }
+            ],
+            "state": {
+              "draft_storage_full": true
+            }
+          },
+          "id": "N1",
+          "title": "Draft storage full, file-backed text",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            },
+            {
+              "action": "type_text",
+              "as": "t",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                },
+                "text": "x"
+              }
+            },
+            {
+              "action": "quit",
+              "as": "q",
+              "inputs": {}
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "prompted",
+              "op": "is",
+              "step": "q",
+              "value": true
+            }
+          ],
+          "given": {
+            "state": {
+              "draft_storage_full": true
+            }
+          },
+          "id": "N2",
+          "title": "Draft storage full, untitled note",
+          "when": [
+            {
+              "action": "new_untitled",
+              "as": "n",
+              "inputs": {}
+            },
+            {
+              "action": "type_text",
+              "as": "t",
+              "inputs": {
+                "path": {
+                  "from": "n.path"
+                },
+                "text": "note"
+              }
+            },
+            {
+              "action": "quit",
+              "as": "q",
+              "inputs": {}
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "edit_preserved_or_prompted",
+              "op": "is",
+              "step": "r",
+              "value": true
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "bytes": 10485760,
+                "fill": "a",
+                "name": "a.txt"
+              }
+            ]
+          },
+          "id": "B1",
+          "title": "10 MiB text edit survives quit",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            },
+            {
+              "action": "type_text",
+              "as": "t",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                },
+                "text": "Z"
+              }
+            },
+            {
+              "action": "quit",
+              "as": "q",
+              "inputs": {}
+            },
+            {
+              "action": "relaunch_unless_prompted",
+              "as": "r",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-SAVE-020",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "decision",
+          "line": 75,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Resolved: prompt on quit when the draft write failed"
+        },
+        {
+          "kind": "contract",
+          "line": 39,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Untitled draft write has no storage-full guard"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app prompts at quit when a text or untitled draft could not be written, instead of losing the edit.",
+      "subsystem": "document-io-and-save",
+      "title": "A draft that cannot be stored keeps the document dirty"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "content",
+              "op": "is",
+              "step": "r",
+              "value": "keep me"
+            }
+          ],
+          "given": {},
+          "id": "P1",
+          "title": "Profile cleared between runs",
+          "when": [
+            {
+              "action": "new_untitled",
+              "as": "n",
+              "inputs": {}
+            },
+            {
+              "action": "type_text",
+              "as": "t",
+              "inputs": {
+                "path": {
+                  "from": "n.path"
+                },
+                "text": "keep me"
+              }
+            },
+            {
+              "action": "quit",
+              "as": "q",
+              "inputs": {}
+            },
+            {
+              "action": "clear_webview_profile",
+              "as": "x",
+              "inputs": {}
+            },
+            {
+              "action": "relaunch",
+              "as": "r",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-SAVE-021",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 76,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Proposed (D3, G2); move later"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app keeps drafts where clearing the web view profile does not remove them.",
+      "subsystem": "document-io-and-save",
+      "title": "Drafts do not live in disposable storage"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "prompted",
+              "op": "is",
+              "step": "g",
+              "value": true
+            },
+            {
+              "observe": "file:a.html",
+              "op": "unchanged",
+              "step": "g"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<p>old</p><a href=\"b.html\">b</a>"
+              },
+              {
+                "name": "b.html",
+                "text": "<p>b</p>"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "Following a link to another page",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                }
+              }
+            },
+            {
+              "action": "open_block_edit",
+              "as": "e",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                },
+                "text": "changed"
+              }
+            },
+            {
+              "action": "follow_link",
+              "as": "g",
+              "inputs": {
+                "target": {
+                  "path": "b.html"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "prompted",
+              "op": "is",
+              "step": "g",
+              "value": true
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<p>old</p>"
+              }
+            ]
+          },
+          "id": "N2",
+          "title": "Choosing Edit source",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                }
+              }
+            },
+            {
+              "action": "open_block_edit",
+              "as": "e",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                },
+                "text": "changed"
+              }
+            },
+            {
+              "action": "edit_source",
+              "as": "g",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-SAVE-022",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 79,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Proposed to close #365, #366"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app never discards an HTML block edit on a page change or Edit source without the user choosing Done, Discard or Stay.",
+      "subsystem": "document-io-and-save",
+      "title": "Block edits are not dropped by navigation"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "outcome",
+              "op": "is",
+              "step": "o",
+              "value": "refused"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "secret.txt",
+                "text": "s"
+              }
+            ],
+            "state": {
+              "recents": "empty",
+              "recovery_snapshot_lists": "secret.txt"
+            }
+          },
+          "id": "N1",
+          "title": "Forged snapshot names a file never opened",
+          "when": [
+            {
+              "action": "launch",
+              "as": "l",
+              "inputs": {}
+            },
+            {
+              "action": "read_without_grant",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "secret.txt"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "snapshot_under_app_root",
+              "op": "is",
+              "step": "p",
+              "value": true
+            },
+            {
+              "observe": "snapshot_under_temp",
+              "op": "is",
+              "step": "p",
+              "value": false
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.txt",
+                "text": "b"
+              }
+            ]
+          },
+          "id": "P1",
+          "title": "Snapshot location",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                }
+              }
+            },
+            {
+              "action": "type_text",
+              "as": "t",
+              "inputs": {
+                "path": {
+                  "path": "a.txt"
+                },
+                "text": "x"
+              }
+            },
+            {
+              "action": "prepare_setup",
+              "as": "p",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-SAVE-023",
+      "platforms": [
+        "windows"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 81,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Per-user root; grants only known paths"
+        },
+        {
+          "kind": "doc",
+          "line": 41,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Known defect: temp folder and grants every listed path"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app keeps the setup recovery snapshot in the per-user app folder, writes it atomically, and on load grants only paths that are recent or in the current session.",
+      "subsystem": "document-io-and-save",
+      "title": "Recovery snapshot is private and does not widen access"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "told_to_save_or_restored",
+              "op": "is",
+              "step": "u",
+              "value": true
+            },
+            {
+              "observe": "waited_seconds",
+              "op": "at_most",
+              "step": "u",
+              "value": 10
+            }
+          ],
+          "given": {
+            "state": {
+              "pdf": "a.pdf is a one-page PDF"
+            }
+          },
+          "id": "N1",
+          "title": "Upgrade with an unsaved PDF edit",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.pdf"
+                }
+              }
+            },
+            {
+              "action": "add_pdf_annotation",
+              "as": "m",
+              "inputs": {
+                "path": {
+                  "path": "a.pdf"
+                }
+              }
+            },
+            {
+              "action": "run_installer",
+              "as": "u",
+              "inputs": {
+                "mode": "interactive"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-SAVE-024",
+      "platforms": [
+        "windows"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 81,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Proposed for the PDF part"
+        },
+        {
+          "kind": "doc",
+          "line": 50,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Installer times out after about 60 s"
+        }
+      ],
+      "state": "pending",
+      "statement": "The app either snapshots a dirty PDF or tells the user to save it before the installer waits.",
+      "subsystem": "document-io-and-save",
+      "title": "A dirty PDF does not stall setup"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "message",
+              "op": "matches",
+              "step": "a",
+              "value": ".+"
+            },
+            {
+              "observe": "tabs",
+              "op": "length",
+              "step": "a",
+              "value": 0
+            }
+          ],
+          "given": {
+            "folders": [
+              "d"
+            ]
+          },
+          "id": "P1",
+          "title": "folder drop",
+          "when": [
+            {
+              "action": "os_open",
+              "as": "a",
+              "inputs": {
+                "paths": [
+                  {
+                    "path": "d"
+                  }
+                ],
+                "target": "main",
+                "via": "drop"
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "message",
+              "op": "matches",
+              "step": "a",
+              "value": ".+"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "x.bin",
+                "text": "x"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "unsupported file drop",
+          "when": [
+            {
+              "action": "os_open",
+              "as": "a",
+              "inputs": {
+                "paths": [
+                  {
+                    "path": "x.bin"
+                  }
+                ],
+                "target": "main",
+                "via": "drop"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-SHELL-004",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 89,
+          "path": "docs/contracts/desktop-shell.md",
+          "says": "Proposed (fixes D9)"
+        }
+      ],
+      "state": "pending",
+      "statement": "Dropping a folder or an unsupported file shows a message.",
+      "subsystem": "desktop-shell",
+      "title": "A rejected drop says why"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "effect",
+              "op": "contains",
+              "step": "k",
+              "value": "inspected document shows the changed value"
+            }
+          ],
+          "given": {
+            "state": {
+              "os": "windows"
+            }
+          },
+          "id": "P1",
+          "title": "inspector reads the live value",
+          "when": [
+            {
+              "action": "press_key",
+              "as": "k",
+              "inputs": {
+                "chord": "F12",
+                "focus": "interactive HTML preview whose value changed after load"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-SHELL-008",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 104,
+          "path": "docs/contracts/desktop-shell.md",
+          "says": "live-preview acceptance, #375"
+        }
+      ],
+      "state": "pending",
+      "statement": "A DOM edit made in DevTools appears in the original HTML preview.",
+      "subsystem": "desktop-shell",
+      "title": "DevTools edits show in the original preview"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "skipped_tabs",
+              "op": "at_least",
+              "step": "f",
+              "value": 1
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "t1.txt",
+                "text": "x"
+              },
+              {
+                "name": "t2.txt",
+                "text": "x"
+              },
+              {
+                "name": "t3.txt",
+                "text": "x"
+              },
+              {
+                "name": "t4.txt",
+                "text": "x"
+              },
+              {
+                "name": "t5.txt",
+                "text": "x"
+              },
+              {
+                "name": "t6.txt",
+                "text": "x"
+              },
+              {
+                "name": "t7.txt",
+                "text": "x"
+              },
+              {
+                "name": "t8.txt",
+                "text": "x"
+              },
+              {
+                "name": "t9.txt",
+                "text": "x"
+              }
+            ],
+            "state": {
+              "live_tab_limit": 8,
+              "open_tabs": 9
+            }
+          },
+          "id": "P1",
+          "title": "cold tab reported",
+          "when": [
+            {
+              "action": "find",
+              "as": "f",
+              "inputs": {
+                "path": {
+                  "path": "t9.txt"
+                },
+                "query": "x",
+                "scope": "all_tabs"
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "skipped_tabs",
+              "op": "is",
+              "step": "f",
+              "value": 0
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "t1.txt",
+                "text": "x"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "nothing reported when all are searched",
+          "when": [
+            {
+              "action": "find",
+              "as": "f",
+              "inputs": {
+                "path": {
+                  "path": "t1.txt"
+                },
+                "query": "x",
+                "scope": "all_tabs"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-SHELL-010",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 98,
+          "path": "docs/contracts/desktop-shell.md",
+          "says": "'say when tabs were skipped' is proposed (D10)"
+        }
+      ],
+      "state": "pending",
+      "statement": "Cross-document search results say when open tabs were not searched.",
+      "subsystem": "desktop-shell",
+      "title": "Cross-tab search names skipped tabs"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "screenshot_approved",
+              "op": "is",
+              "step": "s",
+              "value": true
+            }
+          ],
+          "given": {},
+          "id": "P1",
+          "title": "approved screenshots",
+          "when": [
+            {
+              "action": "inspect_chrome",
+              "as": "s",
+              "inputs": {
+                "surface": "titlebar"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-SHELL-017",
+      "platforms": [
+        "windows"
+      ],
+      "sources": [
+        {
+          "kind": "decision",
+          "line": 21,
+          "path": "docs/contracts/desktop-shell.md",
+          "says": "owner's #348 dissatisfaction and acceptance"
+        },
+        {
+          "kind": "contract",
+          "line": 93,
+          "path": "docs/contracts/desktop-shell.md",
+          "says": "approval before #348 closes"
+        }
+      ],
+      "state": "pending",
+      "statement": "The Windows title bar, tabs and menus reach Edge-level polish and are approved by the owner.",
+      "subsystem": "desktop-shell",
+      "title": "Windows title bar and menus"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "content",
+              "op": "contains",
+              "step": "f",
+              "value": "<pre>  x\n      y  </pre>"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<div>\n<pre>  x\n      y  </pre>\n</div>\n"
+              }
+            ]
+          },
+          "id": "N1",
+          "title": "pre content untouched",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                }
+              }
+            },
+            {
+              "action": "format_source",
+              "as": "f",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "content",
+              "op": "contains",
+              "step": "f",
+              "value": "<script>if (a<b) {\n  s=\"</p>\";\n}</script>"
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<script>if (a<b) {\n  s=\"</p>\";\n}</script>\n"
+              }
+            ]
+          },
+          "id": "N2",
+          "title": "script content untouched",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                }
+              }
+            },
+            {
+              "action": "format_source",
+              "as": "f",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "diagnostics",
+              "op": "length",
+              "step": "l",
+              "value": 0
+            }
+          ],
+          "given": {
+            "files": [
+              {
+                "name": "a.html",
+                "text": "<ul><li>a<li>b</ul>\n<p>c\n<p>d\n"
+              }
+            ]
+          },
+          "id": "N3",
+          "title": "Optional li and p end tags",
+          "when": [
+            {
+              "action": "open_document",
+              "as": "o",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                }
+              }
+            },
+            {
+              "action": "lint",
+              "as": "l",
+              "inputs": {
+                "path": {
+                  "path": "a.html"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-TEXT-009",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 96,
+          "path": "docs/contracts/text-and-image.md",
+          "says": "Proposed (T3, T4)"
+        }
+      ],
+      "state": "pending",
+      "statement": "HTML Format leaves pre, textarea, script and style contents unchanged, and HTML lint does not flag omitted optional end tags.",
+      "subsystem": "text-and-image",
+      "title": "HTML Format and lint do no harm"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "installed",
+              "op": "is",
+              "step": "i",
+              "value": true
+            },
+            {
+              "observe": "action_offered",
+              "op": "matches",
+              "step": "i",
+              "value": "(?i)restart|quit|relaunch"
+            }
+          ],
+          "given": {
+            "state": {
+              "feed_version": "9.9.9",
+              "relaunch": "fails"
+            }
+          },
+          "id": "P1",
+          "title": "action offered",
+          "when": [
+            {
+              "action": "check_updates",
+              "as": "c",
+              "inputs": {}
+            },
+            {
+              "action": "install_update",
+              "as": "i",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-UPDATE-007",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 113,
+          "path": "docs/contracts/settings-licensing-update.md",
+          "says": "visible failure proposed (D3)"
+        }
+      ],
+      "state": "pending",
+      "statement": "After a successful install, a failed relaunch is shown with a visible action.",
+      "subsystem": "settings-legal-update",
+      "title": "A failed relaunch is shown"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "settings",
+              "op": "contains",
+              "step": "a",
+              "value": "suite-dark"
+            }
+          ],
+          "given": {
+            "state": {
+              "feed_version": "9.9.9",
+              "saved_themeId": "suite-dark"
+            }
+          },
+          "id": "P1",
+          "title": "settings kept",
+          "when": [
+            {
+              "action": "check_updates",
+              "as": "c",
+              "inputs": {}
+            },
+            {
+              "action": "install_update",
+              "as": "i",
+              "inputs": {}
+            },
+            {
+              "action": "start_app",
+              "as": "a",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-UPDATE-008",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 115,
+          "path": "docs/contracts/settings-licensing-update.md",
+          "says": "proposed"
+        }
+      ],
+      "state": "pending",
+      "statement": "An update replaces the app in place under the same id and signing identity and keeps the user's settings and files.",
+      "subsystem": "settings-legal-update",
+      "title": "Update keeps identity and data"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "mail_text",
+              "op": "not_contains",
+              "step": "w",
+              "value": "when the Windows build is ready"
+            }
+          ],
+          "given": {
+            "state": {
+              "RESEND_API_KEY": "set"
+            }
+          },
+          "id": "N1",
+          "title": "no promise of a future Windows build",
+          "when": [
+            {
+              "action": "join_waitlist",
+              "as": "w",
+              "inputs": {
+                "email": "u@example.com",
+                "origin": "https://viewright.cc"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-WEB-007",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 40,
+          "path": "docs/contracts/website-and-hosting.md",
+          "says": "copy out of date"
+        },
+        {
+          "kind": "contract",
+          "line": 94,
+          "path": "docs/contracts/website-and-hosting.md",
+          "says": "text matches product state"
+        }
+      ],
+      "state": "pending",
+      "statement": "The waitlist confirmation mail says what is true of the product.",
+      "subsystem": "website",
+      "title": "Confirmation mail matches the product"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "text",
+              "op": "contains",
+              "step": "n",
+              "value": "waitlist"
+            },
+            {
+              "observe": "text",
+              "op": "contains",
+              "step": "n",
+              "value": "Resend"
+            }
+          ],
+          "given": {},
+          "id": "P1",
+          "title": "waitlist and mail processor named",
+          "when": [
+            {
+              "action": "privacy_notice",
+              "as": "n",
+              "inputs": {}
+            }
+          ]
+        }
+      ],
+      "id": "VR-WEB-008",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 67,
+          "path": "docs/contracts/website-and-hosting.md",
+          "says": "proposed"
+        }
+      ],
+      "state": "pending",
+      "statement": "A live form that collects an email names every stored field and processor in the Privacy Notice.",
+      "subsystem": "website",
+      "title": "Privacy notice covers the waitlist"
+    },
+    {
+      "cases": [
+        {
+          "expect": [
+            {
+              "observe": "status",
+              "op": "is",
+              "step": "s",
+              "value": 200
+            },
+            {
+              "observe": "sha256",
+              "op": "is",
+              "step": "s",
+              "value": "45c03df2d5a0e19706a7a5cb03e1a30f6e0a5d6a0d6f808e2336c3026202803a"
+            }
+          ],
+          "given": {},
+          "id": "P1",
+          "title": "privacy page",
+          "when": [
+            {
+              "action": "site_page",
+              "as": "s",
+              "inputs": {
+                "url": "https://viewright.cc/privacy/"
+              }
+            }
+          ]
+        },
+        {
+          "expect": [
+            {
+              "observe": "status",
+              "op": "is",
+              "step": "s",
+              "value": 200
+            },
+            {
+              "observe": "sha256",
+              "op": "is",
+              "step": "s",
+              "value": "d03e24cb99a89aae5e78e03dfb636b6053e2bd0aff1d11871914788eaec4a6b7"
+            }
+          ],
+          "given": {},
+          "id": "N1",
+          "title": "third-party page",
+          "when": [
+            {
+              "action": "site_page",
+              "as": "s",
+              "inputs": {
+                "url": "https://viewright.cc/legal/third-party/"
+              }
+            }
+          ]
+        }
+      ],
+      "id": "VR-WEB-009",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 64,
+          "path": "docs/contracts/website-and-hosting.md",
+          "says": "proposed; manifest now lists two documents"
+        }
+      ],
+      "state": "pending",
+      "statement": "Each public legal address returns the text whose hash the legal manifest records.",
+      "subsystem": "website",
+      "title": "Legal links serve the accepted text"
+    }
+  ]
+}

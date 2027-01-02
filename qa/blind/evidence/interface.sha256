@@ -1,0 +1,11 @@
+0dbc7392c06cc99e5a17130bdd1681793a2f78d67981ddd11839bd90ba0a3364  src-tauri/viewright-dev/Cargo.toml
+7fd03d9820e69b9d54d1a30fadf5565b721b8467d05c31e622cd4e375ef6b85d  src-tauri/viewright-dev/build.rs
+07fa231761d62c84a4963910aa61cfcac89cde9ec701ce2e88fbd082edc62ce8  src-tauri/viewright-dev/src/door_checks.rs
+d90d19afa3d6ac08dacbfdba5247b4c3385d754ece0a61e973597865d83f904d  src-tauri/viewright-dev/src/engine/documents.rs
+4a506e49b3405e8e13375a40048043f873a60dd5d6fbcf354cbdbcfac2127ac2  src-tauri/viewright-dev/src/engine/folders.rs
+91ab204a54a05bf1043b0d0323fb22e6dbbb9c902029be9285e673c631f3a3fe  src-tauri/viewright-dev/src/engine/host.rs
+5c82cef7c348891e5ed04c14b3014ceb14b8fdb7b47dc0656a02bad0b58a4399  src-tauri/viewright-dev/src/engine/mod.rs
+18f960a6f6003213f9cf7cb49940086df5bc54e7db9e81d21a4c850c03b39a71  src-tauri/viewright-dev/src/engine/pictures.rs
+0db87442914872025ef2164eeff6e4c34efbbbaa59948e7ba12393e8c4202d1b  src-tauri/viewright-dev/src/main.rs
+585130b5e728c5c5a62cd4566636a6ac15516af52897226733da713f771c6ba8  src-tauri/viewright-dev/src/window_checks.rs
+d75a256fa962af6883d56a3194c633113cc0c48d05e8f9c97375c260e62da220  src-tauri/viewright-dev/windows/app.manifest

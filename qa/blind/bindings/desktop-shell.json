@@ -1,0 +1,27 @@
+{
+ "env": {},
+ "harness_codes": ["request"],
+ "state": {},
+ "actions": {
+  "os_open": {"constraint": "window: the running app's launch queue, second launch, open event or drop, and the tabs, windows and message that result"},
+  "open_doc": {
+   "calls": [{"as": "g", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "path"}}}],
+   "observe": {"tabs": {"constraint": "window: the tab strip"}}
+  },
+  "launch_app": {"constraint": "window: the launched app's startup message, exit, look, accent, minimum size and chrome font"},
+  "associations": {"constraint": "window: Settings file associations; the engine has no status, set or open-default-apps call (types.spec is only the declaration)"},
+  "registered_types": {"constraint": "the OS registration of an installed app is not readable by any engine, cli or http call"},
+  "press_key": {"constraint": "window: keyboard focus, reload and which view DevTools opens on"},
+  "find": {"constraint": "window: the find bar's matches, scopes and skipped tabs"},
+  "inspect_chrome": {"constraint": "window: the rendered title bar and chrome, approved by the owner"},
+  "paste_open": {"constraint": "window: clipboard routing into tabs and text fields"},
+  "run_setup": {"constraint": "window: the installer run over the running app and the documents restored"},
+  "open_externally": {
+   "calls": [{"as": "e", "via": "engine", "call": "image.edit", "args": {"path": {"$input": "path"}}}],
+   "observe": {}
+  }
+ },
+ "cases": {
+  "VR-SHELL-021/N1": {"constraint": "engine image.edit skips the grant check edit_image_external applies (require_existing_file) and would start an editor; the command itself is not exposed"}
+ }
+}

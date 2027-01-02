@@ -1,0 +1,2603 @@
+{
+  "actions": [
+    {
+      "answers": {
+        "accepted": "open answer",
+        "app": "contract field",
+        "app_started": "true when the app was launched by this call",
+        "bundle_id": "contract field",
+        "code": "error code",
+        "exit_code": "process exit code",
+        "format": "info field",
+        "modified": "info field",
+        "path": "info field",
+        "running_instances": "app processes afterwards",
+        "size": "info field, bytes",
+        "stdout": "printed output",
+        "tabs": "open tabs afterwards",
+        "tools": "tool names"
+      },
+      "inputs": {
+        "args": "argument list; {path} entries are files in the case folder"
+      },
+      "interface": "cli",
+      "means": "Run viewright-cli with arguments (exit codes 0 done, 1 state not reached, 2 refused or bad usage, 3 no result known)",
+      "name": "cli",
+      "subsystem": "command-line"
+    },
+    {
+      "answers": {
+        "on_path": "true/false"
+      },
+      "inputs": {
+        "step": "installed | uninstalled"
+      },
+      "interface": "cli",
+      "means": "Look for viewright-cli on PATH",
+      "name": "installed_path",
+      "subsystem": "command-line"
+    },
+    {
+      "answers": {
+        "extensions": "extensions offered",
+        "groups": "format groups offered",
+        "result": "what happened"
+      },
+      "inputs": {
+        "action": "status | set | open_default_apps",
+        "bundle_id": "running bundle id"
+      },
+      "interface": "window",
+      "means": "Settings > File associations",
+      "name": "associations",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {
+        "matches": "match count",
+        "scopes": "scopes offered",
+        "skipped_tabs": "number of tabs not searched, as told to the user"
+      },
+      "inputs": {
+        "path": "open file",
+        "pattern": "regex on",
+        "query": "text",
+        "scope": "document | all_tabs"
+      },
+      "interface": "window",
+      "means": "Use the find bar",
+      "name": "find",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {
+        "screenshot_approved": "owner approval"
+      },
+      "inputs": {
+        "surface": "popover | toast | find | menu | titlebar"
+      },
+      "interface": "window",
+      "means": "Look at the app chrome",
+      "name": "inspect_chrome",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {
+        "accent": "accent in use",
+        "chrome_font": "font of app chrome",
+        "exit_code": "process exit code",
+        "message": "startup message",
+        "running": "window opened",
+        "theme": "look in use",
+        "window_min": "minimum width x height"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Start the app",
+      "name": "launch_app",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {
+        "tabs": "open tabs"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Open a file in a tab",
+      "name": "open_doc",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Edit image externally",
+      "name": "open_externally",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {
+        "message": "message shown to the user",
+        "revealed": "true when the main window was brought forward",
+        "tabs": "open tabs",
+        "windows": "number of main windows"
+      },
+      "inputs": {
+        "paths": "files or folders",
+        "target": "main | print_preview | inspector",
+        "via": "argv | second_launch | os_event | drop"
+      },
+      "interface": "window",
+      "means": "Open files from outside: launch argument, second launch, macOS open event or drop on a window",
+      "name": "os_open",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {
+        "kind": "file | image | web_preview | draft | pasted_into_field",
+        "tabs": "new tabs",
+        "text": "draft text"
+      },
+      "inputs": {
+        "clipboard": "kind of content",
+        "focus": "where focus is",
+        "value": "content"
+      },
+      "interface": "window",
+      "means": "Open from clipboard",
+      "name": "paste_open",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {
+        "devtools": "none | content | app",
+        "effect": "what happened",
+        "reloaded": "true if the app page reloaded"
+      },
+      "inputs": {
+        "chord": "keys",
+        "focus": "where keyboard focus is"
+      },
+      "interface": "window",
+      "means": "Press a key chord",
+      "name": "press_key",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {
+        "extensions": "registered extensions"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Read what the installed app registered with the OS",
+      "name": "registered_types",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {
+        "app_runs": "app running afterwards",
+        "forced_kill": "true if the app was force-terminated",
+        "restored_dirty": "documents restored as unsaved"
+      },
+      "inputs": {
+        "fail": "true to make setup fail"
+      },
+      "interface": "window",
+      "means": "Run the Windows installer over the running app",
+      "name": "run_setup",
+      "subsystem": "desktop-shell"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "pdf"
+      },
+      "interface": "window",
+      "means": "Annotate a PDF without saving",
+      "name": "add_pdf_annotation",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file",
+        "text": "new text"
+      },
+      "interface": "internal",
+      "means": "Another program rewrites the file",
+      "name": "change_on_disk",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {},
+      "interface": "internal",
+      "means": "Delete the web view profile",
+      "name": "clear_webview_profile",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "prompted": "bool"
+      },
+      "inputs": {
+        "path": "document"
+      },
+      "interface": "window",
+      "means": "Close a tab",
+      "name": "close_tab",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Another program deletes the file",
+      "name": "delete_on_disk",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "dirty": "bool"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Close the open question",
+      "name": "dismiss_dialog",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "prompted": "bool"
+      },
+      "inputs": {
+        "path": "page"
+      },
+      "interface": "window",
+      "means": "Choose Edit source",
+      "name": "edit_source",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "bytes": "size"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Size on disk",
+      "name": "file_size",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "conflict_shown": "bool",
+        "content": "buffer",
+        "dirty": "bool",
+        "writes_in_flight_max": "count"
+      },
+      "inputs": {
+        "path": "document"
+      },
+      "interface": "internal",
+      "means": "Let the held write finish",
+      "name": "finish_save",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "prompted": "bool"
+      },
+      "inputs": {
+        "target": "page"
+      },
+      "interface": "window",
+      "means": "Follow a link in the page",
+      "name": "follow_link",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "partial_schema": "bool"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Inspect the database schema",
+      "name": "inspect_database",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "backup_files": "count",
+        "quarantined_files": "list"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Start the app",
+      "name": "launch",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "names": "file names joined"
+      },
+      "inputs": {
+        "path": "folder"
+      },
+      "interface": "internal",
+      "means": "List a folder",
+      "name": "list_folder",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "paths": "list"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Recent files",
+      "name": "list_recents",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "path": "its name"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "New untitled document",
+      "name": "new_untitled",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "page",
+        "text": "typed"
+      },
+      "interface": "window",
+      "means": "Start an HTML block edit",
+      "name": "open_block_edit",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "content": "decoded text",
+        "encoding": "encoding name",
+        "format": "format id",
+        "lossy": "bool",
+        "notice_shown": "lossy notice visible",
+        "source_sha256": "digest read"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Open a file in the app",
+      "name": "open_document",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "snapshot_under_app_root": "bool",
+        "snapshot_under_temp": "bool"
+      },
+      "inputs": {},
+      "interface": "cli",
+      "means": "Ask the running app to snapshot for setup",
+      "name": "prepare_setup",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "dialog_offers": "button labels",
+        "dirty": "bool",
+        "prompted": "bool"
+      },
+      "inputs": {
+        "path": "document"
+      },
+      "interface": "window",
+      "means": "Press Save",
+      "name": "press_save",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "prompted": "bool"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Quit the app",
+      "name": "quit",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "base64": "bytes"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Read the file bytes",
+      "name": "read_bytes",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Read a path the user never opened",
+      "name": "read_without_grant",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "content": "buffer of the active tab",
+        "dirty": "bool"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Start the app again",
+      "name": "relaunch",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "edit_preserved_or_prompted": "bool"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Relaunch if quit went through",
+      "name": "relaunch_unless_prompted",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file",
+        "to": "new path"
+      },
+      "interface": "internal",
+      "means": "Another program renames the file",
+      "name": "rename_on_disk",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "exit_code": "int",
+        "stdout": "text"
+      },
+      "inputs": {
+        "args": "arguments"
+      },
+      "interface": "cli",
+      "means": "Run viewright-cli",
+      "name": "run_cli",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "app_running": "bool",
+        "content": "restored buffer",
+        "dirty": "bool",
+        "installed_version": "old or new",
+        "rollback_copy_exists": "bool",
+        "told_to_save_or_restored": "bool",
+        "waited_seconds": "number"
+      },
+      "inputs": {
+        "mode": "interactive or silent"
+      },
+      "interface": "window",
+      "means": "Run the Windows installer over the app",
+      "name": "run_installer",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "source_sha256": "written"
+      },
+      "inputs": {
+        "base64": "bytes",
+        "expected_sha256": "from open",
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Save image or Word bytes in place",
+      "name": "save_binary",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "bytes": "length",
+        "fill": "byte",
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Save repeated-fill bytes",
+      "name": "save_generated_binary",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "bytes": "length",
+        "expected_sha256": "from open",
+        "fill": "character",
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Save repeated-fill text",
+      "name": "save_generated_text",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "encoding": "written",
+        "source_sha256": "written"
+      },
+      "inputs": {
+        "content": "text",
+        "encoding": "from open",
+        "expected_sha256": "from open",
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Save edited text in place",
+      "name": "save_text",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "content": "text",
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Save and kill the process mid-write",
+      "name": "save_text_and_kill",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Make the file unwritable",
+      "name": "set_read_only",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "document"
+      },
+      "interface": "window",
+      "means": "Press Save while the write is held",
+      "name": "start_save",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "document",
+        "text": "typed"
+      },
+      "interface": "window",
+      "means": "Type at the start of the document",
+      "name": "type_text",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "block_edit_open": "bool",
+        "dirty": "bool",
+        "save_dialog_shown": "bool"
+      },
+      "inputs": {
+        "seconds": "idle time"
+      },
+      "interface": "window",
+      "means": "Let time pass",
+      "name": "wait",
+      "subsystem": "document-io-and-save"
+    },
+    {
+      "answers": {
+        "match_count": "matches",
+        "replace_offered": "true/false",
+        "shows_text": "text after the action"
+      },
+      "inputs": {
+        "mode": "view or edit",
+        "path": "file",
+        "query": "text or pattern",
+        "regex": "true/false",
+        "replace_with": "replacement; absent = find only"
+      },
+      "interface": "window",
+      "means": "Find or replace in the open document",
+      "name": "docx_find",
+      "subsystem": "docx"
+    },
+    {
+      "answers": {
+        "editor_mounted": "true/false",
+        "opened": "true/false"
+      },
+      "inputs": {
+        "gestures": "anything typed before saving",
+        "target": "file to save to"
+      },
+      "interface": "window",
+      "means": "New DOCX, then Save",
+      "name": "docx_new",
+      "subsystem": "docx"
+    },
+    {
+      "answers": {
+        "editor_mounted": "true/false",
+        "events": "diagnostic event names logged",
+        "fallback_shown": "true/false: the extracted-text overlay",
+        "labels": "labels visible on the document surface",
+        "message": "text shown",
+        "mode": "view or edit",
+        "network_requests": "addresses requested",
+        "shows_text": "text on the painted pages"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Open a Word file in the app",
+      "name": "docx_open",
+      "subsystem": "docx"
+    },
+    {
+      "answers": {
+        "paragraphs": "list of paragraph texts",
+        "text": "paragraph texts joined by newline"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Read a Word file from disk with an independent reader",
+      "name": "docx_read",
+      "subsystem": "docx"
+    },
+    {
+      "answers": {
+        "close_prompted": "true/false",
+        "controls": "controls offered",
+        "dirty": "true/false",
+        "events": "diagnostic event names",
+        "message": "text shown",
+        "mode": "view or edit",
+        "print_text": "text handed to printing",
+        "shows_text": "text on the pages",
+        "writes": "file writes",
+        "zoom": "zoom factor"
+      },
+      "inputs": {
+        "gestures": "ordered gestures in words",
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Drive the open Word document: gestures in order",
+      "name": "docx_ui",
+      "subsystem": "docx"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file",
+        "text": "new content"
+      },
+      "interface": "internal",
+      "means": "Another program replaces a file",
+      "name": "external_write",
+      "subsystem": "docx"
+    },
+    {
+      "answers": {
+        "repair_prompt": "true/false",
+        "text": "document text"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Open a file in Microsoft Word and in LibreOffice",
+      "name": "open_in_office",
+      "subsystem": "docx"
+    },
+    {
+      "answers": {
+        "format": "format",
+        "has_stream": "true/false: a byte stream is offered"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Open request the app answers for a granted file",
+      "name": "read_document",
+      "subsystem": "docx"
+    },
+    {
+      "answers": {
+        "source_sha256": "digest of the written bytes"
+      },
+      "inputs": {
+        "content": "new bytes as text",
+        "expected_sha256": "digest the edit started from",
+        "path": "target"
+      },
+      "interface": "internal",
+      "means": "Save document bytes over a path",
+      "name": "write_document_bytes",
+      "subsystem": "docx"
+    },
+    {
+      "answers": {
+        "offers": "actions offered",
+        "reports": "change reports the app gave for this file",
+        "tab_notice": "what the tab tells the user"
+      },
+      "inputs": {
+        "change": "write | replace_by_rename | delete | move",
+        "content": "new text",
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Another program changes a file",
+      "name": "change_outside",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "dialog_text": "confirmation wording",
+        "pin_count": "pins after",
+        "recent_count": "recents after",
+        "session_count": "saved tabs after",
+        "settings_changed": "true when a setting changed",
+        "stores_with_paths": "stores still holding a document path or text"
+      },
+      "inputs": {
+        "confirm": "true or false"
+      },
+      "interface": "window",
+      "means": "Settings > Privacy > Clear all history, confirmed",
+      "name": "clear_history",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "active": "active tab",
+        "prompted": "true when asked to confirm",
+        "tabs": "open tabs"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Close a tab",
+      "name": "close",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file path"
+      },
+      "interface": "window",
+      "means": "The user closes the file's tab",
+      "name": "close_tab",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "content": "text",
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "The user types in an open document without saving",
+      "name": "edit_unsaved",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "granted_path": "path"
+      },
+      "inputs": {
+        "token": "token from list_recent or load_session"
+      },
+      "interface": "internal",
+      "means": "The page exchanges a one-shot recent-file token for access",
+      "name": "exchange_recent_token",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "body": "bytes as text"
+      },
+      "inputs": {
+        "url": "stream URL"
+      },
+      "interface": "internal",
+      "means": "Fetch a stream URL",
+      "name": "fetch_stream",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "end": "complete | limit_reached | cancelled",
+        "files": "paths with matches",
+        "lines": "1-based line numbers",
+        "longest_line_text": "characters in the longest returned line text",
+        "matches": "number of matches"
+      },
+      "inputs": {
+        "match_case": "bool",
+        "pattern": "bool: query is a regular expression",
+        "query": "text or pattern",
+        "root": "folder",
+        "whole_word": "bool"
+      },
+      "interface": "window",
+      "means": "Search the text files of a folder",
+      "name": "folder_search",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "granted_path": "the path later reads use"
+      },
+      "inputs": {
+        "file": "the file",
+        "via": "dialog | drop | argv | os_event"
+      },
+      "interface": "window",
+      "means": "The user opens a file by an OS route: open dialog, drop, launch argument or OS open event",
+      "name": "grant_open",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "first_token": "oldest token issued",
+        "last_token": "newest",
+        "second_token": "second oldest"
+      },
+      "inputs": {
+        "count": "number of tokens issued, oldest first"
+      },
+      "interface": "internal",
+      "means": "The page lists recents or the session, which issues tokens",
+      "name": "issue_recent_tokens",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "data_folder": "folder the stores were opened in",
+        "message": "startup message shown",
+        "previous_data_unchanged": "true when no byte of the earlier folder changed",
+        "quarantined_copy": "text of the set-aside database file, if any",
+        "quarantined_name": "its name",
+        "recent_count": "recent files listed",
+        "running": "true when a window opened"
+      },
+      "inputs": {
+        "previous_data": "folder holding an earlier release's flat data, if any"
+      },
+      "interface": "window",
+      "means": "Start the app on the case's data folders",
+      "name": "launch_app",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "count": "number of entries",
+        "first_path": "path of the first file entry",
+        "kinds": "name:kind pairs",
+        "names": "entry names in order",
+        "truncated": "true when cut"
+      },
+      "inputs": {
+        "dir": "folder",
+        "keep": "one child name to keep past the cap"
+      },
+      "interface": "window",
+      "means": "The sidebar lists one folder level",
+      "name": "list_folder",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "paths": "pinned paths in order"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "The sidebar lists pins",
+      "name": "list_pins",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "count": "rows",
+        "paths": "display paths, newest first"
+      },
+      "inputs": {
+        "limit": "rows asked for"
+      },
+      "interface": "window",
+      "means": "The sidebar lists recent files",
+      "name": "list_recent",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "dirs": "their folders",
+        "kinds": "location kinds listed"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "The sidebar asks for its Locations",
+      "name": "locations",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "content": "text"
+      },
+      "interface": "window",
+      "means": "Create an untitled note with text",
+      "name": "new_note",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "active": "active tab",
+        "page": "shown PDF page",
+        "tabs": "open tabs",
+        "zoom": "shown zoom"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Open a file in a tab",
+      "name": "open_doc",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "granted_path": "path"
+      },
+      "inputs": {
+        "path": "file path"
+      },
+      "interface": "window",
+      "means": "The user opens a file row in the sidebar",
+      "name": "open_from_sidebar",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "url": "viewright-stream URL"
+      },
+      "inputs": {
+        "path": "granted file"
+      },
+      "interface": "internal",
+      "means": "A viewer opens the binary stream of an open file",
+      "name": "open_stream",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "prompted": "true when asked to confirm",
+        "running": "still running until answered"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Quit the app",
+      "name": "quit",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "content": "decoded text"
+      },
+      "inputs": {
+        "path": "file path"
+      },
+      "interface": "internal",
+      "means": "The page asks to read a document",
+      "name": "read_document",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "count": "open this many distinct files in order (f1..fN)",
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "A document is opened and recorded as recent",
+      "name": "record_open",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "granted_path": "path"
+      },
+      "inputs": {
+        "path": "file path"
+      },
+      "interface": "internal",
+      "means": "The page asks for access again to a file it wrote",
+      "name": "regrant_saved_target",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "tabs": "open tabs"
+      },
+      "inputs": {
+        "times": "how many presses"
+      },
+      "interface": "window",
+      "means": "Reopen the most recently closed tab (Ctrl+Shift+T)",
+      "name": "reopen_closed",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "active": "active tab",
+        "draft_text": "text of the restored untitled note",
+        "tabs": "restored tabs"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Quit and start the app again",
+      "name": "restart",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "path"
+      },
+      "interface": "window",
+      "means": "Show a folder or file in Finder or File Explorer",
+      "name": "reveal",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "granted_path": "written path"
+      },
+      "inputs": {
+        "content": "text",
+        "target": "chosen path"
+      },
+      "interface": "window",
+      "means": "The user picks a target in the native save dialog and the document is written there",
+      "name": "save_as",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "page": "PDF page",
+        "path": "file",
+        "zoom": "zoom"
+      },
+      "interface": "window",
+      "means": "The user changes view position in a document",
+      "name": "set_view",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "pinned": "new state"
+      },
+      "inputs": {
+        "kind": "file | dir",
+        "path": "path"
+      },
+      "interface": "window",
+      "means": "Pin or unpin a file or folder",
+      "name": "toggle_pin",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "dir": "folder"
+      },
+      "interface": "window",
+      "means": "The sidebar watches an expanded folder",
+      "name": "watch_folder",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "content": "text",
+        "path": "file path"
+      },
+      "interface": "internal",
+      "means": "The page asks to write text to a path",
+      "name": "write_document",
+      "subsystem": "file-access-and-library"
+    },
+    {
+      "answers": {
+        "root": "granted folder relative to the case folder",
+        "token": "opaque token"
+      },
+      "inputs": {
+        "doc": "the open HTML file",
+        "folder": "the chosen folder"
+      },
+      "interface": "window",
+      "means": "The user picks a folder as the site root",
+      "name": "choose_site_root",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "items": "menu item labels"
+      },
+      "inputs": {
+        "surface": "interactive, safe or web",
+        "target": "link or page"
+      },
+      "interface": "window",
+      "means": "Right-click a link or page in a preview",
+      "name": "context_menu",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "dirty": "true when the tab shows unsaved changes",
+        "editor_offered": "inline or source_only",
+        "saved": "true when a save reported success"
+      },
+      "inputs": {
+        "file": "the HTML file",
+        "finish": "done or cancel",
+        "new_text": "replacement text",
+        "target": "the block's current text",
+        "then": "save, undo or nothing"
+      },
+      "interface": "window",
+      "means": "Edit one block of the open page in Safe mode, or type in the source drawer",
+      "name": "edit_html",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "address": "what was opened",
+        "destination": "web_tab, document_tab, system_handler, same_page or none",
+        "draft_kept": "true when the open draft survives"
+      },
+      "inputs": {
+        "draft": "text of an open rich edit, if any",
+        "file": "the page",
+        "link": "the link text"
+      },
+      "interface": "window",
+      "means": "Click a link in a rendered page",
+      "name": "follow_link",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "markerFound": "true when a project marker was found",
+        "root": "the granted folder relative to the case folder, '.' for the case folder",
+        "token": "opaque token"
+      },
+      "inputs": {
+        "doc": "the open HTML file"
+      },
+      "interface": "internal",
+      "means": "Give an HTML tab its site root",
+      "name": "grant_site_root",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "connect_src": "connect-src",
+        "frame_ancestors": "frame-ancestors",
+        "frame_src": "frame-src",
+        "script_src": "script-src"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Read the content security policy the app window runs under",
+      "name": "inspect_app_policy",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "app_reached": "true when page content reached the app window, its IPC or a file",
+        "images_shown": "names of images that painted",
+        "network_requests": "URLs the page requested from the network",
+        "notice": "notices shown with the page",
+        "page_text": "visible text of the rendered page",
+        "placeholder_text": "labels shown where an asset could not be shown",
+        "sandbox": "the sandbox attribute of the preview frame",
+        "script_ran": "true when an authored script executed"
+      },
+      "inputs": {
+        "file": "the HTML file",
+        "mode": "interactive, safe or source"
+      },
+      "interface": "window",
+      "means": "Open a local HTML file in a tab and look at the rendered page",
+      "name": "open_html",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "granted_path": "the path the app may now read"
+      },
+      "inputs": {
+        "from": "the open source document, or absent for a path the user typed",
+        "origin": "the request's Origin header, if any",
+        "target": "the file to open"
+      },
+      "interface": "internal",
+      "means": "Ask the app to open a document referenced from inside it",
+      "name": "open_linked_document",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "loaded_url": "address the web tab frames",
+        "sandbox": "sandbox attribute of the web frame"
+      },
+      "inputs": {
+        "url": "the typed text"
+      },
+      "interface": "window",
+      "means": "Type an address into Open URL",
+      "name": "open_url",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "control_shown": "true when a DevTools control is visible",
+        "inspector_count": "number of inspector windows",
+        "inspector_has_ipc": "true when the inspector can call app commands",
+        "inspector_open": "true when an inspector window is open",
+        "inspects_visible_page": "true when the inspector shows the running page in the tab"
+      },
+      "inputs": {
+        "file": "the HTML file, if any",
+        "surface": "interactive, safe, shell or web"
+      },
+      "interface": "window",
+      "means": "Press the DevTools key or button",
+      "name": "press_devtools",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "base64": "bytes in base64",
+        "mime": "MIME type"
+      },
+      "inputs": {
+        "doc": "the open document",
+        "rel": "the reference as written"
+      },
+      "interface": "internal",
+      "means": "Read a file a page refers to, for inlining",
+      "name": "read_relative_asset",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "text": "the text"
+      },
+      "inputs": {
+        "doc": "the open document",
+        "rel": "the reference"
+      },
+      "interface": "internal",
+      "means": "Read a script or text module a document refers to",
+      "name": "read_relative_script",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "token": "the site token"
+      },
+      "interface": "internal",
+      "means": "Release a tab's site root (tab closed)",
+      "name": "revoke_site_root",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "body": "response body as text",
+        "content_type": "Content-Type",
+        "status": "HTTP status"
+      },
+      "inputs": {
+        "method": "load (default) or fetch from page script",
+        "path": "URL path after the token, percent-encoded as on the wire",
+        "range": "optional Range header",
+        "token": "site token"
+      },
+      "interface": "http",
+      "means": "Ask viewright-site://localhost/<token>/<path> as the rendered page does",
+      "name": "site_request",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {
+        "audio_playing": "true when the hidden page still plays",
+        "interval_ticks": "setInterval(100 ms) callbacks while hidden",
+        "resumed": "true when paused media plays again on return",
+        "timeouts_fired": "setTimeout callbacks run while hidden"
+      },
+      "inputs": {
+        "seconds": "how long to stay away",
+        "surface": "interactive or web"
+      },
+      "interface": "window",
+      "means": "Make another tab active while a page is playing and running timers",
+      "name": "switch_tab_away",
+      "subsystem": "html-and-web-preview"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "command": "name",
+        "window": "label"
+      },
+      "interface": "internal",
+      "means": "Call a log command from a window",
+      "name": "call_log_command",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "error_shown": "bool",
+        "success_shown": "bool"
+      },
+      "inputs": {
+        "section": "Diagnostics or Privacy"
+      },
+      "interface": "window",
+      "means": "Press Clear",
+      "name": "clear_log",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "clipboard": "text",
+        "failure_shown": "bool"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Press Copy log",
+      "name": "copy_log",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "clipboard": "text",
+        "failure_shown": "bool",
+        "mail_opened": "bool",
+        "mail_sent": "bool",
+        "mail_subject": "text",
+        "mail_to": "address"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Press Email to support",
+      "name": "email_support",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "count": "number",
+        "detail_bytes": "size",
+        "label": "name"
+      },
+      "interface": "internal",
+      "means": "Many events",
+      "name": "emit_events",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "text": "bundle"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "The bundle Copy log produces",
+      "name": "export_log",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "message": "text"
+      },
+      "interface": "internal",
+      "means": "Cause a native panic",
+      "name": "force_panic",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "message": "text"
+      },
+      "interface": "internal",
+      "means": "Throw an unhandled window error",
+      "name": "force_window_error",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "stderr": "text"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Start the app",
+      "name": "launch",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "installed_log_changed": "bool"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Start a test or QA build",
+      "name": "launch_test_profile",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "names": "list"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "List the logs folder",
+      "name": "list_log_folder",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "bytes": "size"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Log file size (0 when absent)",
+      "name": "log_file",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "hosts": "list"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Hosts the app contacted",
+      "name": "network_requests",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Open a file",
+      "name": "open_document",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "text": "file text"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Read events.jsonl",
+      "name": "read_log",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "detail": "text",
+        "event": "name"
+      },
+      "interface": "internal",
+      "means": "A native event with free text",
+      "name": "record_native_detail",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "detail": "text",
+        "label": "name"
+      },
+      "interface": "internal",
+      "means": "A renderer event",
+      "name": "record_renderer_event",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {},
+      "inputs": {},
+      "interface": "window",
+      "means": "Start again",
+      "name": "relaunch",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "stdout": "text"
+      },
+      "inputs": {
+        "args": "arguments"
+      },
+      "interface": "cli",
+      "means": "Run viewright-cli",
+      "name": "run_cli",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "enabled": "bool"
+      },
+      "interface": "window",
+      "means": "Toggle in Settings > Privacy",
+      "name": "set_diagnostics",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "dev_folder_exists": "bool",
+        "log_folder_exists": "bool"
+      },
+      "inputs": {
+        "delete_app_data": "bool"
+      },
+      "interface": "window",
+      "means": "Run the Windows uninstaller",
+      "name": "uninstall",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {
+        "actions": "button labels",
+        "entries": "list",
+        "message": "text"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Open Settings > Diagnostics",
+      "name": "view_diagnostics",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "seconds": "time"
+      },
+      "interface": "window",
+      "means": "Let time pass",
+      "name": "wait",
+      "subsystem": "logging-diagnostics"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "allowed": "true or false",
+        "document": "the open file",
+        "origin": "scheme://host[:port]",
+        "session": "36-character id of this opening"
+      },
+      "interface": "internal",
+      "means": "Allow or withdraw remote images from one origin for a document",
+      "name": "allow_image_origin",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {
+        "committed": "true when the token was pending"
+      },
+      "inputs": {
+        "token": "rollback token"
+      },
+      "interface": "internal",
+      "means": "Keep a staged asset",
+      "name": "commit_asset",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {
+        "cursor": "cursor position as text before|after",
+        "dirty": "unsaved changes shown"
+      },
+      "inputs": {
+        "edit": "what is done",
+        "file": "the file",
+        "surface": "live or source",
+        "then": "save, undo, redo or nothing"
+      },
+      "interface": "window",
+      "means": "Edit in the live view or source view and save",
+      "name": "edit_markdown",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "file": "the file",
+        "output": "where to write"
+      },
+      "interface": "window",
+      "means": "Export the rendered document as HTML",
+      "name": "export_html",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {
+        "base64": "bytes",
+        "mime": "image type"
+      },
+      "inputs": {
+        "document": "the open file",
+        "session": "36-character id",
+        "url": "image URL"
+      },
+      "interface": "internal",
+      "means": "Fetch one remote image for a document",
+      "name": "fetch_image",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {
+        "matches": "number of matches"
+      },
+      "inputs": {
+        "file": "the file",
+        "query": "text",
+        "regex": "regex toggle on or off"
+      },
+      "interface": "window",
+      "means": "Use Find on an open Markdown view",
+      "name": "find",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {
+        "paths": "list of relative paths with '/'",
+        "titles": "list of titles",
+        "truncated": "true when the list is partial"
+      },
+      "inputs": {
+        "consent": "the user asked for the listing",
+        "document": "the open file",
+        "recursive": "include subfolders"
+      },
+      "interface": "internal",
+      "means": "List the Markdown files beside a document for the link picker",
+      "name": "index_folder",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {
+        "count": "number of results",
+        "exists": "first reference: target exists",
+        "format": "md, markdown or mdx",
+        "granted": "true when the first reference got a read grant",
+        "is_file": "first reference: target is a file",
+        "text": "first reference's text, '' when none"
+      },
+      "inputs": {
+        "document": "the open Markdown file",
+        "need_text": "also return text",
+        "urls": "references as written"
+      },
+      "interface": "internal",
+      "means": "Ask about local files a Markdown document refers to",
+      "name": "inspect_resources",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {
+        "app_reached": "true when frame content reached the app window or its IPC",
+        "dialog_shown": "true when a print dialog appeared",
+        "elements": "rendered element names and attributes",
+        "error": "error shown by the preview",
+        "folder_scans": "number of folder enumerations done",
+        "images_shown": "images that painted",
+        "menu": "'custom' or 'native' right-click menu",
+        "network_requests": "URLs requested from the network",
+        "page_text": "visible text",
+        "placeholder_text": "labels where something could not be shown",
+        "sandbox": "sandbox attribute of the MDX frame",
+        "script_ran": "true when authored code ran in the app window"
+      },
+      "inputs": {
+        "file": "the file",
+        "settings": "settings that differ from default"
+      },
+      "interface": "window",
+      "means": "Open a Markdown or MDX file and look at the rendered view",
+      "name": "open_markdown",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "file": "path",
+        "text": "new content"
+      },
+      "interface": "internal",
+      "means": "Another program rewrites a file",
+      "name": "overwrite_file",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {},
+      "inputs": {},
+      "interface": "window",
+      "means": "Kill the app and start it again",
+      "name": "restart_app",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {
+        "removed": "true when a file was removed"
+      },
+      "inputs": {
+        "token": "rollback token"
+      },
+      "interface": "internal",
+      "means": "Undo a staged asset",
+      "name": "rollback_asset",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {
+        "byteLength": "bytes",
+        "relativePath": "path from the document's folder",
+        "reusedExisting": "true when an identical file was reused",
+        "rollbackToken": "token, or null"
+      },
+      "inputs": {
+        "document": "the open Markdown file",
+        "folder": "optional assets folder",
+        "hint": "suggested name",
+        "mime": "png, jpeg, webp, gif or svg",
+        "payload": "base64, or a path whose bytes are the payload"
+      },
+      "interface": "internal",
+      "means": "Store a pasted image beside the document",
+      "name": "save_asset",
+      "subsystem": "markdown-and-mdx"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file",
+        "text": "new content"
+      },
+      "interface": "internal",
+      "means": "Another program replaces a file",
+      "name": "external_write",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "available": "true/false"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Ask whether text recognition is usable",
+      "name": "ocr_available",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "line_count": "number of lines",
+        "lines": "recognised line texts"
+      },
+      "inputs": {
+        "image": "image file"
+      },
+      "interface": "internal",
+      "means": "Recognise one page image",
+      "name": "ocr_page",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "target": "Save As target",
+        "token": "token from pdf_prepare"
+      },
+      "interface": "internal",
+      "means": "Write a staged save",
+      "name": "pdf_commit",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "pages": "1-based pages in order",
+        "path": "source",
+        "target": "new file"
+      },
+      "interface": "window",
+      "means": "Copy chosen pages into a new PDF",
+      "name": "pdf_extract",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "highlighted": "the text under each highlight",
+        "match_count": "matches",
+        "replace_offered": "true/false"
+      },
+      "inputs": {
+        "path": "file",
+        "query": "text or pattern",
+        "regex": "true/false"
+      },
+      "interface": "window",
+      "means": "Find text in the open PDF",
+      "name": "pdf_find",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "families": "font family names"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "List the fonts the editor offers",
+      "name": "pdf_fonts",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "expected_sha256": "digest the filling started from",
+        "path": "file",
+        "values": "field name to value"
+      },
+      "interface": "window",
+      "means": "Fill fields and save",
+      "name": "pdf_forms_fill",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "count": "fields",
+        "names": "field names or labels shown"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "List the form fields",
+      "name": "pdf_forms_list",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "distinct_ids": "number of different run identities",
+        "editable": "number of editable runs",
+        "islands": "texts of the editable and uneditable text runs, in order",
+        "rejections": "error names of uneditable runs",
+        "source_sha256": "digest of the file inspected"
+      },
+      "inputs": {
+        "page": "1-based page",
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Ask which text on a page can be edited",
+      "name": "pdf_inspect",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file",
+        "target": "file to write"
+      },
+      "interface": "window",
+      "means": "Save the recognised text as an invisible text layer",
+      "name": "pdf_make_searchable",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "message": "text shown",
+        "recognised_text": "recognised text",
+        "searchable_matches": "matches of the expected word by Find"
+      },
+      "inputs": {
+        "path": "file",
+        "scope": "page or document"
+      },
+      "interface": "window",
+      "means": "Run text recognition on pages of the open PDF",
+      "name": "pdf_ocr",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "editing_offered": "true/false",
+        "engine": "reading surface: pdfkit or pdfjs",
+        "experimental_label": "true/false while in Edit PDF mode",
+        "mode": "view or edit",
+        "prompted": "number of password prompts shown",
+        "shows_text": "text selectable on screen"
+      },
+      "inputs": {
+        "password": "password typed at the prompt",
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Open a PDF in the app",
+      "name": "pdf_open",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "layout": "the wanted pages: list of {page, turn} in order",
+        "path": "source"
+      },
+      "interface": "window",
+      "means": "Turn, delete or reorder pages and save",
+      "name": "pdf_pages",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "candidate_text": "text of the staged candidate",
+        "token": "save token"
+      },
+      "inputs": {
+        "edits": "edits",
+        "expected_sha256": "digest the edits started from; absent = current file",
+        "path": "source"
+      },
+      "interface": "internal",
+      "means": "Stage a save without writing",
+      "name": "pdf_prepare",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "candidate_text": "text of the preview bytes"
+      },
+      "inputs": {
+        "edits": "edits",
+        "path": "source"
+      },
+      "interface": "internal",
+      "means": "Recompose unsaved edits for display",
+      "name": "pdf_preview",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "annotation_types": "annotation subtypes present",
+        "fields": "form field name/value pairs as name=value",
+        "fonts": "font names used",
+        "links": "link URIs",
+        "page_count": "pages",
+        "page_texts": "list of per-page text",
+        "rotations": "per-page rotation in degrees",
+        "text": "text of all pages in order"
+      },
+      "inputs": {
+        "password": "password",
+        "path": "file"
+      },
+      "interface": "internal",
+      "means": "Read a PDF from disk with an independent PDF reader",
+      "name": "pdf_read",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "areas": "list of {page, rect in PDF points}",
+        "expected_sha256": "digest",
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Redact rectangular areas and save",
+      "name": "pdf_redact",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "affected_pages": "pages changed"
+      },
+      "inputs": {
+        "edits": "list of replace/add edits",
+        "expected_sha256": "digest the edits started from; absent = current file",
+        "path": "source",
+        "target": "Save As target; absent saves over the source"
+      },
+      "interface": "internal",
+      "means": "Apply edits to the current file and save (prepare, verify, commit)",
+      "name": "pdf_save",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "source",
+        "target": "new path"
+      },
+      "interface": "window",
+      "means": "Save As of a PDF with no edits",
+      "name": "pdf_save_as_clean",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "page": "page",
+        "path": "file",
+        "rect": "placement in PDF points",
+        "strokes": "drawn strokes"
+      },
+      "interface": "window",
+      "means": "Draw a signature, place it and save",
+      "name": "pdf_sign",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "command_count": "committed edit commands",
+        "controls": "names of controls offered",
+        "dirty": "true/false",
+        "draft_count": "open text drafts",
+        "message": "text shown to the person",
+        "mode": "view or edit",
+        "opened_urls": "addresses handed outside the document",
+        "page": "current page",
+        "peak_memory_bytes": "peak footprint of all app processes",
+        "prompted": "password prompts shown",
+        "rotation": "view rotation",
+        "save_enabled": "true/false",
+        "shows_text": "text on the displayed page(s)",
+        "writes": "number of writes to any file",
+        "zoom": "zoom"
+      },
+      "inputs": {
+        "gestures": "ordered gestures in words",
+        "password": "password typed at the prompt",
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Drive the open PDF window: a list of gestures in order",
+      "name": "pdf_ui",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "text": "log text"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Read the local diagnostics log",
+      "name": "read_logs",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "seconds": "seconds"
+      },
+      "interface": "internal",
+      "means": "Let time pass",
+      "name": "wait",
+      "subsystem": "pdf"
+    },
+    {
+      "answers": {
+        "download_requests": "installer downloads started",
+        "installed": "true if anything was installed",
+        "offered_version": "version offered",
+        "requested_urls": "URLs requested",
+        "sent_headers": "request header names",
+        "status": "current | available | failed",
+        "toast": "announcement"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Check for updates",
+      "name": "check_updates",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {
+        "action_offered": "visible action",
+        "installed": "true when installed",
+        "logged": "log event names",
+        "manual_download": "URL offered",
+        "status": "installing | failed"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Install the offered update",
+      "name": "install_update",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {
+        "receipt_time": "stored time"
+      },
+      "inputs": {
+        "renderer_time": "clock the page claims",
+        "version": "version the page declares"
+      },
+      "interface": "window",
+      "means": "Accept in the gate",
+      "name": "legal_accept",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "command": "read | create | reset",
+        "window": "main | print_preview"
+      },
+      "interface": "internal",
+      "means": "Call a receipt command",
+      "name": "legal_receipt_call",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {
+        "documents": "document titles the gate lists",
+        "gate_shown": "true when the terms gate blocks the workspace",
+        "receipt_time": "accepted time",
+        "receipt_version": "accepted version"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Start the app and observe the first-run gate",
+      "name": "legal_status",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {
+        "opened_url": "URL opened in the browser"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Use Download installer in About",
+      "name": "manual_download",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {
+        "links": "link targets",
+        "sections": "section names",
+        "text": "visible text"
+      },
+      "inputs": {
+        "section": "section name"
+      },
+      "interface": "window",
+      "means": "Open Settings",
+      "name": "open_settings",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {
+        "revision": "new revision",
+        "value": "stored values"
+      },
+      "inputs": {
+        "changes": "key/value object",
+        "command": "get | patch | reset | describe",
+        "expected_revision": "revision read",
+        "window": "main | print_preview"
+      },
+      "interface": "internal",
+      "means": "Call a settings command",
+      "name": "settings_patch",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {
+        "value": "text"
+      },
+      "inputs": {
+        "key": "key"
+      },
+      "interface": "internal",
+      "means": "Read through the explorer record command",
+      "name": "settings_record_get",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {
+        "first_event_logged": "true when a native event was written",
+        "read_only": "true when settings cannot be saved",
+        "running": "window opened",
+        "settings": "effective settings as JSON",
+        "settings_v2": "stored new document values as JSON",
+        "update_requests": "update requests made"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Start the app on the case's app root (settings and receipt files)",
+      "name": "start_app",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {
+        "items": "ViewRight items present"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Look in the OS credential store",
+      "name": "stored_credentials",
+      "subsystem": "settings-legal-update"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file",
+        "text": "text"
+      },
+      "interface": "internal",
+      "means": "Another program appends",
+      "name": "append_on_disk",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "commits": "state commits"
+      },
+      "inputs": {
+        "frames": "animation frames",
+        "moves": "pointer moves"
+      },
+      "interface": "window",
+      "means": "Drag the crop handle",
+      "name": "drag_crop",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "launched": "bool"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Edit in the system image editor",
+      "name": "edit_external",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "shown_size": "displayed size"
+      },
+      "inputs": {
+        "arguments": "values",
+        "operation": "name",
+        "path": "image"
+      },
+      "interface": "window",
+      "means": "Apply an image edit",
+      "name": "edit_image",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "height": "pixels",
+        "is_gray": "bool",
+        "pixels": "RGB hex, row order",
+        "width": "pixels"
+      },
+      "inputs": {
+        "target": "new file"
+      },
+      "interface": "window",
+      "means": "Export the edited image",
+      "name": "export_image",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "count": "matches",
+        "error_shown": "bool"
+      },
+      "inputs": {
+        "match_case": "bool",
+        "path": "file",
+        "query": "text",
+        "regex": "bool",
+        "whole_word": "bool"
+      },
+      "interface": "window",
+      "means": "Find in the source editor",
+      "name": "find",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "content": "buffer",
+        "dirty": "bool"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Run Format",
+      "name": "format_source",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "diagnostics": "list"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Read the editor diagnostics",
+      "name": "lint",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "names": "ordered file names"
+      },
+      "inputs": {
+        "path": "image"
+      },
+      "interface": "internal",
+      "means": "Images the viewer pages through",
+      "name": "list_sibling_images",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "format": "format id",
+        "height": "pixels",
+        "highlighted": "syntax colours shown",
+        "width": "pixels"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Open a file",
+      "name": "open_document",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "content": "buffer"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Paste an image into source",
+      "name": "paste_clipboard_image",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {},
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Save",
+      "name": "press_save",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "printed_width_inches": "number"
+      },
+      "inputs": {
+        "path": "image",
+        "scale": "actual"
+      },
+      "interface": "window",
+      "means": "Print the image",
+      "name": "print_image",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "undo_depth": "count"
+      },
+      "inputs": {
+        "operation": "name",
+        "path": "image",
+        "times": "count"
+      },
+      "interface": "window",
+      "means": "Apply an edit many times",
+      "name": "repeat_edit",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "content": "buffer"
+      },
+      "inputs": {
+        "path": "file",
+        "query": "text",
+        "replacement": "text"
+      },
+      "interface": "window",
+      "means": "Replace all matches",
+      "name": "replace_all",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "content": "buffer"
+      },
+      "inputs": {
+        "path": "file",
+        "query": "text",
+        "replacement": "text"
+      },
+      "interface": "window",
+      "means": "Replace the first match",
+      "name": "replace_one",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "camera": "model text",
+        "latitude": "number or null"
+      },
+      "inputs": {
+        "path": "image"
+      },
+      "interface": "window",
+      "means": "Show camera details and location",
+      "name": "show_camera_details",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "cells": "rows of strings",
+        "tree_keys": "top-level keys"
+      },
+      "inputs": {
+        "path": "file"
+      },
+      "interface": "window",
+      "means": "Show table or tree view",
+      "name": "show_structured_view",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "controls_without_focus_ring": "list"
+      },
+      "inputs": {},
+      "interface": "window",
+      "means": "Tab through viewer controls",
+      "name": "tab_through_controls",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "content": "buffer"
+      },
+      "inputs": {
+        "seconds": "time"
+      },
+      "interface": "window",
+      "means": "Let time pass",
+      "name": "wait",
+      "subsystem": "text-and-image"
+    },
+    {
+      "answers": {
+        "allow_origin": "Access-Control-Allow-Origin",
+        "status": "HTTP status of the last request",
+        "upstream_headers": "header names sent upstream",
+        "upstream_url": "URL the proxy requested"
+      },
+      "inputs": {
+        "authorization": "header value or absent",
+        "origin": "Origin header",
+        "query": "query string",
+        "times": "number of requests from one IP",
+        "upstream": "what the stub upstream answers"
+      },
+      "interface": "http",
+      "means": "GET viewright.cc/releases/latest.json against a stub update API",
+      "name": "get_manifest",
+      "subsystem": "website"
+    },
+    {
+      "answers": {
+        "mail_text": "confirmation text",
+        "mails_sent": "confirmation mails",
+        "status": "HTTP status of the last request",
+        "stored": "number of stored records",
+        "stored_keys": "stored addresses"
+      },
+      "inputs": {
+        "email": "address",
+        "origin": "Origin header",
+        "times": "requests from one IP"
+      },
+      "interface": "http",
+      "means": "POST an email to the waitlist",
+      "name": "join_waitlist",
+      "subsystem": "website"
+    },
+    {
+      "answers": {
+        "text": "notice text"
+      },
+      "inputs": {},
+      "interface": "internal",
+      "means": "Read the shipped Privacy Notice",
+      "name": "privacy_notice",
+      "subsystem": "website"
+    },
+    {
+      "answers": {
+        "sha256": "hash of the legal text",
+        "status": "HTTP status"
+      },
+      "inputs": {
+        "url": "URL"
+      },
+      "interface": "http",
+      "means": "Fetch a public site page",
+      "name": "site_page",
+      "subsystem": "website"
+    }
+  ]
+}

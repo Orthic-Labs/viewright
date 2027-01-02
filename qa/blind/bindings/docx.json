@@ -1,0 +1,48 @@
+{
+ "harness_codes": ["request"],
+ "state": {
+  "granted": {"calls": [], "values": [[], ["a.docx"]]},
+  "fault": {"constraint": "window: the tab stays dirty after a failed save; no call makes the final rename fail"},
+  "page_renderer": {"constraint": "window: a page renderer forced to paint empty pages"},
+  "check": {"constraint": "no call opens a file in Microsoft Word or LibreOffice to check it"},
+  "a.docx": {"constraint": "missing sample file a.docx: a DOCX with the described ZIP budget or numbered list; the case's given block cannot make it"},
+  "rich.docx": {"constraint": "missing sample file rich.docx: a corpus file with table, image, header, footer, tracked change, comment and Chinese text"}
+ },
+ "actions": {
+  "read_document": {
+   "calls": [
+    {"as": "grant", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "path"}}},
+    {"as": "db", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "engine.db"}}},
+    {"as": "read", "via": "engine", "call": "document.read_digest", "args": {"path": {"$input": "path"}}}
+   ],
+   "observe": {
+    "format": {"constraint": "document.read_digest answers only the digest; no engine call returns the read reply's format"},
+    "has_stream": {"constraint": "document.read_digest answers only the digest; no engine call returns the read reply's stream token"}
+   }
+  },
+  "write_document_bytes": {
+   "calls": [
+    {"as": "write", "via": "engine", "call": "document.write", "args": {"path": {"$input": "path"}, "raw": {"$input": "content"}, "digest": {"$input": "expected_sha256", "optional": true}}}
+   ],
+   "observe": {
+    "source_sha256": {"constraint": "document.write answers null; it returns no digest of the written bytes"}
+   }
+  },
+  "external_write": {
+   "calls": [
+    {"as": "grant", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "path"}}},
+    {"as": "write", "via": "engine", "call": "document.write", "args": {"path": {"$input": "path"}, "raw": {"$input": "text"}}}
+   ],
+   "observe": {}
+  },
+  "docx_open": {"constraint": "window: painted pages, editor mount, fallback overlay, labels, messages and network requests"},
+  "docx_ui": {"constraint": "window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"},
+  "docx_find": {"constraint": "window: Find and Replace on the painted DOCX pages"},
+  "docx_new": {"constraint": "window: New DOCX builds the blank file in the renderer and Save writes it"},
+  "docx_read": {"constraint": "no engine, CLI or HTTP call extracts a DOCX file's paragraphs; an independent DOCX reader is missing"},
+  "open_in_office": {"constraint": "no call opens a file in Microsoft Word or LibreOffice"}
+ },
+ "cases": {
+  "VR-DOCX-002/B1": {"constraint": "b.docx does not exist yet: path.grant needs an existing file and no engine call grants a target as the save dialog does"}
+ }
+}

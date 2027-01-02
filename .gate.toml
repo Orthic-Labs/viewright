@@ -52,6 +52,17 @@ build = [
 ]
 tests = ["go vet ./...", "go test -count=1 ./functions ./fixture ./vr ./engine"]
 
+# The blind architecture, contract & test benchmark (Adrian, 2 January 2027). Generated; see qa/blind/README.md.
+[workspace.qa-blind]
+dir = "qa/blind/go"
+kind = "go"
+toolchain = "go1.27.5"
+systems = ["windows", "macos"]
+build = [
+  { systems = ["windows"], cmd = "go test -c -buildvcs=false -o \"%GATE_TARGET_DIR%\\viewright-blind.exe\" .", outputs = ["viewright-blind.exe"] },
+  { systems = ["macos"], cmd = "go test -c -buildvcs=false -o \"$GATE_TARGET_DIR/viewright-blind\" .", outputs = ["viewright-blind"] },
+]
+tests = ["go vet ./..."]
 # The same check CI and the web build run first. A version refresh that leaves the licence notices behind stops
 # here, not in CI (31 December 2026).
 [[check]]

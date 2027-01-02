@@ -1,0 +1,19 @@
+{
+ "env": {},
+ "harness_codes": ["request"],
+ "state": {},
+ "actions": {
+  "start_app": {"constraint": "window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"},
+  "settings_patch": {"constraint": "the rightkit_settings_* bridge (revision check, window trust, key list) is not exposed; engine settings.set writes the older settings.json with no revision"},
+  "settings_record_get": {"constraint": "engine settings.get calls SettingsStore::get, not explorer_get, so the command's refusal of the settings key is not reached"},
+  "open_settings": {"constraint": "window: the Settings sections, text and links"},
+  "legal_status": {"constraint": "window: whether the terms gate blocks the workspace and which documents it lists; terms.read answers only a receipt or null, which no transform turns into gate_shown"},
+  "legal_accept": {"constraint": "no engine call creates a legal receipt (terms.* only reads)"},
+  "legal_receipt_call": {"constraint": "the receipt commands and their window and action trust are not exposed; terms.read is the service without trust"},
+  "check_updates": {"constraint": "the update host (update_host.rs, rightkit_update_*) is not exposed and no feed can be substituted"},
+  "install_update": {"constraint": "the update host is not exposed; installing needs the installed app"},
+  "manual_download": {"constraint": "window: the About button and the URL it opens in the browser"},
+  "stored_credentials": {"constraint": "no call reads the OS credential store, and removal runs only in the launched app's update registration"}
+ },
+ "cases": {}
+}

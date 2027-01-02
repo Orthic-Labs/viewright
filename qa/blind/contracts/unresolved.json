@@ -1,0 +1,910 @@
+{
+  "requirements": [
+    {
+      "cases": [],
+      "id": "VR-CLI-009",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Should `info` refuse an unsupported or over-limit file, or describe it?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 24,
+          "path": "src-tauri/cli/src/files.rs",
+          "says": "wording exists, command behaviour is in a shared crate"
+        }
+      ],
+      "state": "unknown",
+      "statement": "`info` answers for a file of a format ViewRight does not open, and for a file over the open size limits.",
+      "subsystem": "command-line",
+      "title": "info on unsupported or very large files"
+    },
+    {
+      "cases": [],
+      "id": "VR-CLI-010",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Is limiting the local open service to right-ctl and viewright-cli a requirement, given the engine rule that engines must not refuse other callers?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 20,
+          "path": "src-tauri/src/document_host.rs",
+          "says": "caller list"
+        },
+        {
+          "kind": "contract",
+          "line": 19,
+          "path": "docs/contracts/cli-contract.md",
+          "says": "engines must not refuse other callers"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The app's local open service answers only right-ctl and viewright-cli and returns no file content or path.",
+      "subsystem": "command-line",
+      "title": "Who may call the open service"
+    },
+    {
+      "cases": [],
+      "id": "VR-DOCX-021",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Is 'Copy as Markdown' for a Word document a current feature, and what Markdown must it produce?",
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 66,
+          "path": "docs/contracts/docx.md",
+          "says": "docxToMarkdown serves a palette action"
+        },
+        {
+          "kind": "doc",
+          "line": 67,
+          "path": "docs/ROADMAP.md",
+          "says": "Export/Copy as Markdown for non-md documents not found in source"
+        }
+      ],
+      "state": "disputed",
+      "statement": "A command converts the open Word document to Markdown.",
+      "subsystem": "docx",
+      "title": "Copy as Markdown for Word"
+    },
+    {
+      "cases": [],
+      "id": "VR-DOCX-022",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "What must the app show for a DOCX that is not a valid ZIP or is password-encrypted?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 27,
+          "path": "src-tauri/document-workspace/src/document_io.rs",
+          "says": "Read errors are classified only as unsupported, too large or IO"
+        }
+      ],
+      "state": "unknown",
+      "statement": "What the person sees for a corrupt or password-protected DOCX.",
+      "subsystem": "docx",
+      "title": "Damaged or protected Word file"
+    },
+    {
+      "cases": [],
+      "id": "VR-EXPLORER-008",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Are these folder-search skip rules and limits (8 MiB per file, 2,000 matches, 20,000 files, 512 MiB, 256-character query, hidden/node_modules/target skipped, drive root refused) intended product behaviour?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 39,
+          "path": "src-tauri/document-workspace/src/folder_search.rs",
+          "says": "budgets exist only in code"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The app's folder search skips hidden entries, links, node_modules, target, binary files and files over 8 MiB, and stops at 2,000 matches, 20,000 files or 512 MiB; queries are 1 to 256 characters and the top of a drive is refused.",
+      "subsystem": "file-access-and-library",
+      "title": "Folder search limits and skips"
+    },
+    {
+      "cases": [],
+      "id": "VR-HTML-005",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "In Interactive mode, must <script type=module src> and <script src=\"../x.js\"> inside the site root run (browser parity), or show the blocked placeholder?",
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 81,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "only same-folder classic and remote scripts; the rest is blocked"
+        },
+        {
+          "kind": "code",
+          "line": 14,
+          "path": "src-tauri/src/site_root.rs",
+          "says": "module scripts are resolved natively from the site root"
+        },
+        {
+          "kind": "doc",
+          "line": 40,
+          "path": "CHANGELOG.md",
+          "says": "local pages load assets outside their folder the way a browser does"
+        }
+      ],
+      "state": "disputed",
+      "statement": "The app runs or blocks a local script that is a module, or lives outside the HTML file's folder but inside the site root.",
+      "subsystem": "html-and-web-preview",
+      "title": "Other local scripts"
+    },
+    {
+      "cases": [],
+      "id": "VR-HTML-014",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Does the delivered 'web pages in hidden tabs go quiet and slow down' include live http(s) web tabs (cross-origin), or only Interactive HTML previews? If it includes them, what must be observed (audio, timer rate)?",
+      "sources": [
+        {
+          "kind": "decision",
+          "line": 126,
+          "path": "docs/contracts/html-and-web-preview.md",
+          "says": "mute and throttle, once the installed run is recorded"
+        },
+        {
+          "kind": "doc",
+          "line": 91,
+          "path": "CHANGELOG.md",
+          "says": "says hidden web pages go quiet"
+        },
+        {
+          "kind": "doc",
+          "line": 133,
+          "path": "docs/FEATURES.md",
+          "says": "describes only Interactive previews"
+        }
+      ],
+      "state": "disputed",
+      "statement": "The app mutes and throttles a live web page whose tab is hidden.",
+      "subsystem": "html-and-web-preview",
+      "title": "Hidden live web tabs"
+    },
+    {
+      "cases": [],
+      "id": "VR-HTML-042",
+      "platforms": [
+        "windows"
+      ],
+      "question": "Must a typed or linked UNC path that is not already open be refused without contacting the server?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 212,
+          "path": "src-tauri/document-workspace/src/document_io.rs",
+          "says": "code refuses unopened network paths"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The app refuses a network (UNC) target that is not already open, judging it by its text so its server is never contacted.",
+      "subsystem": "html-and-web-preview",
+      "title": "Network paths through links"
+    },
+    {
+      "cases": [],
+      "id": "VR-HTML-044",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Is in-preview sub-page navigation limited to the entry file's folder, or to the whole site root like other links?",
+      "sources": [
+        {
+          "kind": "doc",
+          "line": 130,
+          "path": "docs/FEATURES.md",
+          "says": "limited to the entry folder"
+        },
+        {
+          "kind": "contract",
+          "line": 62,
+          "path": "docs/contracts/file-access-and-library.md",
+          "says": "site root"
+        }
+      ],
+      "state": "disputed",
+      "statement": "The app navigates a preview to a linked local HTML page that is above the entry file's folder but inside the site root.",
+      "subsystem": "html-and-web-preview",
+      "title": "Sub-page links above the entry folder"
+    },
+    {
+      "cases": [],
+      "id": "VR-IMAGE-010",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "What are the required byte and pixel limits for images, including HEIC and TIFF: the contract 50 MiB or the decoder 256 MiB and 200 million pixels?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 11,
+          "path": "src-tauri/document-workspace/src/image_decode.rs",
+          "says": "256 MiB source bound"
+        },
+        {
+          "kind": "contract",
+          "line": 92,
+          "path": "docs/contracts/text-and-image.md",
+          "says": "Image cap is 50 MiB"
+        }
+      ],
+      "state": "unknown",
+      "statement": "Newer code reads up to 256 MiB, decodes up to 200 million pixels and returns at most 64 MiB of PNG.",
+      "subsystem": "text-and-image",
+      "title": "Decode bounds for large pictures"
+    },
+    {
+      "cases": [],
+      "id": "VR-IMAGE-011",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Must the app read or show a picture's GPS position only after the user asks for it?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 59,
+          "path": "src-tauri/document-workspace/src/image_commands.rs",
+          "says": "Location is private, read on request"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The code reads GPS position only through a separate request.",
+      "subsystem": "text-and-image",
+      "title": "Location read only on request"
+    },
+    {
+      "cases": [],
+      "id": "VR-IMAGE-012",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "When an edited image is saved, must it keep the source format and Exif, and what is written for HEIC, TIFF, SVG and animated GIF?",
+      "sources": [
+        {
+          "kind": "doc",
+          "line": 84,
+          "path": "docs/contracts/text-and-image.md",
+          "says": "Package returns bytes which are written"
+        }
+      ],
+      "state": "unknown",
+      "statement": "No source says which format and metadata an edited picture keeps when saved.",
+      "subsystem": "text-and-image",
+      "title": "What Save writes for an edited picture"
+    },
+    {
+      "cases": [],
+      "id": "VR-LIB-009",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Should a saved tab of a file type this version no longer opens be silently forgotten at startup?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 8,
+          "path": "src-tauri/src/saved_tabs.rs",
+          "says": "behaviour exists only in code"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The app drops saved tabs whose file type it no longer opens and makes the last remaining tab active if the active one was dropped.",
+      "subsystem": "file-access-and-library",
+      "title": "Saved tabs of types no longer opened"
+    },
+    {
+      "cases": [],
+      "id": "VR-LOG-016",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Must a native fault, abort or lost web view process leave a local record?",
+      "sources": [
+        {
+          "kind": "doc",
+          "line": 43,
+          "path": "docs/contracts/logging-diagnostics-crash.md",
+          "says": "Unrecorded failure kinds"
+        },
+        {
+          "kind": "contract",
+          "line": 95,
+          "path": "docs/contracts/logging-diagnostics-crash.md",
+          "says": "Only a recommendation to ask RightKit"
+        }
+      ],
+      "state": "unknown",
+      "statement": "A panic before the hook, an abort, a native fault or a gone web view process leaves no record.",
+      "subsystem": "logging-diagnostics",
+      "title": "Native faults and lost web view processes"
+    },
+    {
+      "cases": [],
+      "id": "VR-MD-023",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "What are the maximum module count and total bytes for one MDX import graph, and what does the user see when exceeded?",
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 136,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "cap proposed, no numbers"
+        },
+        {
+          "kind": "contract",
+          "line": 82,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "none today"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The app limits the number of modules and total bytes one MDX preview imports.",
+      "subsystem": "markdown-and-mdx",
+      "title": "Module graph total cap"
+    },
+    {
+      "cases": [],
+      "id": "VR-MD-034",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Is 16 MiB the intended total text budget of one resource inspection?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 26,
+          "path": "src-tauri/document-workspace/src/markdown_resources.rs",
+          "says": "code-only budget"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The app returns at most 16 MiB of text across one inspection call.",
+      "subsystem": "markdown-and-mdx",
+      "title": "Total text per inspection"
+    },
+    {
+      "cases": [],
+      "id": "VR-MD-048",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "When an image is pasted in the source view of a saved Markdown file, is a data URI inserted or a file stored in <doc>.assets?",
+      "sources": [
+        {
+          "kind": "doc",
+          "line": 147,
+          "path": "PRODUCT.md",
+          "says": "data URI, self-contained"
+        },
+        {
+          "kind": "doc",
+          "line": 79,
+          "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+          "says": "saved-image paste creates a relative asset"
+        },
+        {
+          "kind": "doc",
+          "line": 83,
+          "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+          "says": "only untitled falls back to data URI"
+        }
+      ],
+      "state": "disputed",
+      "statement": "The app turns an image pasted in the Markdown source view into either a data URI or an asset file.",
+      "subsystem": "markdown-and-mdx",
+      "title": "Image pasted into a saved file's source"
+    },
+    {
+      "cases": [],
+      "id": "VR-MD-052",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Over 1,000 files, 20 MiB total or 2 MiB for one file, must the index refuse the request (FS-005) or return a partial list with truncated:true (C9)?",
+      "sources": [
+        {
+          "kind": "doc",
+          "line": 78,
+          "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+          "says": "bounded and hard-fails rather than truncating"
+        },
+        {
+          "kind": "contract",
+          "line": 140,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "proposes partial result with truncated:true"
+        },
+        {
+          "kind": "contract",
+          "line": 77,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "failing is listed as a defect"
+        }
+      ],
+      "state": "disputed",
+      "statement": "The app bounds the listing at 1,000 files, 20 MiB total and 2 MiB per file, and either fails or truncates beyond that.",
+      "subsystem": "markdown-and-mdx",
+      "title": "Listing over its caps"
+    },
+    {
+      "cases": [],
+      "id": "VR-MD-054",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Should a file with no H1 take its first H2 as title, or have none?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 154,
+          "path": "src-tauri/document-workspace/src/markdown_index.rs",
+          "says": "comment promises H2 fallback"
+        },
+        {
+          "kind": "contract",
+          "line": 78,
+          "path": "docs/contracts/markdown-and-mdx.md",
+          "says": "only H1 is implemented"
+        }
+      ],
+      "state": "disputed",
+      "statement": "The app titles a file with no H1 by its first H2.",
+      "subsystem": "markdown-and-mdx",
+      "title": "H2 as fallback title"
+    },
+    {
+      "cases": [],
+      "id": "VR-MD-063",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Are these remote-image limits (public addresses only, same-origin redirects, 4 MiB, 8192 px, 16 MP, 10 s, 16 origins, 32 requests, no credentials) the required behaviour?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 3,
+          "path": "src-tauri/document-workspace/src/remote_images.rs",
+          "says": "code-only limits"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The app fetches images only from public addresses, follows redirects only within the origin (3), caps them at 4 MiB, 8192 px a side and 16 megapixels, with 10 s, 16 origins and 32 pending requests, and rejects URLs with credentials or a mismatched content type.",
+      "subsystem": "markdown-and-mdx",
+      "title": "Remote image safety limits"
+    },
+    {
+      "cases": [],
+      "id": "VR-PDF-021",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Is Redo of a PDF source-text edit (and of mixed text/annotation history) part of the current product, or deferred?",
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 98,
+          "path": "docs/contracts/pdf.md",
+          "says": "Undo and redo cover both in one history"
+        },
+        {
+          "kind": "doc",
+          "line": 405,
+          "path": "docs/PDF-EDITOR-NOW.md",
+          "says": "Cross-engine redo remains deferred"
+        },
+        {
+          "kind": "doc",
+          "line": 20,
+          "path": "docs/pending/PDF-EDITOR-LATER.md",
+          "says": "Redo across source-text and annotation commands is later"
+        },
+        {
+          "kind": "doc",
+          "line": 123,
+          "path": "docs/PDF-EDITOR-NOW.md",
+          "says": "Recompose on commit, undo, redo"
+        }
+      ],
+      "state": "disputed",
+      "statement": "Redo after undo across source-text edits and annotations.",
+      "subsystem": "pdf",
+      "title": "Redo across edit kinds"
+    },
+    {
+      "cases": [],
+      "id": "VR-PDF-031",
+      "platforms": [
+        "macos"
+      ],
+      "question": "On an installed Mac, is a read-only PDF shown by the system PDFKit pane (with a hand-off to pdf.js for editing) or by pdf.js like Windows?",
+      "sources": [
+        {
+          "kind": "doc",
+          "line": 39,
+          "path": "docs/ARCHITECTURE.md",
+          "says": "Mac pure reading uses PDFKit; editing switches to PDF.js"
+        },
+        {
+          "kind": "contract",
+          "line": 92,
+          "path": "docs/contracts/pdf.md",
+          "says": "Mac PDFKit, Windows pdf.js; proposed to keep the split"
+        },
+        {
+          "kind": "doc",
+          "line": 35,
+          "path": "docs/FEATURES.md",
+          "says": "PDFs are read and edited with PDF.js on Mac and Windows"
+        }
+      ],
+      "state": "disputed",
+      "statement": "Which engine displays a read-only PDF on an installed Mac.",
+      "subsystem": "pdf",
+      "title": "Mac read-only engine"
+    },
+    {
+      "cases": [],
+      "id": "VR-PDF-035",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Should ViewRight refuse to fill XFA forms and digitally signed PDFs, and with what message?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 132,
+          "path": "src-tauri/document-workspace/src/tauri_host/pdf_tools.rs",
+          "says": "XFA and signed files are refused by the engine"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The engine is said to refuse filling XFA and signed files.",
+      "subsystem": "pdf",
+      "title": "Signed and XFA forms"
+    },
+    {
+      "cases": [],
+      "id": "VR-PDF-045",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Does 'make searchable' write over the original PDF or only into a new file the person chooses?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 210,
+          "path": "src-tauri/document-workspace/src/tauri_host/pdf_tools.rs",
+          "says": "Layer staged like other tool saves"
+        },
+        {
+          "kind": "doc",
+          "line": 27,
+          "path": "docs/PDF-EDITOR-NOW.md",
+          "says": "Only automatic persistent OCR layers for untouched text are deferred"
+        }
+      ],
+      "state": "unknown",
+      "statement": "Whether making a scan searchable may overwrite the original.",
+      "subsystem": "pdf",
+      "title": "Where the searchable layer goes"
+    },
+    {
+      "cases": [],
+      "id": "VR-PDF-046",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Is merging another PDF into the open one a ViewRight feature? No document says so (page insert is listed as not built).",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 45,
+          "path": "src-tauri/document-workspace/src/tauri_host/pdf_tools.rs",
+          "says": "merge_path: PDF to merge in"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The page organiser can take pages from a second PDF.",
+      "subsystem": "pdf",
+      "title": "Merging another PDF"
+    },
+    {
+      "cases": [],
+      "id": "VR-SAVE-025",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Must an in-place save leave a .bak copy of the previous file beside it?",
+      "sources": [
+        {
+          "kind": "doc",
+          "line": 199,
+          "path": "PRODUCT.md",
+          "says": "Keeps a .bak; marked not rechecked in code"
+        },
+        {
+          "kind": "doc",
+          "line": 51,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "write_binary_with_backup is gone"
+        },
+        {
+          "kind": "contract",
+          "line": 73,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Temp, sync, replace; no backup mentioned"
+        }
+      ],
+      "state": "disputed",
+      "statement": "The app may or may not keep a .bak copy when it saves.",
+      "subsystem": "document-io-and-save",
+      "title": "Backup copy beside a saved file"
+    },
+    {
+      "cases": [],
+      "id": "VR-SAVE-026",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "After an edit, must a save keep the CRLF line endings and the UTF-8 byte-order mark?",
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 88,
+          "path": "docs/contracts/text-and-image.md",
+          "says": "Promise covers only saving without editing"
+        }
+      ],
+      "state": "unknown",
+      "statement": "What an edited save does to CRLF line endings and a UTF-8 byte-order mark.",
+      "subsystem": "document-io-and-save",
+      "title": "Line endings and byte-order mark after an edit"
+    },
+    {
+      "cases": [],
+      "id": "VR-SAVE-027",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Must a plain-text file with an unlisted extension (for example notes.xyz) be refused or opened as text?",
+      "sources": [
+        {
+          "kind": "doc",
+          "line": 56,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Classed unknown"
+        },
+        {
+          "kind": "code",
+          "line": 15,
+          "path": "src-tauri/document-workspace/src/tauri_host/document_io.rs",
+          "says": "Read errors on unknown become unsupported format"
+        }
+      ],
+      "state": "unknown",
+      "statement": "An extension outside the format table is classed unknown.",
+      "subsystem": "document-io-and-save",
+      "title": "Unlisted extensions"
+    },
+    {
+      "cases": [],
+      "id": "VR-SAVE-028",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Is refusing a malformed expected digest (rather than saving unchecked) a required behaviour of the save interface?",
+      "sources": [
+        {
+          "kind": "code",
+          "line": 132,
+          "path": "src-tauri/document-workspace/src/document_io.rs",
+          "says": "Malformed digest is refused, not ignored"
+        }
+      ],
+      "state": "unknown",
+      "statement": "A binary save with a digest that is not 64 hex characters is refused.",
+      "subsystem": "document-io-and-save",
+      "title": "Malformed digest on a binary save"
+    },
+    {
+      "cases": [],
+      "id": "VR-SAVE-029",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Must a save that reported success survive a power cut immediately afterwards?",
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 94,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "Owner to be asked whether replace is durable"
+        }
+      ],
+      "state": "unknown",
+      "statement": "The save syncs the temp file but not the folder.",
+      "subsystem": "document-io-and-save",
+      "title": "Durability across power loss"
+    },
+    {
+      "cases": [],
+      "id": "VR-SAVE-030",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "On macOS, must an in-app update preserve unsaved edits, and how?",
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 95,
+          "path": "docs/contracts/document-io-and-save.md",
+          "says": "No Mac recovery; behaviour not read"
+        }
+      ],
+      "state": "unknown",
+      "statement": "No source says what an update does to unsaved edits on macOS.",
+      "subsystem": "document-io-and-save",
+      "title": "Mac update with unsaved work"
+    },
+    {
+      "cases": [],
+      "id": "VR-SHELL-016",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Is in-page CSS glass (backdrop-filter) allowed, or does Adrian's 'no glass for us' ban it as well as OS window materials?",
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 137,
+          "path": "docs/contracts/desktop-shell.md",
+          "says": "conflict listed for the owner"
+        },
+        {
+          "kind": "contract",
+          "line": 92,
+          "path": "docs/contracts/desktop-shell.md",
+          "says": "strict reading until answered"
+        },
+        {
+          "kind": "decision",
+          "line": 20,
+          "path": "docs/contracts/desktop-shell.md",
+          "says": "'no glass for us', said about Mica"
+        }
+      ],
+      "state": "disputed",
+      "statement": "App chrome uses no blurred, translucent (backdrop-filter) surfaces.",
+      "subsystem": "desktop-shell",
+      "title": "In-page glass"
+    },
+    {
+      "cases": [],
+      "id": "VR-SHELL-019",
+      "platforms": [
+        "windows"
+      ],
+      "question": "Should a UNC path taken from the clipboard be refused, or opened as today?",
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 113,
+          "path": "docs/contracts/desktop-shell.md",
+          "says": "open gap"
+        }
+      ],
+      "state": "unknown",
+      "statement": "Open from clipboard opens a copied network (UNC) file path.",
+      "subsystem": "desktop-shell",
+      "title": "Network paths from the clipboard"
+    },
+    {
+      "cases": [],
+      "id": "VR-TEXT-010",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "Does pasting an image into Markdown source embed a data URI or save an asset file and link to it?",
+      "sources": [
+        {
+          "kind": "doc",
+          "line": 147,
+          "path": "PRODUCT.md",
+          "says": "A Markdown image with a data URI"
+        },
+        {
+          "kind": "doc",
+          "line": 82,
+          "path": "docs/FEATURES.md",
+          "says": "Markdown paste saves a local asset file"
+        }
+      ],
+      "state": "disputed",
+      "statement": "What pasting an image into Markdown source inserts.",
+      "subsystem": "text-and-image",
+      "title": "Pasted image in Markdown source"
+    },
+    {
+      "cases": [],
+      "id": "VR-WEB-010",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "question": "When are the manifest proxy and waitlist retired (hosting move, or traffic evidence), and was the removal of functions/api/checkout/intent.ts (no longer in the tree although W1 forbids deletion) approved?",
+      "sources": [
+        {
+          "kind": "contract",
+          "line": 99,
+          "path": "docs/contracts/website-and-hosting.md",
+          "says": "never decided; issue closed"
+        },
+        {
+          "kind": "contract",
+          "line": 60,
+          "path": "docs/contracts/website-and-hosting.md",
+          "says": "neither deleted nor extended"
+        },
+        {
+          "kind": "doc",
+          "line": 153,
+          "path": "docs/ARCHITECTURE.md",
+          "says": "remove when old versions age out"
+        }
+      ],
+      "state": "disputed",
+      "statement": "The legacy release proxy, checkout redirect and waitlist Worker stay until the hosting move and are removed only on the owner's go.",
+      "subsystem": "website",
+      "title": "Retiring the legacy web pieces"
+    }
+  ]
+}

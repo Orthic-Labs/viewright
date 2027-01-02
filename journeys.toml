@@ -1166,3 +1166,174 @@ members = [
   "TestClosingTabsRemovesThemAndShowsTheNeighbour",
   "TestHTMLWebLinkDoesNotNavigateAppWindow",
 ]
+
+# blind benchmark: start (qa/blind/scripts/declare.py writes this part)
+[[journey]]
+id = "blind-access"
+title = "Blind contracts: access"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_ACCESS_001",
+  "TestVR_ACCESS_002",
+  "TestVR_ACCESS_003",
+  "TestVR_ACCESS_010",
+] }
+
+[[journey]]
+id = "blind-cli"
+title = "Blind contracts: cli"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_CLI_001",
+  "TestVR_CLI_002",
+  "TestVR_CLI_004",
+] }
+
+[[journey]]
+id = "blind-docx"
+title = "Blind contracts: docx"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_DOCX_002",
+  "TestVR_DOCX_004",
+  "TestVR_DOCX_006",
+] }
+
+[[journey]]
+id = "blind-explorer"
+title = "Blind contracts: explorer"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_EXPLORER_006",
+  "TestVR_EXPLORER_007",
+  "TestVR_EXPLORER_009",
+] }
+
+[[journey]]
+id = "blind-html"
+title = "Blind contracts: html"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_HTML_007",
+  "TestVR_HTML_020",
+  "TestVR_HTML_021",
+  "TestVR_HTML_022",
+  "TestVR_HTML_040",
+] }
+
+[[journey]]
+id = "blind-image"
+title = "Blind contracts: image"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_IMAGE_001",
+  "TestVR_IMAGE_005",
+] }
+
+[[journey]]
+id = "blind-lib"
+title = "Blind contracts: lib"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_LIB_001",
+  "TestVR_LIB_002",
+] }
+
+[[journey]]
+id = "blind-md"
+title = "Blind contracts: md"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_MD_040",
+  "TestVR_MD_042",
+  "TestVR_MD_043",
+  "TestVR_MD_044",
+  "TestVR_MD_046",
+  "TestVR_MD_051",
+] }
+
+[[journey]]
+id = "blind-save"
+title = "Blind contracts: save"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_SAVE_004",
+  "TestVR_SAVE_007",
+  "TestVR_SAVE_009",
+  "TestVR_SAVE_010",
+  "TestVR_SAVE_018",
+] }
+
+[[journey]]
+id = "blind-shell"
+title = "Blind contracts: shell"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_SHELL_021",
+] }
+
+[[journey]]
+id = "blind-web"
+title = "Blind contracts: web"
+platforms = ["macos", "windows"]
+surface = "engine"
+tier = "fast"
+class = "core"
+batch = "blind"
+reset = "read-only"
+go = { output = "qa-blind/viewright-blind", dir = "qa/blind/go", test = [
+  "TestVR_WEB_001",
+  "TestVR_WEB_004",
+] }
+
+# blind benchmark: end

@@ -1,0 +1,1928 @@
+{
+ "product": "ViewRight",
+ "commit": "876f7a3b154ada65d442dc8ae7a9cce61cc9257c",
+ "files": 413,
+ "sha256": "64466f43566671e68c704eab8fac3d81ed81f1b4964468371face2ef856496d0",
+ "withheld_until_contracts_frozen": {
+  "files": 11,
+  "sha256": "08e57ad8786963b11aeb5e3a1a33e90a039e2692b378cf09660b241f75d07021"
+ },
+ "excluded": [
+  ".claude/launch.json",
+  ".claude/settings.json",
+  ".gate.toml",
+  ".gitattributes",
+  ".github/workflows/build-release.yml",
+  ".github/workflows/dev-qa.yml",
+  ".rightgit.json",
+  ".rightkit-local-build.json",
+  ".rightkit-test-env.json",
+  ".rightkit/app-check-baseline.json",
+  ".rightkit/ownership-exceptions.json",
+  "AGENTS.md",
+  "CONTRIBUTING.md",
+  "biome.json",
+  "docs/TESTING.md",
+  "docs/agent-rules.md",
+  "docs/audit/2026-12-23-release-audit-leftovers.md",
+  "docs/audit/2026-12-24-port-stragglers.md",
+  "docs/contracts/qa-and-test-surface.md",
+  "docs/i18n/README.de.md",
+  "docs/i18n/README.es.md",
+  "docs/i18n/README.fr.md",
+  "docs/i18n/README.hi.md",
+  "docs/i18n/README.ja.md",
+  "docs/i18n/README.ko.md",
+  "docs/i18n/README.pt-BR.md",
+  "docs/i18n/README.zh-CN.md",
+  "docs/launch/assets/viewright-banner.png",
+  "docs/plans/markdown-architecture-v2-status.md",
+  "docs/qa/2027-01-02-rust-tests-to-go.md",
+  "docs/qa/2027-01-02-way-of-working-proposal.md",
+  "docs/qa/ACCEPTANCE.md",
+  "docs/qa/README.md",
+  "docs/qa/fixtures/distraction-free/docs/a.md",
+  "docs/qa/fixtures/docx-find-save/01-plain-paragraphs.docx",
+  "docs/qa/fixtures/docx-find-save/09-nested-lists.docx",
+  "docs/qa/fixtures/docx-find-save/ledger.docx",
+  "docs/qa/fixtures/docx-find-save/orders.docx",
+  "docs/qa/fixtures/docx-find-save/report.docx",
+  "docs/qa/fixtures/docx-ink/wechat-like.docx",
+  "docs/qa/fixtures/drafts-toolbar/docs/draft.md",
+  "docs/qa/fixtures/drafts-toolbar/docs/note.txt",
+  "docs/qa/fixtures/find-regex/page.html",
+  "docs/qa/fixtures/formats/deck.mdx",
+  "docs/qa/fixtures/formats/doc.docx",
+  "docs/qa/fixtures/formats/edit.md",
+  "docs/qa/fixtures/formats/note.txt",
+  "docs/qa/fixtures/formats/page.html",
+  "docs/qa/fixtures/formats/pic.png",
+  "docs/qa/fixtures/html-browse/1-subresources/page.html",
+  "docs/qa/fixtures/html-browse/1-subresources/pic.png",
+  "docs/qa/fixtures/html-browse/1-subresources/style.css",
+  "docs/qa/fixtures/html-browse/2-document-switch/other.html",
+  "docs/qa/fixtures/html-browse/2-document-switch/page.html",
+  "docs/qa/fixtures/html-browse/3-page-script/outside.txt",
+  "docs/qa/fixtures/html-browse/3-page-script/page.html",
+  "docs/qa/fixtures/html-browse/5-timers/page.html",
+  "docs/qa/fixtures/html-browse/6-freeze/page.html",
+  "docs/qa/fixtures/html-locked-parts/1-locked-container/page.html",
+  "docs/qa/fixtures/html-locked-parts/2-source-hand-off/page.html",
+  "docs/qa/fixtures/html-preview/1-modes/other.html",
+  "docs/qa/fixtures/html-preview/1-modes/page.html",
+  "docs/qa/fixtures/html-preview/4-link-keeps-draft/other.html",
+  "docs/qa/fixtures/html-preview/4-link-keeps-draft/page.html",
+  "docs/qa/fixtures/html-preview/5-relative-assets/page.html",
+  "docs/qa/fixtures/html-preview/5-relative-assets/pic.png",
+  "docs/qa/fixtures/html-preview/5-relative-assets/style.css",
+  "docs/qa/fixtures/html-rich-undo/page.html",
+  "docs/qa/fixtures/html-structural/1-table/page.html",
+  "docs/qa/fixtures/html-structural/2-list/page.html",
+  "docs/qa/fixtures/html-structural/3-image/new.png",
+  "docs/qa/fixtures/html-structural/3-image/old.png",
+  "docs/qa/fixtures/html-structural/3-image/page.html",
+  "docs/qa/fixtures/html-undo-redo/page.html",
+  "docs/qa/fixtures/image-save-focus/docs/pic.png",
+  "docs/qa/fixtures/image-viewer/docs/pic.png",
+  "docs/qa/fixtures/markdown-caret/a.md",
+  "docs/qa/fixtures/markdown-caret/b.md",
+  "docs/qa/fixtures/markdown-cjk/cjk.md",
+  "docs/qa/fixtures/markdown-find-paste/a.md",
+  "docs/qa/fixtures/markdown-find-paste/b.md",
+  "docs/qa/fixtures/markdown-find-paste/c.md",
+  "docs/qa/fixtures/markdown-find-paste/large.md",
+  "docs/qa/fixtures/markdown-find-paste/note.txt",
+  "docs/qa/fixtures/markdown-find-paste/outline.md",
+  "docs/qa/fixtures/markdown-find-paste/rows.md",
+  "docs/qa/fixtures/markdown-open-time/large.md",
+  "docs/qa/fixtures/markdown-open-time/start.md",
+  "docs/qa/fixtures/markdown-reading/img/logo.png",
+  "docs/qa/fixtures/markdown-reading/pics.md",
+  "docs/qa/fixtures/markdown-reading/read.md",
+  "docs/qa/fixtures/markdown-reading/space name.png",
+  "docs/qa/fixtures/markdown-table-rows/table.md",
+  "docs/qa/fixtures/markdown-untouched/page.md",
+  "docs/qa/fixtures/mdx-preview/broken.mdx",
+  "docs/qa/fixtures/mdx-preview/deck.mdx",
+  "docs/qa/fixtures/pdf-edit/irs-w9.pdf",
+  "docs/qa/fixtures/pdf-find/find-regex.pdf",
+  "docs/qa/fixtures/pdf-find/find-spacing.pdf",
+  "docs/qa/fixtures/pdf-find/locked.pdf",
+  "docs/qa/fixtures/pdf-find/scan.pdf",
+  "docs/qa/fixtures/pdf-find/split-words.pdf",
+  "docs/qa/fixtures/pdf/outline-two-page.pdf",
+  "docs/qa/fixtures/pdf/proof-text-50page.pdf",
+  "docs/qa/fixtures/reduced-motion/motion.md",
+  "docs/qa/fixtures/shell-files/conflict-theirs.txt",
+  "docs/qa/fixtures/shell-files/conflict.md",
+  "docs/qa/fixtures/shell-files/conflict.txt",
+  "docs/qa/fixtures/shell-files/docs/keep.md",
+  "docs/qa/fixtures/shell-recovery/docs/a.md",
+  "docs/qa/fixtures/shell/a-external-edit.md",
+  "docs/qa/fixtures/shell/docs/a.md",
+  "docs/qa/fixtures/shell/docs/b.md",
+  "docs/qa/fixtures/shell/docs/big/target.md",
+  "docs/qa/fixtures/shell/docs/note.txt",
+  "docs/qa/fixtures/shell/docs/pasted-from-board.txt",
+  "docs/qa/fixtures/shell/sibling-new.md",
+  "docs/qa/fixtures/sidebar-tabs/docs/a.md",
+  "docs/qa/fixtures/sidebar-tabs/docs/b.md",
+  "docs/qa/fixtures/sidebar-tabs/docs/c.md",
+  "docs/qa/fixtures/web-url/ext.html",
+  "docs/qa/journeys/distraction-free.md",
+  "docs/qa/journeys/docx-find-save.md",
+  "docs/qa/journeys/docx-ink.md",
+  "docs/qa/journeys/drafts-toolbar.md",
+  "docs/qa/journeys/find-regex.md",
+  "docs/qa/journeys/formats.md",
+  "docs/qa/journeys/html-browse.md",
+  "docs/qa/journeys/html-locked-parts.md",
+  "docs/qa/journeys/html-preview.md",
+  "docs/qa/journeys/html-rich-undo.md",
+  "docs/qa/journeys/html-structural.md",
+  "docs/qa/journeys/html-undo-redo.md",
+  "docs/qa/journeys/image-save-focus.md",
+  "docs/qa/journeys/image-viewer.md",
+  "docs/qa/journeys/markdown-caret.md",
+  "docs/qa/journeys/markdown-cjk.md",
+  "docs/qa/journeys/markdown-find-paste.md",
+  "docs/qa/journeys/markdown-open-time.md",
+  "docs/qa/journeys/markdown-reading.md",
+  "docs/qa/journeys/markdown-table-rows.md",
+  "docs/qa/journeys/markdown-untouched.md",
+  "docs/qa/journeys/mdx-preview.md",
+  "docs/qa/journeys/pdf-edit.md",
+  "docs/qa/journeys/pdf-find.md",
+  "docs/qa/journeys/pdf-outline.md",
+  "docs/qa/journeys/pdf-reading.md",
+  "docs/qa/journeys/pdf-redact.md",
+  "docs/qa/journeys/pdf-tools.md",
+  "docs/qa/journeys/reduced-motion.md",
+  "docs/qa/journeys/shell-files.md",
+  "docs/qa/journeys/shell-recovery.md",
+  "docs/qa/journeys/shell.md",
+  "docs/qa/journeys/sidebar-tabs.md",
+  "docs/qa/journeys/web-url.md",
+  "docs/qa/journeys/windows-print.md",
+  "docs/rightkit-source-import-2027-01-01.md",
+  "journeys.toml",
+  "legal/THIRD_PARTY_NPM_LICENSES.html",
+  "legal/THIRD_PARTY_RUST_LICENSES.html",
+  "public/fonts/Geist-Variable.woff2",
+  "public/fonts/Inter-Variable.woff2",
+  "public/fonts/JetBrainsMono-Variable.woff2",
+  "public/fonts/Newsreader-Italic-Variable.woff2",
+  "public/fonts/Newsreader-Variable.woff2",
+  "public/fonts/OFL.txt",
+  "public/fonts/SourceSerif4-Italic-Variable.woff2",
+  "public/fonts/SourceSerif4-Variable.woff2",
+  "public/fonts/SplineSansMono-Variable.woff2",
+  "qa/go/cmd/fixtures/main.go",
+  "qa/go/engine/documents_test.go",
+  "qa/go/engine/engine.go",
+  "qa/go/engine/folders_test.go",
+  "qa/go/engine/host_test.go",
+  "qa/go/engine/links_darwin_test.go",
+  "qa/go/engine/webview_windows_test.go",
+  "qa/go/fixture/fixture.go",
+  "qa/go/fixture/fixture_test.go",
+  "qa/go/fixture/journey_guards_test.go",
+  "qa/go/functions/handler_test.go",
+  "qa/go/functions/latest_test.go",
+  "qa/go/go.mod",
+  "qa/go/go.sum",
+  "qa/go/journeys/benchmark_test.go",
+  "qa/go/journeys/clipboard_test.go",
+  "qa/go/journeys/common_test.go",
+  "qa/go/journeys/distraction_free_test.go",
+  "qa/go/journeys/docx_find_save_test.go",
+  "qa/go/journeys/docx_ink_test.go",
+  "qa/go/journeys/drafts_toolbar_test.go",
+  "qa/go/journeys/find_regex_test.go",
+  "qa/go/journeys/formats_test.go",
+  "qa/go/journeys/harness_test.go",
+  "qa/go/journeys/html_browse_test.go",
+  "qa/go/journeys/html_locked_parts_test.go",
+  "qa/go/journeys/html_preview_test.go",
+  "qa/go/journeys/html_rich_undo_test.go",
+  "qa/go/journeys/html_structural_test.go",
+  "qa/go/journeys/html_undo_redo_test.go",
+  "qa/go/journeys/image_save_focus_test.go",
+  "qa/go/journeys/image_viewer_test.go",
+  "qa/go/journeys/large_folder_test.go",
+  "qa/go/journeys/markdown_caret_test.go",
+  "qa/go/journeys/markdown_cjk_test.go",
+  "qa/go/journeys/markdown_find_paste_test.go",
+  "qa/go/journeys/markdown_open_time_test.go",
+  "qa/go/journeys/markdown_reading_test.go",
+  "qa/go/journeys/markdown_table_rows_test.go",
+  "qa/go/journeys/mdx_preview_test.go",
+  "qa/go/journeys/memory_soak_test.go",
+  "qa/go/journeys/pdf_edit_test.go",
+  "qa/go/journeys/pdf_find_test.go",
+  "qa/go/journeys/pdf_lines_test.go",
+  "qa/go/journeys/pdf_outline_test.go",
+  "qa/go/journeys/pdf_reading_test.go",
+  "qa/go/journeys/private_profile_test.go",
+  "qa/go/journeys/reduced_motion_test.go",
+  "qa/go/journeys/save_reopen_test.go",
+  "qa/go/journeys/shell_files_test.go",
+  "qa/go/journeys/shell_recovery_test.go",
+  "qa/go/journeys/shell_test.go",
+  "qa/go/journeys/sidebar_tabs_test.go",
+  "qa/go/journeys/title_bar_test.go",
+  "qa/go/journeys/typing_benchmark_test.go",
+  "qa/go/journeys/web_url_test.go",
+  "qa/go/vr/closed_darwin.go",
+  "qa/go/vr/closed_darwin_test.go",
+  "qa/go/vr/closed_other.go",
+  "qa/go/vr/closed_test.go",
+  "qa/go/vr/closed_windows.go",
+  "qa/go/vr/files.go",
+  "qa/go/vr/manifest_test.go",
+  "qa/go/vr/page.go",
+  "qa/go/vr/pdf.go",
+  "qa/go/vr/session.go",
+  "rightkit-lint.json",
+  "scripts/check-release-truth.mjs",
+  "scripts/run-vitest.mjs",
+  "src-tauri/cli/src/contract.golden.txt",
+  "src-tauri/dmg/background.png",
+  "src-tauri/dmg/background.tiff",
+  "src-tauri/dmg/background@2x.png",
+  "src-tauri/icons/128x128.png",
+  "src-tauri/icons/128x128@2x.png",
+  "src-tauri/icons/32x32.png",
+  "src-tauri/icons/_source.png",
+  "src-tauri/icons/filetypes/viewright-docx.icns",
+  "src-tauri/icons/filetypes/viewright-docx.ico",
+  "src-tauri/icons/filetypes/viewright-html.icns",
+  "src-tauri/icons/filetypes/viewright-html.ico",
+  "src-tauri/icons/filetypes/viewright-image.icns",
+  "src-tauri/icons/filetypes/viewright-image.ico",
+  "src-tauri/icons/filetypes/viewright-markdown.icns",
+  "src-tauri/icons/filetypes/viewright-markdown.ico",
+  "src-tauri/icons/filetypes/viewright-pdf.icns",
+  "src-tauri/icons/filetypes/viewright-pdf.ico",
+  "src-tauri/icons/filetypes/viewright-text.icns",
+  "src-tauri/icons/filetypes/viewright-text.ico",
+  "src-tauri/icons/ico.py",
+  "src-tauri/icons/icon.icns",
+  "src-tauri/icons/icon.ico",
+  "src-tauri/icons/icon.png",
+  "src-tauri/icons/make_filetype_icons.py",
+  "src-tauri/icons/make_icon.py",
+  "src/settings/publishedSections.test.tsx",
+  "src/state/updates.test.ts",
+  "src/theme/appearanceContract.test.ts",
+  "src/theme/retiredFonts.test.ts",
+  "state.md",
+  "switches.json"
+ ],
+ "lines_with_test_mentions_cut": [
+  {
+   "path": "PRODUCT.md",
+   "line": 71
+  },
+  {
+   "path": "PRODUCT.md",
+   "line": 121
+  },
+  {
+   "path": "PRODUCT.md",
+   "line": 187
+  },
+  {
+   "path": "PRODUCT.md",
+   "line": 188
+  },
+  {
+   "path": "PRODUCT.md",
+   "line": 274
+  },
+  {
+   "path": "PRODUCT.md",
+   "line": 328
+  },
+  {
+   "path": "README.md",
+   "line": 37
+  },
+  {
+   "path": "README.md",
+   "line": 80
+  },
+  {
+   "path": "README.md",
+   "line": 90
+  },
+  {
+   "path": "docs/ARCHITECTURE.md",
+   "line": 59
+  },
+  {
+   "path": "docs/ARCHITECTURE.md",
+   "line": 116
+  },
+  {
+   "path": "docs/ARCHITECTURE.md",
+   "line": 167
+  },
+  {
+   "path": "docs/ARCHITECTURE.md",
+   "line": 189
+  },
+  {
+   "path": "docs/ARCHITECTURE.md",
+   "line": 191
+  },
+  {
+   "path": "docs/COMPETITORS.md",
+   "line": 21
+  },
+  {
+   "path": "docs/COMPETITORS.md",
+   "line": 313
+  },
+  {
+   "path": "docs/GO-TO-MARKET.md",
+   "line": 53
+  },
+  {
+   "path": "docs/GO-TO-MARKET.md",
+   "line": 55
+  },
+  {
+   "path": "docs/GO-TO-MARKET.md",
+   "line": 116
+  },
+  {
+   "path": "docs/GO-TO-MARKET.md",
+   "line": 161
+  },
+  {
+   "path": "docs/MARKDOWN_SECURITY_INVARIANTS.md",
+   "line": 3
+  },
+  {
+   "path": "docs/MOAT-AND-DISRUPTION.md",
+   "line": 76
+  },
+  {
+   "path": "docs/MOAT-AND-DISRUPTION.md",
+   "line": 97
+  },
+  {
+   "path": "docs/PARITY.md",
+   "line": 34
+  },
+  {
+   "path": "docs/PARITY.md",
+   "line": 43
+  },
+  {
+   "path": "docs/PARITY.md",
+   "line": 74
+  },
+  {
+   "path": "docs/PARITY.md",
+   "line": 134
+  },
+  {
+   "path": "docs/PARITY.md",
+   "line": 135
+  },
+  {
+   "path": "docs/PDF-EDITOR-NOW.md",
+   "line": 4
+  },
+  {
+   "path": "docs/PDF-EDITOR-NOW.md",
+   "line": 577
+  },
+  {
+   "path": "docs/PDF-EDITOR-NOW.md",
+   "line": 579
+  },
+  {
+   "path": "docs/PDF-EDITOR-NOW.md",
+   "line": 581
+  },
+  {
+   "path": "docs/PDF-EDITOR-NOW.md",
+   "line": 583
+  },
+  {
+   "path": "docs/PDF-EDITOR-NOW.md",
+   "line": 825
+  },
+  {
+   "path": "docs/PDF-EDITOR-NOW.md",
+   "line": 899
+  },
+  {
+   "path": "docs/PDF-EDITOR-NOW.md",
+   "line": 903
+  },
+  {
+   "path": "docs/README.md",
+   "line": 17
+  },
+  {
+   "path": "docs/README.md",
+   "line": 18
+  },
+  {
+   "path": "docs/ROADMAP.md",
+   "line": 68
+  },
+  {
+   "path": "docs/contracts/README.md",
+   "line": 2
+  },
+  {
+   "path": "docs/contracts/README.md",
+   "line": 76
+  },
+  {
+   "path": "docs/contracts/README.md",
+   "line": 96
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 28
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 69
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 75
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 86
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 134
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 136
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 141
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 143
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 146
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 152
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 153
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 154
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 161
+  },
+  {
+   "path": "docs/contracts/build-release-update.md",
+   "line": 236
+  },
+  {
+   "path": "docs/contracts/cli-contract.md",
+   "line": 6
+  },
+  {
+   "path": "docs/contracts/cli-contract.md",
+   "line": 49
+  },
+  {
+   "path": "docs/contracts/cli-contract.md",
+   "line": 59
+  },
+  {
+   "path": "docs/contracts/cli-contract.md",
+   "line": 70
+  },
+  {
+   "path": "docs/contracts/cli-contract.md",
+   "line": 75
+  },
+  {
+   "path": "docs/contracts/cli-contract.md",
+   "line": 76
+  },
+  {
+   "path": "docs/contracts/cli-contract.md",
+   "line": 96
+  },
+  {
+   "path": "docs/contracts/cli-contract.md",
+   "line": 106
+  },
+  {
+   "path": "docs/contracts/cli-contract.md",
+   "line": 122
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 74
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 80
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 81
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 87
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 88
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 89
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 90
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 91
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 92
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 93
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 94
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 95
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 97
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 98
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 99
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 100
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 101
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 102
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 103
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 104
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 105
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 106
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 113
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 117
+  },
+  {
+   "path": "docs/contracts/desktop-shell.md",
+   "line": 126
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 24
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 30
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 43
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 46
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 56
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 69
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 70
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 72
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 73
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 74
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 75
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 76
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 77
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 78
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 79
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 80
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 81
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 82
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 83
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 84
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 85
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 86
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 87
+  },
+  {
+   "path": "docs/contracts/document-io-and-save.md",
+   "line": 95
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 30
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 40
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 46
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 72
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 76
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 78
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 80
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 82
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 84
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 86
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 88
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 90
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 92
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 94
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 96
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 98
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 100
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 102
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 104
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 108
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 110
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 112
+  },
+  {
+   "path": "docs/contracts/docx.md",
+   "line": 141
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 32
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 44
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 46
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 50
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 62
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 74
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 75
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 76
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 77
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 78
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 79
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 80
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 82
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 83
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 84
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 85
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 86
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 87
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 88
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 89
+  },
+  {
+   "path": "docs/contracts/file-access-and-library.md",
+   "line": 90
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 37
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 39
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 47
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 62
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 65
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 70
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 108
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 110
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 114
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 116
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 120
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 122
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 124
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 126
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 128
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 140
+  },
+  {
+   "path": "docs/contracts/html-and-web-preview.md",
+   "line": 144
+  },
+  {
+   "path": "docs/contracts/logging-diagnostics-crash.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/logging-diagnostics-crash.md",
+   "line": 85
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 30
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 47
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 76
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 124
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 126
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 128
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 132
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 134
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 136
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 140
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 146
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 150
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 156
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 160
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 162
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 164
+  },
+  {
+   "path": "docs/contracts/markdown-and-mdx.md",
+   "line": 185
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 32
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 55
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 88
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 92
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 94
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 96
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 98
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 100
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 102
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 104
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 106
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 108
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 112
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 114
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 116
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 118
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 120
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 122
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 124
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 130
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 132
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 134
+  },
+  {
+   "path": "docs/contracts/pdf.md",
+   "line": 161
+  },
+  {
+   "path": "docs/contracts/settings-licensing-update.md",
+   "line": 6
+  },
+  {
+   "path": "docs/contracts/settings-licensing-update.md",
+   "line": 56
+  },
+  {
+   "path": "docs/contracts/settings-licensing-update.md",
+   "line": 112
+  },
+  {
+   "path": "docs/contracts/settings-licensing-update.md",
+   "line": 125
+  },
+  {
+   "path": "docs/contracts/settings-licensing-update.md",
+   "line": 168
+  },
+  {
+   "path": "docs/contracts/text-and-image.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/text-and-image.md",
+   "line": 33
+  },
+  {
+   "path": "docs/contracts/text-and-image.md",
+   "line": 39
+  },
+  {
+   "path": "docs/contracts/text-and-image.md",
+   "line": 88
+  },
+  {
+   "path": "docs/contracts/text-and-image.md",
+   "line": 90
+  },
+  {
+   "path": "docs/contracts/text-and-image.md",
+   "line": 96
+  },
+  {
+   "path": "docs/contracts/text-and-image.md",
+   "line": 98
+  },
+  {
+   "path": "docs/contracts/text-and-image.md",
+   "line": 104
+  },
+  {
+   "path": "docs/contracts/text-and-image.md",
+   "line": 118
+  },
+  {
+   "path": "docs/contracts/website-and-hosting.md",
+   "line": 4
+  },
+  {
+   "path": "docs/contracts/website-and-hosting.md",
+   "line": 45
+  },
+  {
+   "path": "docs/contracts/website-and-hosting.md",
+   "line": 46
+  },
+  {
+   "path": "docs/contracts/website-and-hosting.md",
+   "line": 60
+  },
+  {
+   "path": "docs/contracts/website-and-hosting.md",
+   "line": 66
+  },
+  {
+   "path": "docs/contracts/website-and-hosting.md",
+   "line": 73
+  },
+  {
+   "path": "docs/contracts/website-and-hosting.md",
+   "line": 95
+  },
+  {
+   "path": "docs/pending/PDF-EDITOR-LATER.md",
+   "line": 7
+  },
+  {
+   "path": "docs/pending/PDF-EDITOR-LATER.md",
+   "line": 9
+  },
+  {
+   "path": "docs/pending/PDF-EDITOR-LATER.md",
+   "line": 20
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 6
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 17
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 19
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 20
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 21
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 22
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 23
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 24
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 25
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 26
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 27
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 28
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 29
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 30
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 31
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 32
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 33
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 34
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 35
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 36
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 37
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 38
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 39
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 40
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 41
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 42
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 43
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 44
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 45
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 46
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 47
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 48
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 49
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 50
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 51
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 52
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 53
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 54
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 55
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 56
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 57
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 58
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 59
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 60
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 61
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 62
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 63
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 64
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 65
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 66
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 67
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 68
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 69
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 70
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 71
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 72
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 73
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 74
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 75
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 76
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 77
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 78
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 79
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 80
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 81
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 82
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 83
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 84
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 85
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 86
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 87
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 88
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 89
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 90
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 91
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 92
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 93
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 94
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 95
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 96
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 97
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 98
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 99
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 100
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 101
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 102
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 103
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 104
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 105
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 106
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 107
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 108
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 109
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 110
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 111
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 112
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 113
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 114
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 115
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 116
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 117
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 118
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 119
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 120
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 121
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 122
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 123
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 124
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 125
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 126
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 127
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 128
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 129
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 130
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 131
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 132
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 133
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 134
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 135
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 136
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 137
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 138
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 139
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 140
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 141
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 142
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 143
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 144
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 145
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 146
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 147
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 148
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 149
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 150
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 151
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 152
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 153
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 154
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 155
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 156
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 157
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 158
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 159
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 160
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 161
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 162
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 163
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 164
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 165
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 166
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 167
+  },
+  {
+   "path": "docs/plans/viewright-markdown-architecture-v2-packetized/reference/ACCEPTANCE-MATRIX.md",
+   "line": 168
+  },
+  {
+   "path": "src-tauri/document-workspace/CHANGELOG.md",
+   "line": 22
+  },
+  {
+   "path": "src-tauri/document-workspace/CHANGELOG.md",
+   "line": 49
+  },
+  {
+   "path": "src-tauri/document-workspace/CHANGELOG.md",
+   "line": 56
+  },
+  {
+   "path": "src-tauri/document-workspace/CHANGELOG.md",
+   "line": 57
+  },
+  {
+   "path": "src-tauri/document-workspace/CHANGELOG.md",
+   "line": 60
+  },
+  {
+   "path": "src-tauri/document-workspace/CHANGELOG.md",
+   "line": 94
+  },
+  {
+   "path": "src-tauri/document-workspace/src/command_list.rs",
+   "line": 0
+  },
+  {
+   "path": "src-tauri/document-workspace/src/remote_images.rs",
+   "line": 0
+  },
+  {
+   "path": "src-tauri/document-workspace/src/settings.rs",
+   "line": 0
+  },
+  {
+   "path": "src-tauri/src/startup.rs",
+   "line": 0
+  }
+ ]
+}

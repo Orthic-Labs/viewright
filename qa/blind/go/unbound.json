@@ -1,0 +1,4949 @@
+[
+  {
+    "case": "P1",
+    "contract": "VR-ACCESS-001",
+    "reasons": [
+      "action 'read_document': field 'content' constraint: no engine call returns the decoded text: document.read_digest answers only the SHA-256"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-ACCESS-002",
+    "reasons": [
+      "action 'read_document': field 'content' constraint: no engine call returns the decoded text: document.read_digest answers only the SHA-256"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-ACCESS-004",
+    "reasons": [
+      "state 'links': constraint: no call and no given form makes a symlink or junction in the case folder",
+      "action 'list_folder': field 'kinds' constraint: no transform builds name:kind pairs from the entries array"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-ACCESS-004",
+    "reasons": [
+      "state 'links': constraint: no call and no given form makes a symlink or junction in the case folder"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-ACCESS-004",
+    "reasons": [
+      "state 'links': constraint: no call and no given form makes a symlink or junction in the case folder"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-ACCESS-005",
+    "reasons": [
+      "action 'open_stream': constraint: no engine call mints a stream token or URL",
+      "action 'fetch_stream': constraint: no engine call serves a stream URL"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-ACCESS-005",
+    "reasons": [
+      "action 'open_stream': constraint: no engine call mints a stream token or URL",
+      "action 'close_tab': constraint: no engine call revokes a path (revoke_path is not exposed)",
+      "action 'fetch_stream': constraint: no engine call serves a stream URL"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-ACCESS-005",
+    "reasons": [
+      "action 'open_stream': constraint: no engine call mints a stream token or URL",
+      "action 'close_tab': constraint: no engine call revokes a path (revoke_path is not exposed)",
+      "action 'fetch_stream': constraint: no engine call serves a stream URL"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-ACCESS-006",
+    "reasons": [
+      "action 'close_tab': constraint: no engine call revokes a path (revoke_path is not exposed)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-ACCESS-006",
+    "reasons": [
+      "state 'also_present' is not bound",
+      "action 'close_tab': constraint: no engine call revokes a path (revoke_path is not exposed)",
+      "action 'read_document': field 'content' constraint: no engine call returns the decoded text: document.read_digest answers only the SHA-256"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-ACCESS-010",
+    "reasons": [
+      "action 'save_as': constraint: window: the native save dialog picks the target; no engine call grants a save target"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-ACCESS-010",
+    "reasons": [
+      "action 'save_as': constraint: window: the native save dialog picks the target; no engine call grants a save target"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-ACCESS-010",
+    "reasons": [
+      "action 'save_as': constraint: window: the native save dialog picks the target; no engine call grants a save target"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-ACCESS-011",
+    "reasons": [
+      "state 'recent_files' is not bound",
+      "action 'issue_recent_tokens': constraint: no engine call issues recent-file tokens: store.list_recent answers raw paths and load_session is not exposed",
+      "action 'exchange_recent_token': constraint: no engine call exchanges a recent-file token (grant_known_file_token is not exposed)",
+      "action 'read_document': field 'content' constraint: no engine call returns the decoded text: document.read_digest answers only the SHA-256"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-ACCESS-011",
+    "reasons": [
+      "state 'recent_files' is not bound",
+      "action 'issue_recent_tokens': constraint: no engine call issues recent-file tokens: store.list_recent answers raw paths and load_session is not exposed",
+      "action 'exchange_recent_token': constraint: no engine call exchanges a recent-file token (grant_known_file_token is not exposed)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-ACCESS-011",
+    "reasons": [
+      "action 'exchange_recent_token': constraint: no engine call exchanges a recent-file token (grant_known_file_token is not exposed)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-ACCESS-011",
+    "reasons": [
+      "state 'recent_files' is not bound",
+      "action 'issue_recent_tokens': constraint: no engine call issues recent-file tokens: store.list_recent answers raw paths and load_session is not exposed",
+      "action 'exchange_recent_token': constraint: no engine call exchanges a recent-file token (grant_known_file_token is not exposed)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-ACCESS-012",
+    "reasons": [
+      "state 'build' is not bound",
+      "action 'launch_app': constraint: window: the app must be launched; the engine does not run startup, the data root or the earlier-data import, and reports no message or data folder"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-ACCESS-012",
+    "reasons": [
+      "state 'build' is not bound",
+      "action 'launch_app': constraint: window: the app must be launched; the engine does not run startup, the data root or the earlier-data import, and reports no message or data folder"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-ACCESS-013",
+    "reasons": [
+      "state 'app_root' is not bound",
+      "state 'old_database_recent_files' is not bound",
+      "action 'launch_app': constraint: window: the app must be launched; the engine does not run startup, the data root or the earlier-data import, and reports no message or data folder"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-ACCESS-013",
+    "reasons": [
+      "state 'old_database_recent_files' is not bound",
+      "action 'launch_app': constraint: window: the app must be launched; the engine does not run startup, the data root or the earlier-data import, and reports no message or data folder"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-ACCESS-013",
+    "reasons": [
+      "action 'launch_app': constraint: window: the app must be launched; the engine does not run startup, the data root or the earlier-data import, and reports no message or data folder"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-ACCESS-014",
+    "reasons": [
+      "state 'app_root' is not bound",
+      "action 'launch_app': constraint: window: the app must be launched; the engine does not run startup, the data root or the earlier-data import, and reports no message or data folder"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-ACCESS-014",
+    "reasons": [
+      "state 'app_root' is not bound",
+      "state 'viewright.db' is not bound",
+      "action 'launch_app': constraint: window: the app must be launched; the engine does not run startup, the data root or the earlier-data import, and reports no message or data folder"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-ACCESS-014",
+    "reasons": [
+      "state 'database' is not bound",
+      "action 'launch_app': constraint: window: the app must be launched; the engine does not run startup, the data root or the earlier-data import, and reports no message or data folder"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-CLI-001",
+    "reasons": [
+      "action 'cli': field 'tools' constraint: no transform projects the name field across the contract's tools array; a text match on stdout would pass or fail on descriptions",
+      "action 'cli': field 'app_started' constraint: window: whether the call launched the app"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-CLI-001",
+    "reasons": [
+      "action 'cli': field 'tools' constraint: no transform projects the name field across the contract's tools array; a text match on stdout would pass or fail on descriptions"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-CLI-002",
+    "reasons": [
+      "action 'cli': field 'app_started' constraint: window: whether the call launched the app"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-CLI-003",
+    "reasons": [
+      "state 'app': the binding does not set up the value \"running, terms accepted\"",
+      "action 'cli': field 'tabs' constraint: window: the tabs open in the app",
+      "action 'cli': field 'app_started' constraint: window: whether the call launched the app",
+      "action 'cli': field 'running_instances' constraint: window: app processes after the call"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-CLI-003",
+    "reasons": [
+      "state 'app': the binding does not set up the value \"closed, terms accepted\"",
+      "action 'cli': field 'app_started' constraint: window: whether the call launched the app",
+      "action 'cli': field 'tabs' constraint: window: the tabs open in the app"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-CLI-003",
+    "reasons": [
+      "state 'app': the binding does not set up the value \"running, terms accepted\"",
+      "action 'cli': field 'tabs' constraint: window: the tabs open in the app"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-CLI-003",
+    "reasons": [
+      "state 'app': the binding does not set up the value \"running, terms accepted\"",
+      "action 'cli': field 'tabs' constraint: window: the tabs open in the app"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-CLI-003",
+    "reasons": [
+      "state 'app': the binding does not set up the value \"running, terms accepted\"",
+      "action 'cli': field 'tabs' constraint: window: the tabs open in the app"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-CLI-003",
+    "reasons": [
+      "state 'app': the binding does not set up the value \"running, terms accepted\"",
+      "action 'cli': field 'tabs' constraint: window: the tabs open in the app"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-CLI-004",
+    "reasons": [
+      "action 'cli': field 'tabs' constraint: window: the tabs open in the app"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-CLI-004",
+    "reasons": [
+      "state 'app': the binding does not set up the value \"terms accepted\""
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-CLI-005",
+    "reasons": [
+      "action 'installed_path': constraint: needs the installer or Homebrew cask to run; no call installs or uninstalls"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-CLI-005",
+    "reasons": [
+      "state 'os' is not bound",
+      "action 'installed_path': constraint: needs the installer or Homebrew cask to run; no call installs or uninstalls"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-001",
+    "reasons": [
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-DOCX-001",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-DOCX-001",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-002",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text",
+      "action 'docx_read': constraint: no engine, CLI or HTTP call extracts a DOCX file's paragraphs; an independent DOCX reader is missing"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-DOCX-002",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text",
+      "action 'docx_read': constraint: no engine, CLI or HTTP call extracts a DOCX file's paragraphs; an independent DOCX reader is missing"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-DOCX-002",
+    "reasons": [
+      "constraint: b.docx does not exist yet: path.grant needs an existing file and no engine call grants a target as the save dialog does"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-DOCX-003",
+    "reasons": [
+      "state 'fault': constraint: window: the tab stays dirty after a failed save; no call makes the final rename fail",
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-DOCX-004",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-005",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text",
+      "action 'docx_read': constraint: no engine, CLI or HTTP call extracts a DOCX file's paragraphs; an independent DOCX reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-DOCX-005",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-DOCX-005",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text",
+      "action 'docx_read': constraint: no engine, CLI or HTTP call extracts a DOCX file's paragraphs; an independent DOCX reader is missing"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-006",
+    "reasons": [
+      "action 'read_document': field 'format' constraint: document.read_digest answers only the digest; no engine call returns the read reply's format",
+      "action 'read_document': field 'has_stream' constraint: document.read_digest answers only the digest; no engine call returns the read reply's stream token"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-DOCX-007",
+    "reasons": [
+      "state 'a.docx': constraint: missing sample file a.docx: a DOCX with the described ZIP budget or numbered list; the case's given block cannot make it",
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-DOCX-007",
+    "reasons": [
+      "state 'a.docx': constraint: missing sample file a.docx: a DOCX with the described ZIP budget or numbered list; the case's given block cannot make it",
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-DOCX-007",
+    "reasons": [
+      "state 'a.docx': constraint: missing sample file a.docx: a DOCX with the described ZIP budget or numbered list; the case's given block cannot make it",
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-DOCX-007",
+    "reasons": [
+      "state 'a.docx': constraint: missing sample file a.docx: a DOCX with the described ZIP budget or numbered list; the case's given block cannot make it",
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "N4",
+    "contract": "VR-DOCX-007",
+    "reasons": [
+      "state 'a.docx': constraint: missing sample file a.docx: a DOCX with the described ZIP budget or numbered list; the case's given block cannot make it",
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-DOCX-007",
+    "reasons": [
+      "state 'a.docx': constraint: missing sample file a.docx: a DOCX with the described ZIP budget or numbered list; the case's given block cannot make it",
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-008",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-010",
+    "reasons": [
+      "state 'page_renderer': constraint: window: a page renderer forced to paint empty pages",
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-DOCX-010",
+    "reasons": [
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-DOCX-012",
+    "reasons": [
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-013",
+    "reasons": [
+      "action 'docx_find': constraint: window: Find and Replace on the painted DOCX pages"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-DOCX-013",
+    "reasons": [
+      "action 'docx_find': constraint: window: Find and Replace on the painted DOCX pages"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-DOCX-013",
+    "reasons": [
+      "action 'docx_find': constraint: window: Find and Replace on the painted DOCX pages"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-014",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-DOCX-014",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-DOCX-014",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-015",
+    "reasons": [
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-016",
+    "reasons": [
+      "action 'docx_open': constraint: window: painted pages, editor mount, fallback overlay, labels, messages and network requests"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-017",
+    "reasons": [
+      "state 'check': constraint: no call opens a file in Microsoft Word or LibreOffice to check it",
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text",
+      "action 'open_in_office': constraint: no call opens a file in Microsoft Word or LibreOffice"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-DOCX-017",
+    "reasons": [
+      "state 'a.docx': constraint: missing sample file a.docx: a DOCX with the described ZIP budget or numbered list; the case's given block cannot make it",
+      "state 'check': constraint: no call opens a file in Microsoft Word or LibreOffice to check it",
+      "action 'docx_ui': constraint: window: DOCX editor gestures, dirty state, close prompt, zoom, controls and print text",
+      "action 'open_in_office': constraint: no call opens a file in Microsoft Word or LibreOffice"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-DOCX-018",
+    "reasons": [
+      "action 'docx_new': constraint: window: New DOCX builds the blank file in the renderer and Save writes it",
+      "action 'docx_read': constraint: no engine, CLI or HTTP call extracts a DOCX file's paragraphs; an independent DOCX reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-DOCX-018",
+    "reasons": [
+      "action 'docx_new': constraint: window: New DOCX builds the blank file in the renderer and Save writes it"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-EXPLORER-001",
+    "reasons": [
+      "action 'locations': constraint: no engine call for explorer_locations"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-EXPLORER-001",
+    "reasons": [
+      "state 'isolated_home' is not bound",
+      "action 'locations': constraint: no engine call for explorer_locations"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-EXPLORER-002",
+    "reasons": [
+      "state 'mapped_network_drive' is not bound",
+      "action 'locations': constraint: no engine call for explorer_locations"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-EXPLORER-002",
+    "reasons": [
+      "action 'locations': constraint: no engine call for explorer_locations"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-EXPLORER-003",
+    "reasons": [
+      "action 'list_folder': field 'names' constraint: no transform projects the name field across the entries array"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-EXPLORER-003",
+    "reasons": [
+      "action 'list_folder': field 'names' constraint: no transform projects the name field across the entries array"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-EXPLORER-003",
+    "reasons": [
+      "action 'list_folder': field 'kinds' constraint: no transform builds name:kind pairs from the entries array"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-EXPLORER-004",
+    "reasons": [
+      "state 'generate': constraint: missing sample files: thousands of numbered files that given only describes"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-EXPLORER-004",
+    "reasons": [
+      "state 'generate': constraint: missing sample files: thousands of numbered files that given only describes",
+      "action 'list_folder': field 'names' constraint: no transform projects the name field across the entries array"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-EXPLORER-004",
+    "reasons": [
+      "state 'generate': constraint: missing sample files: thousands of numbered files that given only describes",
+      "action 'list_folder': field 'names' constraint: no transform projects the name field across the entries array"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-EXPLORER-004",
+    "reasons": [
+      "state 'generate': constraint: missing sample files: thousands of numbered files that given only describes"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-EXPLORER-005",
+    "reasons": [
+      "state 'links': constraint: no call and no given form makes a symlink or junction in the case folder",
+      "action 'list_folder': field 'names' constraint: no transform projects the name field across the entries array"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-EXPLORER-005",
+    "reasons": [
+      "state 'links': constraint: no call and no given form makes a symlink or junction in the case folder",
+      "action 'list_folder': field 'names' constraint: no transform projects the name field across the entries array"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-EXPLORER-005",
+    "reasons": [
+      "state 'links': constraint: no call and no given form makes a symlink or junction in the case folder",
+      "action 'list_folder': field 'names' constraint: no transform projects the name field across the entries array"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-EXPLORER-006",
+    "reasons": [
+      "action 'folder_search': field 'lines' constraint: no transform projects the line field across the matches array"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-EXPLORER-006",
+    "reasons": [
+      "constraint: no transform totals matches: a search with no hit has no /hits/0, so the expected 0 cannot be read"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-EXPLORER-009",
+    "reasons": [
+      "constraint: window: explorer.reveal opens a real File Explorer window on the runner's desktop; on hold"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-EXPLORER-009",
+    "reasons": [
+      "constraint: window: explorer.reveal opens a real File Explorer window on the runner's desktop; on hold"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-EXPLORER-010",
+    "reasons": [
+      "action 'change_outside': constraint: no call writes, renames or deletes a file in the case folder mid-case, and file watching (watch_files) is not exposed"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-EXPLORER-010",
+    "reasons": [
+      "action 'change_outside': constraint: no call writes, renames or deletes a file in the case folder mid-case, and file watching (watch_files) is not exposed"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-EXPLORER-011",
+    "reasons": [
+      "action 'change_outside': constraint: no call writes, renames or deletes a file in the case folder mid-case, and file watching (watch_files) is not exposed"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-EXPLORER-011",
+    "reasons": [
+      "action 'change_outside': constraint: no call writes, renames or deletes a file in the case folder mid-case, and file watching (watch_files) is not exposed"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-EXPLORER-011",
+    "reasons": [
+      "action 'close_tab': constraint: no engine call revokes a path (revoke_path is not exposed)",
+      "action 'change_outside': constraint: no call writes, renames or deletes a file in the case folder mid-case, and file watching (watch_files) is not exposed"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-EXPLORER-013",
+    "reasons": [
+      "action 'edit_unsaved': constraint: window: unsaved text in an open tab",
+      "action 'change_outside': constraint: no call writes, renames or deletes a file in the case folder mid-case, and file watching (watch_files) is not exposed"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-EXPLORER-013",
+    "reasons": [
+      "action 'edit_unsaved': constraint: window: unsaved text in an open tab",
+      "action 'change_outside': constraint: no call writes, renames or deletes a file in the case folder mid-case, and file watching (watch_files) is not exposed"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-001",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-001",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-001",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-002",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-002",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-002",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-003",
+    "reasons": [
+      "state 'cdn.example.com/lib.js' is not bound",
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-003",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-004",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-004",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-006",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-006",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-006",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-HTML-006",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-007",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-009",
+    "reasons": [
+      "action 'inspect_app_policy': constraint: no engine call returns the app window's CSP (tauri.conf.json app.security.csp); preview.store gives preview-frame policies only"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-009",
+    "reasons": [
+      "action 'inspect_app_policy': constraint: no engine call returns the app window's CSP (tauri.conf.json app.security.csp); preview.store gives preview-frame policies only"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-009",
+    "reasons": [
+      "action 'inspect_app_policy': constraint: no engine call returns the app window's CSP (tauri.conf.json app.security.csp); preview.store gives preview-frame policies only"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-012",
+    "reasons": [
+      "state 'between_steps' is not bound",
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-012",
+    "reasons": [
+      "state 'between_steps' is not bound",
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-013",
+    "reasons": [
+      "state 'page' is not bound",
+      "action 'switch_tab_away': constraint: window: audio, timers and resume of a hidden preview tab"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-013",
+    "reasons": [
+      "state 'page' is not bound",
+      "action 'switch_tab_away': constraint: window: audio, timers and resume of a hidden preview tab"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-013",
+    "reasons": [
+      "state 'page' is not bound",
+      "action 'switch_tab_away': constraint: window: audio, timers and resume of a hidden preview tab"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-023",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-HTML-023",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-023",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-024",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-024",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-HTML-024",
+    "reasons": [
+      "state 'symlink': constraint: no binding call creates a symbolic link (engine has none; 'write' only writes file content)",
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-024",
+    "reasons": [
+      "state 'symlink': constraint: no binding call creates a symbolic link (engine has none; 'write' only writes file content)",
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-025",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-025",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-HTML-025",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N4",
+    "contract": "VR-HTML-025",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-025",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-026",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-026",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-027",
+    "reasons": [
+      "action 'revoke_site_root': constraint: no engine call revokes a site-root token (html_assets::revoke_site_root / PathBroker::revoke_site_root)",
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-027",
+    "reasons": [
+      "action 'revoke_site_root': constraint: no engine call revokes a site-root token (html_assets::revoke_site_root / PathBroker::revoke_site_root)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-027",
+    "reasons": [
+      "action 'revoke_site_root': constraint: no engine call revokes a site-root token (html_assets::revoke_site_root / PathBroker::revoke_site_root)",
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-027",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-028",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-028",
+    "reasons": [
+      "action 'site_request': constraint: no engine call serves a viewright-site:// request (site_root::serve_site_request)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-029",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-029",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-030",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-030",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-031",
+    "reasons": [
+      "action 'read_relative_asset': constraint: no engine call reads a relative asset (tauri_host::html_assets::read_relative_asset)"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-HTML-031",
+    "reasons": [
+      "action 'read_relative_asset': constraint: no engine call reads a relative asset (tauri_host::html_assets::read_relative_asset)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-031",
+    "reasons": [
+      "action 'read_relative_asset': constraint: no engine call reads a relative asset (tauri_host::html_assets::read_relative_asset)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-031",
+    "reasons": [
+      "state 'open': the binding does not set up the value []",
+      "action 'read_relative_asset': constraint: no engine call reads a relative asset (tauri_host::html_assets::read_relative_asset)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-031",
+    "reasons": [
+      "action 'read_relative_asset': constraint: no engine call reads a relative asset (tauri_host::html_assets::read_relative_asset)"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-HTML-031",
+    "reasons": [
+      "action 'read_relative_asset': constraint: no engine call reads a relative asset (tauri_host::html_assets::read_relative_asset)"
+    ]
+  },
+  {
+    "case": "N4",
+    "contract": "VR-HTML-031",
+    "reasons": [
+      "action 'read_relative_asset': constraint: no engine call reads a relative asset (tauri_host::html_assets::read_relative_asset)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-032",
+    "reasons": [
+      "action 'read_relative_script': constraint: no engine call reads a relative script (tauri_host::html_assets::read_relative_script)"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-HTML-032",
+    "reasons": [
+      "action 'read_relative_script': constraint: no engine call reads a relative script (tauri_host::html_assets::read_relative_script)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-032",
+    "reasons": [
+      "action 'read_relative_script': constraint: no engine call reads a relative script (tauri_host::html_assets::read_relative_script)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-033",
+    "reasons": [
+      "state 'files_0.png_to_250.png' is not bound",
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-040",
+    "reasons": [
+      "constraint: the source must not be granted; state.open is a list no reference can iterate, so the action itself grants 'from'"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-040",
+    "reasons": [
+      "state 'symlink': constraint: no binding call creates a symbolic link (engine has none; 'write' only writes file content)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-041",
+    "reasons": [
+      "constraint: typed path has no 'from'; the action's path.grant of 'from' cannot be made conditional"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-041",
+    "reasons": [
+      "constraint: typed path has no 'from'; the action's path.grant of 'from' cannot be made conditional"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-041",
+    "reasons": [
+      "constraint: typed path has no 'from'; the action's path.grant of 'from' cannot be made conditional"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-043",
+    "reasons": [
+      "action 'follow_link': constraint: window: a click inside a rendered page and the tab or system handler it opens"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-HTML-043",
+    "reasons": [
+      "action 'follow_link': constraint: window: a click inside a rendered page and the tab or system handler it opens"
+    ]
+  },
+  {
+    "case": "P3",
+    "contract": "VR-HTML-043",
+    "reasons": [
+      "action 'follow_link': constraint: window: a click inside a rendered page and the tab or system handler it opens"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-043",
+    "reasons": [
+      "action 'follow_link': constraint: window: a click inside a rendered page and the tab or system handler it opens"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-043",
+    "reasons": [
+      "action 'follow_link': constraint: window: a click inside a rendered page and the tab or system handler it opens"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-045",
+    "reasons": [
+      "action 'context_menu': constraint: window: the right-click menu items on a preview"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-045",
+    "reasons": [
+      "action 'context_menu': constraint: window: the right-click menu items on a preview"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-045",
+    "reasons": [
+      "action 'context_menu': constraint: window: the right-click menu items on a preview"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-050",
+    "reasons": [
+      "action 'edit_html': constraint: window: block editor and source drawer edits, draft and dirty state, and the saved file after them"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-050",
+    "reasons": [
+      "action 'edit_html': constraint: window: block editor and source drawer edits, draft and dirty state, and the saved file after them"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-050",
+    "reasons": [
+      "action 'edit_html': constraint: window: block editor and source drawer edits, draft and dirty state, and the saved file after them"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-051",
+    "reasons": [
+      "action 'edit_html': constraint: window: block editor and source drawer edits, draft and dirty state, and the saved file after them"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-051",
+    "reasons": [
+      "action 'edit_html': constraint: window: block editor and source drawer edits, draft and dirty state, and the saved file after them"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-051",
+    "reasons": [
+      "action 'edit_html': constraint: window: block editor and source drawer edits, draft and dirty state, and the saved file after them"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-052",
+    "reasons": [
+      "state 'clipboard' is not bound",
+      "action 'edit_html': constraint: window: block editor and source drawer edits, draft and dirty state, and the saved file after them"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-060",
+    "reasons": [
+      "action 'open_url': constraint: window: the Open URL dialog, the framed address and the frame's sandbox"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-HTML-060",
+    "reasons": [
+      "action 'open_url': constraint: window: the Open URL dialog, the framed address and the frame's sandbox"
+    ]
+  },
+  {
+    "case": "P3",
+    "contract": "VR-HTML-060",
+    "reasons": [
+      "action 'open_url': constraint: window: the Open URL dialog, the framed address and the frame's sandbox"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-060",
+    "reasons": [
+      "action 'open_url': constraint: window: the Open URL dialog, the framed address and the frame's sandbox"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-060",
+    "reasons": [
+      "action 'open_url': constraint: window: the Open URL dialog, the framed address and the frame's sandbox"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-060",
+    "reasons": [
+      "action 'open_url': constraint: window: the Open URL dialog, the framed address and the frame's sandbox"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-061",
+    "reasons": [
+      "action 'open_url': constraint: window: the Open URL dialog, the framed address and the frame's sandbox"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-061",
+    "reasons": [
+      "state 'app_origin' is not bound",
+      "action 'open_url': constraint: window: the Open URL dialog, the framed address and the frame's sandbox"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-062",
+    "reasons": [
+      "state 'served_page' is not bound",
+      "action 'follow_link': constraint: window: a click inside a rendered page and the tab or system handler it opens"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-HTML-070",
+    "reasons": [
+      "action 'press_devtools': constraint: window: whether an inspector window opens, what it shows and its controls"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-070",
+    "reasons": [
+      "action 'press_devtools': constraint: window: whether an inspector window opens, what it shows and its controls"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-HTML-070",
+    "reasons": [
+      "action 'press_devtools': constraint: window: whether an inspector window opens, what it shows and its controls"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-HTML-070",
+    "reasons": [
+      "action 'press_devtools': constraint: window: whether an inspector window opens, what it shows and its controls"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-070",
+    "reasons": [
+      "action 'open_html': constraint: window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)",
+      "action 'press_devtools': constraint: window: whether an inspector window opens, what it shows and its controls"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-HTML-071",
+    "reasons": [
+      "action 'press_devtools': constraint: window: whether an inspector window opens, what it shows and its controls"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-HTML-071",
+    "reasons": [
+      "action 'press_devtools': constraint: window: whether an inspector window opens, what it shows and its controls"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-IMAGE-001",
+    "reasons": [
+      "action 'open_document': field 'width' constraint: only image.decode answers a size; it refuses files that are not pictures, and a binding has no conditional call, so adding it would refuse every text open",
+      "action 'open_document': field 'height' constraint: only image.decode answers a size; it refuses files that are not pictures, and a binding has no conditional call, so adding it would refuse every text open"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-IMAGE-001",
+    "reasons": [
+      "action 'open_document': field 'width' constraint: only image.decode answers a size; it refuses files that are not pictures, and a binding has no conditional call, so adding it would refuse every text open"
+    ]
+  },
+  {
+    "case": "P3",
+    "contract": "VR-IMAGE-001",
+    "reasons": [
+      "action 'open_document': field 'width' constraint: only image.decode answers a size; it refuses files that are not pictures, and a binding has no conditional call, so adding it would refuse every text open",
+      "action 'open_document': field 'height' constraint: only image.decode answers a size; it refuses files that are not pictures, and a binding has no conditional call, so adding it would refuse every text open"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-IMAGE-002",
+    "reasons": [
+      "action 'list_sibling_images': constraint: no engine call runs list_sibling_images"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-IMAGE-002",
+    "reasons": [
+      "action 'list_sibling_images': constraint: no engine call runs list_sibling_images"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-IMAGE-002",
+    "reasons": [
+      "state 'symlink' is not bound",
+      "action 'list_sibling_images': constraint: no engine call runs list_sibling_images"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-IMAGE-003",
+    "reasons": [
+      "action 'edit_image': constraint: window: image editor operations and the size it shows",
+      "action 'export_image': constraint: window: the image editor's export"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-IMAGE-003",
+    "reasons": [
+      "action 'edit_image': constraint: window: image editor operations and the size it shows",
+      "action 'export_image': constraint: window: the image editor's export"
+    ]
+  },
+  {
+    "case": "P3",
+    "contract": "VR-IMAGE-003",
+    "reasons": [
+      "action 'edit_image': constraint: window: image editor operations and the size it shows",
+      "action 'export_image': constraint: window: the image editor's export"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-IMAGE-003",
+    "reasons": [
+      "action 'edit_image': constraint: window: image editor operations and the size it shows",
+      "action 'export_image': constraint: window: the image editor's export"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-IMAGE-003",
+    "reasons": [
+      "action 'edit_image': constraint: window: image editor operations and the size it shows",
+      "action 'export_image': constraint: window: the image editor's export"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-IMAGE-004",
+    "reasons": [
+      "constraint: missing sample file: big.png, a valid 6000 x 4000 PNG (only described); also window: the size shown after a turn"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-IMAGE-004",
+    "reasons": [
+      "constraint: missing sample file: a.png, 1200 px wide tagged 300 dpi (only described); also window: printed size"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-IMAGE-005",
+    "reasons": [
+      "constraint: missing sample file: a.jpg with Exif model TestCam and GPS 10.5 N 20.25 E (only described)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-IMAGE-006",
+    "reasons": [
+      "action 'edit_external': constraint: image.edit skips the grant check of the edit_image_external command, answers no 'launched' field, and starts a real editor on the desktop"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-IMAGE-006",
+    "reasons": [
+      "action 'edit_external': constraint: image.edit skips the grant check of the edit_image_external command, answers no 'launched' field, and starts a real editor on the desktop"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-IMAGE-006",
+    "reasons": [
+      "action 'edit_external': constraint: image.edit skips the grant check of the edit_image_external command, answers no 'launched' field, and starts a real editor on the desktop"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LEGAL-001",
+    "reasons": [
+      "action 'legal_status': constraint: window: whether the terms gate blocks the workspace and which documents it lists; terms.read answers only a receipt or null, which no transform turns into gate_shown"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-LEGAL-001",
+    "reasons": [
+      "action 'legal_accept': constraint: no engine call creates a legal receipt (terms.* only reads)",
+      "action 'legal_status': constraint: window: whether the terms gate blocks the workspace and which documents it lists; terms.read answers only a receipt or null, which no transform turns into gate_shown"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LEGAL-001",
+    "reasons": [
+      "action 'legal_accept': constraint: no engine call creates a legal receipt (terms.* only reads)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-LEGAL-001",
+    "reasons": [
+      "action 'legal_accept': constraint: no engine call creates a legal receipt (terms.* only reads)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LEGAL-002",
+    "reasons": [
+      "state 'receipt' is not bound",
+      "action 'legal_status': constraint: window: whether the terms gate blocks the workspace and which documents it lists; terms.read answers only a receipt or null, which no transform turns into gate_shown"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LEGAL-002",
+    "reasons": [
+      "state 'receipt' is not bound",
+      "action 'legal_status': constraint: window: whether the terms gate blocks the workspace and which documents it lists; terms.read answers only a receipt or null, which no transform turns into gate_shown"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LEGAL-003",
+    "reasons": [
+      "state 'older_settings_document' is not bound",
+      "action 'legal_status': constraint: window: whether the terms gate blocks the workspace and which documents it lists; terms.read answers only a receipt or null, which no transform turns into gate_shown"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LEGAL-003",
+    "reasons": [
+      "state 'older_settings_document' is not bound",
+      "action 'legal_status': constraint: window: whether the terms gate blocks the workspace and which documents it lists; terms.read answers only a receipt or null, which no transform turns into gate_shown"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-LEGAL-003",
+    "reasons": [
+      "state 'older_settings_document' is not bound",
+      "action 'legal_status': constraint: window: whether the terms gate blocks the workspace and which documents it lists; terms.read answers only a receipt or null, which no transform turns into gate_shown"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LEGAL-003",
+    "reasons": [
+      "state 'older_settings_document' is not bound",
+      "action 'legal_status': constraint: window: whether the terms gate blocks the workspace and which documents it lists; terms.read answers only a receipt or null, which no transform turns into gate_shown"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LEGAL-004",
+    "reasons": [
+      "action 'legal_receipt_call': constraint: the receipt commands and their window and action trust are not exposed; terms.read is the service without trust"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-LEGAL-004",
+    "reasons": [
+      "action 'legal_receipt_call': constraint: the receipt commands and their window and action trust are not exposed; terms.read is the service without trust"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LEGAL-004",
+    "reasons": [
+      "action 'legal_receipt_call': constraint: the receipt commands and their window and action trust are not exposed; terms.read is the service without trust"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LEGAL-005",
+    "reasons": [
+      "action 'open_settings': constraint: window: the Settings sections, text and links"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LEGAL-005",
+    "reasons": [
+      "action 'legal_status': constraint: window: whether the terms gate blocks the workspace and which documents it lists; terms.read answers only a receipt or null, which no transform turns into gate_shown"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-LEGAL-005",
+    "reasons": [
+      "action 'open_settings': constraint: window: the Settings sections, text and links"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LIB-001",
+    "reasons": [
+      "constraint: no call records N distinct opens from a count"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LIB-001",
+    "reasons": [
+      "constraint: no call records N distinct opens from a count"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-LIB-001",
+    "reasons": [
+      "constraint: no call records N distinct opens from a count"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LIB-002",
+    "reasons": [
+      "constraint: no engine call pins a file (toggle_pin is not exposed)"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-LIB-002",
+    "reasons": [
+      "constraint: no engine call pins a file (toggle_pin is not exposed)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LIB-002",
+    "reasons": [
+      "constraint: no engine call pins a file, so a vanished file pin cannot be set up"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LIB-002",
+    "reasons": [
+      "constraint: no engine call pins a file (toggle_pin is not exposed)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LIB-003",
+    "reasons": [
+      "state 'a.pdf' is not bound",
+      "action 'open_doc': constraint: window: tabs, shown page and zoom",
+      "action 'set_view': constraint: window: the PDF page and zoom the user sets",
+      "action 'close': constraint: window: the tab strip and the confirmation prompt"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LIB-003",
+    "reasons": [
+      "state 'a.pdf' is not bound",
+      "state 'b.pdf' is not bound",
+      "action 'open_doc': constraint: window: tabs, shown page and zoom",
+      "action 'set_view': constraint: window: the PDF page and zoom the user sets"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LIB-004",
+    "reasons": [
+      "action 'open_doc': constraint: window: tabs, shown page and zoom",
+      "action 'restart': constraint: window: the tabs and drafts restored after relaunch"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LIB-004",
+    "reasons": [
+      "state 'restoreSession' is not bound",
+      "action 'open_doc': constraint: window: tabs, shown page and zoom",
+      "action 'restart': constraint: window: the tabs and drafts restored after relaunch"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-LIB-004",
+    "reasons": [
+      "state 'saved_session' is not bound",
+      "action 'restart': constraint: window: the tabs and drafts restored after relaunch"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LIB-004",
+    "reasons": [
+      "action 'new_note': constraint: window: an untitled draft held by the page",
+      "action 'restart': constraint: window: the tabs and drafts restored after relaunch"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LIB-005",
+    "reasons": [
+      "action 'open_doc': constraint: window: tabs, shown page and zoom",
+      "action 'close': constraint: window: the tab strip and the confirmation prompt"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-LIB-005",
+    "reasons": [
+      "action 'open_doc': constraint: window: tabs, shown page and zoom",
+      "action 'close': constraint: window: the tab strip and the confirmation prompt",
+      "action 'reopen_closed': constraint: window: the closed-tab stack and tab strip"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LIB-005",
+    "reasons": [
+      "state 'opened_then_closed_in_order' is not bound",
+      "action 'reopen_closed': constraint: window: the closed-tab stack and tab strip"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LIB-006",
+    "reasons": [
+      "state 'autoSave' is not bound",
+      "state 'unsaved_edit' is not bound",
+      "action 'open_doc': constraint: window: tabs, shown page and zoom",
+      "action 'close': constraint: window: the tab strip and the confirmation prompt"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LIB-006",
+    "reasons": [
+      "action 'open_doc': constraint: window: tabs, shown page and zoom",
+      "action 'close': constraint: window: the tab strip and the confirmation prompt"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-LIB-006",
+    "reasons": [
+      "state 'autoSave' is not bound",
+      "state 'unsaved_edit' is not bound",
+      "action 'quit': constraint: window: the quit confirmation"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LIB-007",
+    "reasons": [
+      "state 'pinned_files' is not bound",
+      "state 'recent_files' is not bound",
+      "state 'saved_session' is not bound",
+      "state 'theme' is not bound",
+      "action 'clear_history': constraint: window: the Clear all history dialog; the cases also need a file pin and a saved-session read, which no engine call gives (store.purge alone is not the whole check)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LIB-007",
+    "reasons": [
+      "state 'pinned_files' is not bound",
+      "state 'recent_files' is not bound",
+      "state 'saved_session' is not bound",
+      "state 'theme' is not bound",
+      "action 'clear_history': constraint: window: the Clear all history dialog; the cases also need a file pin and a saved-session read, which no engine call gives (store.purge alone is not the whole check)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LIB-007",
+    "reasons": [
+      "state 'pinned_files' is not bound",
+      "state 'recent_files' is not bound",
+      "state 'saved_session' is not bound",
+      "state 'theme' is not bound",
+      "action 'clear_history': constraint: window: the Clear all history dialog; the cases also need a file pin and a saved-session read, which no engine call gives (store.purge alone is not the whole check)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LOG-001",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'auto_update_check' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'open_document': constraint: the engine installs no diagnostics log, so an engine open cannot show what the app records or sends",
+      "action 'network_requests': constraint: no engine or cli call lists the hosts the app contacted"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LOG-001",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'auto_update_check' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'force_window_error': constraint: window: an unhandled error in the page",
+      "action 'relaunch': constraint: window: the app started again; no engine call writes the log across starts",
+      "action 'network_requests': constraint: no engine or cli call lists the hosts the app contacted"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LOG-002",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LOG-002",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'emit_events': constraint: no engine call writes events to the diagnostics log",
+      "action 'log_file': constraint: no engine or cli call makes the app write its log"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LOG-002",
+    "reasons": [
+      "state 'installed_app_log' is not bound",
+      "action 'launch_test_profile': constraint: no engine or cli call starts a test build and compares the installed log"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LOG-003",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'settings' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LOG-003",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-LOG-003",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'force_panic': constraint: no engine call raises a panic with the app's panic hook installed",
+      "action 'relaunch': constraint: window: the app started again; no engine call writes the log across starts",
+      "action 'force_window_error': constraint: window: an unhandled error in the page"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LOG-003",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'database_cannot_open' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-LOG-003",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'set_diagnostics': constraint: window: the Privacy toggle; settings.set writes the older document, not the settings-v2.json bridge the toggle patches, and no log is written to show the effect",
+      "action 'relaunch': constraint: window: the app started again; no engine call writes the log across starts",
+      "action 'record_native_detail': constraint: no engine call reaches logs::record_detail",
+      "action 'read_log': constraint: no engine or cli call makes the app write its log, so there is no file of the product's to read"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LOG-004",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'force_panic': constraint: no engine call raises a panic with the app's panic hook installed",
+      "action 'export_log': constraint: no engine call runs rightkit_logs_collect"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-LOG-004",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'force_window_error': constraint: window: an unhandled error in the page",
+      "action 'export_log': constraint: no engine call runs rightkit_logs_collect"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LOG-004",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'force_panic': constraint: no engine call raises a panic with the app's panic hook installed",
+      "action 'read_log': constraint: no engine or cli call makes the app write its log, so there is no file of the product's to read"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-LOG-004",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'force_panic': constraint: no engine call raises a panic with the app's panic hook installed",
+      "action 'list_log_folder': constraint: no engine or cli call makes the app write its log or crash files"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LOG-005",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'database_cannot_open' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LOG-005",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'data_folder_unavailable' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LOG-006",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'record_native_detail': constraint: no engine call reaches logs::record_detail",
+      "action 'export_log': constraint: no engine call runs rightkit_logs_collect"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-LOG-006",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'record_renderer_event': constraint: window: the renderer diagnostics recorder; no engine call reaches it",
+      "action 'export_log': constraint: no engine call runs rightkit_logs_collect"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-LOG-006",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'open_document': constraint: the engine installs no diagnostics log, so an engine open cannot show what the app records or sends",
+      "action 'export_log': constraint: no engine call runs rightkit_logs_collect"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LOG-006",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'record_native_detail': constraint: no engine call reaches logs::record_detail",
+      "action 'export_log': constraint: no engine call runs rightkit_logs_collect"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LOG-007",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'record_renderer_event': constraint: window: the renderer diagnostics recorder; no engine call reaches it",
+      "action 'export_log': constraint: no engine call runs rightkit_logs_collect"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LOG-007",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'record_renderer_event': constraint: window: the renderer diagnostics recorder; no engine call reaches it",
+      "action 'export_log': constraint: no engine call runs rightkit_logs_collect"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-LOG-007",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'emit_events': constraint: no engine call writes events to the diagnostics log",
+      "action 'view_diagnostics': constraint: window: Settings > Diagnostics list, message and buttons"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LOG-008",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'email_support': constraint: window: Email to support, clipboard and mail client"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-LOG-008",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'copy_log': constraint: window: Copy log and the clipboard"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LOG-008",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'view_diagnostics': constraint: window: Settings > Diagnostics list, message and buttons"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-LOG-009",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'call_log_command': constraint: window: the command invoked from a named window; the engine has no log commands or window trust for them"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-LOG-009",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'diagnostics' is not bound",
+      "action 'launch': constraint: no engine or cli call starts the app or opens its diagnostics log",
+      "action 'call_log_command': constraint: window: the command invoked from a named window; the engine has no log commands or window trust for them"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-001",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-MD-001",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-001",
+    "reasons": [
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-002",
+    "reasons": [
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-002",
+    "reasons": [
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-MD-002",
+    "reasons": [
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-002",
+    "reasons": [
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-003",
+    "reasons": [
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-MD-003",
+    "reasons": [
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-003",
+    "reasons": [
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-005",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-005",
+    "reasons": [
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-005",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-006",
+    "reasons": [
+      "action 'find': constraint: window: the Find bar's match count in a Markdown view"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-006",
+    "reasons": [
+      "action 'find': constraint: window: the Find bar's match count in a Markdown view"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-007",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-010",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-010",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-010",
+    "reasons": [
+      "state 'markdownSafeHtml' is not bound",
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-011",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-011",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-011",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-011",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-012",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-012",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-012",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-MD-012",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-013",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-013",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-013",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-013",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-014",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-014",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-014",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-014",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-015",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-015",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-016",
+    "reasons": [
+      "action 'export_html': constraint: window: the rendered document's HTML export and the file it writes"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-016",
+    "reasons": [
+      "state 'markdownSafeHtml' is not bound",
+      "action 'export_html': constraint: window: the rendered document's HTML export and the file it writes"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-016",
+    "reasons": [
+      "action 'export_html': constraint: window: the rendered document's HTML export and the file it writes"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-020",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-020",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-020",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-021",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-021",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-021",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-021",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N4",
+    "contract": "VR-MD-021",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N5",
+    "contract": "VR-MD-021",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-022",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-MD-022",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-026",
+    "reasons": [
+      "action 'edit_markdown': constraint: window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-030",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-MD-030",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-030",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-030",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-030",
+    "reasons": [
+      "state 'open': the binding does not set up the value []",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-031",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-031",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-031",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N4",
+    "contract": "VR-MD-031",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N5",
+    "contract": "VR-MD-031",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N6",
+    "contract": "VR-MD-031",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N7",
+    "contract": "VR-MD-031",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "state 'symlink': constraint: no binding call creates a symbolic link (engine has none; 'write' only writes file content)",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-032",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-032",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-032",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-033",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-MD-033",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "B3",
+    "contract": "VR-MD-033",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "B4",
+    "contract": "VR-MD-033",
+    "reasons": [
+      "state 'open': the binding does not set up the value [\"d/a.md\"]",
+      "action 'inspect_resources': constraint: markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-040",
+    "reasons": [
+      "constraint: the document must not be granted; state.open is a list no reference can iterate, so the action itself grants 'document'"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-041",
+    "reasons": [
+      "constraint: payload is a file whose bytes are the image; no reference or transform sends a file's bytes as base64 to markdown.save_asset"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-MD-041",
+    "reasons": [
+      "constraint: payload is a file whose bytes are the image; no reference or transform sends a file's bytes as base64 to markdown.save_asset"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-043",
+    "reasons": [
+      "state 'symlink': constraint: no binding call creates a symbolic link (engine has none; 'write' only writes file content)"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-046",
+    "reasons": [
+      "action 'commit_asset': constraint: no engine call commits a staged asset (markdown_resources::commit_markdown_asset)"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-MD-046",
+    "reasons": [
+      "action 'commit_asset': constraint: no engine call commits a staged asset (markdown_resources::commit_markdown_asset)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-050",
+    "reasons": [
+      "constraint: expects paths to contain a name; markdown.index returns file objects and no transform maps them to their relativePath"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-050",
+    "reasons": [
+      "constraint: engine markdown.index calls index_markdown_folder, not index_consented_markdown_folder: no consent gate is reached"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-050",
+    "reasons": [
+      "constraint: engine markdown.index calls index_markdown_folder, not index_consented_markdown_folder: no grant gate is reached"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-050",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-051",
+    "reasons": [
+      "constraint: expects paths to contain a name; markdown.index returns file objects and no transform maps them to their relativePath"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-051",
+    "reasons": [
+      "state 'symlink': constraint: no binding call creates a symbolic link (engine has none; 'write' only writes file content)"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-051",
+    "reasons": [
+      "constraint: expects paths to contain and not contain names; markdown.index returns file objects and no transform maps them to their relativePath"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-060",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-060",
+    "reasons": [
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\"]",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-060",
+    "reasons": [
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\"]",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-060",
+    "reasons": [
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\"]",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-MD-060",
+    "reasons": [
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\"]",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "N4",
+    "contract": "VR-MD-060",
+    "reasons": [
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\"]",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-061",
+    "reasons": [
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\", \"b.md\"]",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-061",
+    "reasons": [
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\"]",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-061",
+    "reasons": [
+      "state 'open': the binding does not set up the value []",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-062",
+    "reasons": [
+      "state '/a.gif' is not bound",
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\"]",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-MD-062",
+    "reasons": [
+      "state '/a.svg' is not bound",
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\"]",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-MD-062",
+    "reasons": [
+      "state '/anim.png' is not bound",
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\"]",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-MD-062",
+    "reasons": [
+      "state '/a.jpg' is not bound",
+      "state 'img.example.com' is not bound",
+      "state 'open': the binding does not set up the value [\"a.md\"]",
+      "action 'allow_image_origin': constraint: no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session",
+      "action 'fetch_image': constraint: engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-MD-064",
+    "reasons": [
+      "action 'open_markdown': constraint: window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-001",
+    "reasons": [
+      "action 'pdf_open': constraint: window: which surface shows the PDF, View mode, and the selectable text"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-001",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-PDF-001",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-002",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-002",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-002",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-PDF-002",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_preview': constraint: no engine call for compose_pdf_preview; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-003",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-PDF-003",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-003",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-004",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-004",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-004",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-005",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-005",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-005",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-006",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-006",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-006",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-006",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-007",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-007",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-PDF-007",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-008",
+    "reasons": [
+      "action 'pdf_fonts': constraint: no engine call for list_pdf_fonts"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-PDF-008",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-009",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-009",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-010",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-010",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-011",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-011",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_prepare': constraint: no engine call for prepare_pdf_save; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check",
+      "action 'pdf_commit': constraint: no engine call for commit_pdf_save"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-011",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-012",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_prepare': constraint: no engine call for prepare_pdf_save; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check",
+      "action 'pdf_commit': constraint: no engine call for commit_pdf_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-012",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-012",
+    "reasons": [
+      "state 'fault': constraint: no call makes the final rename of a PDF save fail, and there is no engine call for commit_pdf_save",
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-013",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_prepare': constraint: no engine call for prepare_pdf_save; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check",
+      "action 'pdf_commit': constraint: no engine call for commit_pdf_save"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-013",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_prepare': constraint: no engine call for prepare_pdf_save; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check",
+      "action 'wait': constraint: no call advances the app's clock for the save token's lifetime",
+      "action 'pdf_commit': constraint: no engine call for commit_pdf_save"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-PDF-013",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_prepare': constraint: no engine call for prepare_pdf_save; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check",
+      "action 'wait': constraint: no call advances the app's clock for the save token's lifetime",
+      "action 'pdf_commit': constraint: no engine call for commit_pdf_save"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-013",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_commit': constraint: no engine call for commit_pdf_save"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-014",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-014",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-015",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-015",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_preview': constraint: no engine call for compose_pdf_preview; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-PDF-015",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_prepare': constraint: no engine call for prepare_pdf_save; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "N4",
+    "contract": "VR-PDF-015",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_forms_list': constraint: no engine call for pdf_forms_list; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-015",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-017",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save_as_clean': constraint: no engine call for copy_document"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-017",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save_as_clean': constraint: no engine call for copy_document"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-PDF-017",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-018",
+    "reasons": [
+      "state 's.png': constraint: missing sample file s.png: a small PNG for the image stamp; the contract only describes it",
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-018",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-019",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-019",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-020",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-020",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-PDF-020",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-022",
+    "reasons": [
+      "state 'a.pdf': constraint: missing sample file a.pdf: a scanned or special-font PDF as the state describes; the case's given block cannot make it",
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-022",
+    "reasons": [
+      "state 'a.pdf': constraint: missing sample file a.pdf: a scanned or special-font PDF as the state describes; the case's given block cannot make it",
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-023",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-024",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-024",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-024",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-025",
+    "reasons": [
+      "action 'pdf_find': constraint: window: Find matches and highlights on the displayed PDF"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-025",
+    "reasons": [
+      "action 'pdf_find': constraint: window: Find matches and highlights on the displayed PDF"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-025",
+    "reasons": [
+      "action 'pdf_find': constraint: window: Find matches and highlights on the displayed PDF"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-027",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-027",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-028",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-028",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-028",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-029",
+    "reasons": [
+      "state 'big.pdf': constraint: missing sample file big.pdf: a valid 209715200-byte one-page PDF; the case's given block cannot make it",
+      "action 'pdf_open': constraint: window: which surface shows the PDF, View mode, and the selectable text"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-032",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_pages': constraint: no engine call for prepare_pdf_page_layout",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-PDF-032",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_pages': constraint: no engine call for prepare_pdf_page_layout",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-032",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_pages': constraint: no engine call for prepare_pdf_page_layout"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-033",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_extract': constraint: no engine call for prepare_pdf_page_split",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-033",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_extract': constraint: no engine call for prepare_pdf_page_split"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-034",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_forms_fill': constraint: no engine call for pdf_forms_prepare_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-034",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_forms_list': constraint: no engine call for pdf_forms_list; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-034",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_forms_list': constraint: no engine call for pdf_forms_list; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-034",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check",
+      "action 'pdf_forms_fill': constraint: no engine call for pdf_forms_prepare_save"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-036",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_sign': constraint: window: a signature drawn with the pointer and placed on the page",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-036",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_sign': constraint: window: a signature drawn with the pointer and placed on the page"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-037",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_redact': constraint: no engine call for pdf_redact_prepare_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-037",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_redact': constraint: no engine call for pdf_redact_prepare_save",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-037",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_inspect': constraint: no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check",
+      "action 'pdf_redact': constraint: no engine call for pdf_redact_prepare_save"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-038",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-039",
+    "reasons": [
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-040",
+    "reasons": [
+      "state 'p.png': constraint: missing sample file p.png: a page image with the described content; there is also no engine call for ocr_page",
+      "action 'ocr_page': constraint: no engine call for ocr_page"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-040",
+    "reasons": [
+      "state 'p.png': constraint: missing sample file p.png: a page image with the described content; there is also no engine call for ocr_page",
+      "action 'ocr_page': constraint: no engine call for ocr_page"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-040",
+    "reasons": [
+      "action 'ocr_page': constraint: no engine call for ocr_page"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-040",
+    "reasons": [
+      "state 'a.pdf': constraint: missing sample file a.pdf: a scanned or special-font PDF as the state describes; the case's given block cannot make it",
+      "state 'first_recognition_after_launch': constraint: window: recognition as the first one after launching the app",
+      "action 'pdf_ocr': constraint: window: pages rendered and recognised text shown and found in the viewer"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-PDF-040",
+    "reasons": [
+      "state 'a.pdf': constraint: missing sample file a.pdf: a scanned or special-font PDF as the state describes; the case's given block cannot make it",
+      "action 'pdf_ocr': constraint: window: pages rendered and recognised text shown and found in the viewer"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-PDF-041",
+    "reasons": [
+      "action 'ocr_page': constraint: no engine call for ocr_page"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-PDF-041",
+    "reasons": [
+      "state 'deadline_seconds': constraint: no call sets or shortens the OCR deadline, and there is no engine call for ocr_page",
+      "state 'p.png': constraint: missing sample file p.png: a page image with the described content; there is also no engine call for ocr_page",
+      "state 'recogniser': constraint: no call replaces the OCR recogniser with one that never answers",
+      "action 'ocr_page': constraint: no engine call for ocr_page"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-042",
+    "reasons": [
+      "state 'recognition_backend': constraint: no call makes the OCR backend present or absent",
+      "action 'ocr_available': constraint: no engine call for ocr_available"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-042",
+    "reasons": [
+      "state 'recognition_backend': constraint: no call makes the OCR backend present or absent",
+      "action 'pdf_ui': constraint: window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-042",
+    "reasons": [
+      "state 'recognition_backend': constraint: no call makes the OCR backend present or absent",
+      "action 'ocr_available': constraint: no engine call for ocr_available"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-PDF-043",
+    "reasons": [
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_save': constraint: no engine call for prepare_pdf_save or commit_pdf_save",
+      "action 'read_logs': constraint: no engine call returns the diagnostics log, and the engine does not run the PDF or OCR commands that write it"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-PDF-043",
+    "reasons": [
+      "state 'p.png': constraint: missing sample file p.png: a page image with the described content; there is also no engine call for ocr_page",
+      "action 'ocr_page': constraint: no engine call for ocr_page",
+      "action 'read_logs': constraint: no engine call returns the diagnostics log, and the engine does not run the PDF or OCR commands that write it"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-PDF-044",
+    "reasons": [
+      "state 'a.pdf': constraint: missing sample file a.pdf: a scanned or special-font PDF as the state describes; the case's given block cannot make it",
+      "state 'granted': constraint: the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve",
+      "action 'pdf_make_searchable': constraint: window: pages are rendered and recognised in the window before the text layer is saved",
+      "action 'pdf_read': constraint: no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-001",
+    "reasons": [
+      "action 'open_document': field 'content' constraint: no engine call returns the document text: read_document is reachable only through document.read_digest, which answers the digest",
+      "action 'open_document': field 'encoding' constraint: no engine call returns RawDocument.encoding",
+      "action 'open_document': field 'lossy' constraint: no engine call returns RawDocument.lossy"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-SAVE-001",
+    "reasons": [
+      "action 'open_document': field 'content' constraint: no engine call returns the document text: read_document is reachable only through document.read_digest, which answers the digest",
+      "action 'open_document': field 'encoding' constraint: no engine call returns RawDocument.encoding",
+      "action 'open_document': field 'lossy' constraint: no engine call returns RawDocument.lossy"
+    ]
+  },
+  {
+    "case": "P3",
+    "contract": "VR-SAVE-001",
+    "reasons": [
+      "action 'open_document': field 'content' constraint: no engine call returns the document text: read_document is reachable only through document.read_digest, which answers the digest",
+      "action 'open_document': field 'encoding' constraint: no engine call returns RawDocument.encoding",
+      "action 'open_document': field 'lossy' constraint: no engine call returns RawDocument.lossy"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SAVE-001",
+    "reasons": [
+      "action 'open_document': field 'content' constraint: no engine call returns the document text: read_document is reachable only through document.read_digest, which answers the digest",
+      "action 'open_document': field 'lossy' constraint: no engine call returns RawDocument.lossy"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-002",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-SAVE-002",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only"
+    ]
+  },
+  {
+    "case": "P3",
+    "contract": "VR-SAVE-002",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SAVE-002",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-003",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only",
+      "action 'read_bytes' does not send the input 'path'"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-SAVE-003",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only",
+      "action 'read_bytes' does not send the input 'path'"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-003",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only",
+      "action 'read_bytes' does not send the input 'path'"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-004",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only"
+    ]
+  },
+  {
+    "case": "N4",
+    "contract": "VR-SAVE-004",
+    "reasons": [
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'press_save': constraint: window: Save pressed, then the dialog offered and the dirty mark",
+      "action 'dismiss_dialog': constraint: window: the conflict dialog closed"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-004",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SAVE-004",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-005",
+    "reasons": [
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'delete_on_disk': constraint: no engine or cli call deletes a file as another program would",
+      "action 'press_save': constraint: window: Save pressed, then the dialog offered and the dirty mark"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-005",
+    "reasons": [
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'rename_on_disk': constraint: no engine or cli call renames a file as another program would",
+      "action 'press_save': constraint: window: Save pressed, then the dialog offered and the dirty mark"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-006",
+    "reasons": [
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only",
+      "action 'list_folder': constraint: explorer.list leaves out dot files, where a temporary file could be, so it cannot show that none was left"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-006",
+    "reasons": [
+      "action 'save_text_and_kill': constraint: no engine text-save call and no way to kill the process during a write"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-SAVE-006",
+    "reasons": [
+      "action 'set_read_only': constraint: no engine or cli call sets a file read-only",
+      "action 'save_text': constraint: no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-008",
+    "reasons": [
+      "action 'save_generated_text': constraint: no engine text-save call (write_document), and a binding cannot build a fill of a given length"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-SAVE-008",
+    "reasons": [
+      "state 'target_granted' is not bound",
+      "action 'save_generated_binary': constraint: a binding cannot build a payload of a given length, and no engine call takes a fill and a byte count"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SAVE-008",
+    "reasons": [
+      "action 'save_generated_text': constraint: no engine text-save call (write_document), and a binding cannot build a fill of a given length",
+      "action 'file_size': constraint: no call or transform answers a file's size in bytes"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-009",
+    "reasons": [
+      "action 'open_document': field 'content' constraint: no engine call returns the document text: read_document is reachable only through document.read_digest, which answers the digest"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-SAVE-010",
+    "reasons": [
+      "constraint: explorer.list leaves out dot files and no other readable call answers a file's format"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-011",
+    "reasons": [
+      "action 'open_document': field 'lossy' constraint: no engine call returns RawDocument.lossy",
+      "action 'open_document': field 'content' constraint: no engine call returns the document text: read_document is reachable only through document.read_digest, which answers the digest",
+      "action 'open_document': field 'notice_shown' constraint: window: the lossy-decode notice over the open document"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-011",
+    "reasons": [
+      "action 'open_document': field 'lossy' constraint: no engine call returns RawDocument.lossy",
+      "action 'open_document': field 'notice_shown' constraint: window: the lossy-decode notice over the open document"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-012",
+    "reasons": [
+      "state 'autosave' is not bound",
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'wait': constraint: window: autosave after idle time, the dirty mark, save dialog and open block edit"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-012",
+    "reasons": [
+      "state 'settings' is not bound",
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'wait': constraint: window: autosave after idle time, the dirty mark, save dialog and open block edit"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-SAVE-012",
+    "reasons": [
+      "state 'autosave' is not bound",
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'wait': constraint: window: autosave after idle time, the dirty mark, save dialog and open block edit"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-SAVE-012",
+    "reasons": [
+      "state 'autosave' is not bound",
+      "action 'new_untitled': constraint: window: a new untitled tab",
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'wait': constraint: window: autosave after idle time, the dirty mark, save dialog and open block edit"
+    ]
+  },
+  {
+    "case": "N4",
+    "contract": "VR-SAVE-012",
+    "reasons": [
+      "state 'autosave' is not bound",
+      "action 'open_block_edit': constraint: window: HTML block editor",
+      "action 'wait': constraint: window: autosave after idle time, the dirty mark, save dialog and open block edit"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-013",
+    "reasons": [
+      "state 'write_held' is not bound",
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'start_save': constraint: window: Save pressed while the write is held; no call holds a write",
+      "action 'finish_save': constraint: window: the dirty mark and editor buffer after a held write; no call holds or counts writes"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-013",
+    "reasons": [
+      "state 'write_held' is not bound",
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'start_save': constraint: window: Save pressed while the write is held; no call holds a write",
+      "action 'finish_save': constraint: window: the dirty mark and editor buffer after a held write; no call holds or counts writes"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-014",
+    "reasons": [
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'close_tab': constraint: window: tab closed and the prompt shown"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-SAVE-014",
+    "reasons": [
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'quit': constraint: window: quit and the prompt shown"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-014",
+    "reasons": [
+      "action 'close_tab': constraint: window: tab closed and the prompt shown"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SAVE-014",
+    "reasons": [
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'quit': constraint: window: quit and the prompt shown",
+      "action 'relaunch': constraint: window: restored tabs, their text and dirty marks after a relaunch"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-015",
+    "reasons": [
+      "action 'new_untitled': constraint: window: a new untitled tab",
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'wait': constraint: window: autosave after idle time, the dirty mark, save dialog and open block edit",
+      "action 'relaunch': constraint: window: restored tabs, their text and dirty marks after a relaunch"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-015",
+    "reasons": [
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'quit': constraint: window: quit and the prompt shown",
+      "action 'relaunch': constraint: window: restored tabs, their text and dirty marks after a relaunch"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-016",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "action 'launch': constraint: no engine call starts the app; store.open does not report backup files, and nothing records a recent file as the page does on open",
+      "action 'relaunch': constraint: window: restored tabs, their text and dirty marks after a relaunch",
+      "action 'list_recents': constraint: no call records a recent file as the page does on open, so store.list_recent would not show the app's own behaviour"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-SAVE-016",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'database' is not bound",
+      "action 'launch': constraint: no engine call starts the app; store.open does not report backup files, and nothing records a recent file as the page does on open"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-016",
+    "reasons": [
+      "state 'app_data_root' is not bound",
+      "state 'database' is not bound",
+      "state 'migration_fails_partway' is not bound",
+      "action 'launch': constraint: no engine call starts the app; store.open does not report backup files, and nothing records a recent file as the page does on open",
+      "action 'inspect_database': constraint: no engine call reads the database schema or makes a migration fail"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SAVE-017",
+    "reasons": [
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'run_installer': constraint: window: the Windows installer run over the running app; no engine call installs"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SAVE-017",
+    "reasons": [
+      "state 'install_fails' is not bound",
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'run_installer': constraint: window: the Windows installer run over the running app; no engine call installs"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-SAVE-017",
+    "reasons": [
+      "state 'app_running' is not bound",
+      "action 'type_text': constraint: window: text typed into the editor buffer",
+      "action 'run_installer': constraint: window: the Windows installer run over the running app; no engine call installs"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SET-001",
+    "reasons": [
+      "state 'older_settings_document' is not bound",
+      "state 'settings_v2' is not bound",
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SET-001",
+    "reasons": [
+      "state 'older_settings_document' is not bound",
+      "state 'settings_v2_document' is not bound",
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SET-001",
+    "reasons": [
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SET-002",
+    "reasons": [
+      "state 'settings.json' is not bound",
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page",
+      "action 'settings_patch': constraint: the rightkit_settings_* bridge (revision check, window trust, key list) is not exposed; engine settings.set writes the older settings.json with no revision"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SET-002",
+    "reasons": [
+      "state 'lock' is not bound",
+      "state 'older_settings_document' is not bound",
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SET-003",
+    "reasons": [
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SET-004",
+    "reasons": [
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page",
+      "action 'settings_patch': constraint: the rightkit_settings_* bridge (revision check, window trust, key list) is not exposed; engine settings.set writes the older settings.json with no revision"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SET-004",
+    "reasons": [
+      "action 'settings_patch': constraint: the rightkit_settings_* bridge (revision check, window trust, key list) is not exposed; engine settings.set writes the older settings.json with no revision",
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SET-005",
+    "reasons": [
+      "action 'settings_patch': constraint: the rightkit_settings_* bridge (revision check, window trust, key list) is not exposed; engine settings.set writes the older settings.json with no revision"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-SET-005",
+    "reasons": [
+      "action 'settings_patch': constraint: the rightkit_settings_* bridge (revision check, window trust, key list) is not exposed; engine settings.set writes the older settings.json with no revision"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-SET-005",
+    "reasons": [
+      "action 'settings_patch': constraint: the rightkit_settings_* bridge (revision check, window trust, key list) is not exposed; engine settings.set writes the older settings.json with no revision"
+    ]
+  },
+  {
+    "case": "N4",
+    "contract": "VR-SET-005",
+    "reasons": [
+      "action 'settings_record_get': constraint: engine settings.get calls SettingsStore::get, not explorer_get, so the command's refusal of the settings key is not reached"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SET-005",
+    "reasons": [
+      "action 'settings_record_get': constraint: engine settings.get calls SettingsStore::get, not explorer_get, so the command's refusal of the settings key is not reached"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SET-005",
+    "reasons": [
+      "state 'older_settings_document' is not bound",
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page",
+      "action 'settings_patch': constraint: the rightkit_settings_* bridge (revision check, window trust, key list) is not exposed; engine settings.set writes the older settings.json with no revision"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SET-006",
+    "reasons": [
+      "action 'settings_patch': constraint: the rightkit_settings_* bridge (revision check, window trust, key list) is not exposed; engine settings.set writes the older settings.json with no revision",
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SET-006",
+    "reasons": [
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SET-006",
+    "reasons": [
+      "state 'older_settings_document' is not bound",
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SET-007",
+    "reasons": [
+      "action 'open_settings': constraint: window: the Settings sections, text and links"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SET-007",
+    "reasons": [
+      "action 'open_settings': constraint: window: the Settings sections, text and links"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-001",
+    "reasons": [
+      "action 'os_open': constraint: window: the running app's launch queue, second launch, open event or drop, and the tabs, windows and message that result"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SHELL-001",
+    "reasons": [
+      "action 'os_open': constraint: window: the running app's launch queue, second launch, open event or drop, and the tabs, windows and message that result"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-002",
+    "reasons": [
+      "action 'os_open': constraint: window: the running app's launch queue, second launch, open event or drop, and the tabs, windows and message that result"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-002",
+    "reasons": [
+      "action 'os_open': constraint: window: the running app's launch queue, second launch, open event or drop, and the tabs, windows and message that result"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-SHELL-002",
+    "reasons": [
+      "action 'os_open': constraint: window: the running app's launch queue, second launch, open event or drop, and the tabs, windows and message that result"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SHELL-002",
+    "reasons": [
+      "action 'os_open': constraint: window: the running app's launch queue, second launch, open event or drop, and the tabs, windows and message that result"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-003",
+    "reasons": [
+      "action 'os_open': constraint: window: the running app's launch queue, second launch, open event or drop, and the tabs, windows and message that result"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-003",
+    "reasons": [
+      "action 'os_open': constraint: window: the running app's launch queue, second launch, open event or drop, and the tabs, windows and message that result"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-SHELL-003",
+    "reasons": [
+      "action 'os_open': constraint: window: the running app's launch queue, second launch, open event or drop, and the tabs, windows and message that result"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-005",
+    "reasons": [
+      "action 'associations': constraint: window: Settings file associations; the engine has no status, set or open-default-apps call (types.spec is only the declaration)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-005",
+    "reasons": [
+      "action 'registered_types': constraint: the OS registration of an installed app is not readable by any engine, cli or http call"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-006",
+    "reasons": [
+      "state 'os' is not bound",
+      "action 'associations': constraint: window: Settings file associations; the engine has no status, set or open-default-apps call (types.spec is only the declaration)"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-006",
+    "reasons": [
+      "state 'os' is not bound",
+      "action 'associations': constraint: window: Settings file associations; the engine has no status, set or open-default-apps call (types.spec is only the declaration)"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-SHELL-006",
+    "reasons": [
+      "state 'os' is not bound",
+      "action 'associations': constraint: window: Settings file associations; the engine has no status, set or open-default-apps call (types.spec is only the declaration)"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-007",
+    "reasons": [
+      "state 'os' is not bound",
+      "action 'press_key': constraint: window: keyboard focus, reload and which view DevTools opens on"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-007",
+    "reasons": [
+      "state 'os' is not bound",
+      "action 'press_key': constraint: window: keyboard focus, reload and which view DevTools opens on"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-SHELL-007",
+    "reasons": [
+      "state 'os' is not bound",
+      "action 'press_key': constraint: window: keyboard focus, reload and which view DevTools opens on"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SHELL-007",
+    "reasons": [
+      "state 'os' is not bound",
+      "action 'press_key': constraint: window: keyboard focus, reload and which view DevTools opens on"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-009",
+    "reasons": [
+      "action 'find': constraint: window: the find bar's matches, scopes and skipped tabs"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-009",
+    "reasons": [
+      "action 'find': constraint: window: the find bar's matches, scopes and skipped tabs"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-SHELL-009",
+    "reasons": [
+      "action 'find': constraint: window: the find bar's matches, scopes and skipped tabs"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-011",
+    "reasons": [
+      "action 'press_key': constraint: window: keyboard focus, reload and which view DevTools opens on"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-011",
+    "reasons": [
+      "action 'press_key': constraint: window: keyboard focus, reload and which view DevTools opens on"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SHELL-012",
+    "reasons": [
+      "state 'os' is not bound",
+      "action 'launch_app': constraint: window: the launched app's startup message, exit, look, accent, minimum size and chrome font"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-SHELL-012",
+    "reasons": [
+      "state 'os' is not bound",
+      "action 'launch_app': constraint: window: the launched app's startup message, exit, look, accent, minimum size and chrome font"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-013",
+    "reasons": [
+      "state 'viewright.db' is not bound",
+      "action 'launch_app': constraint: window: the launched app's startup message, exit, look, accent, minimum size and chrome font"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-013",
+    "reasons": [
+      "state 'app_root' is not bound",
+      "action 'launch_app': constraint: window: the launched app's startup message, exit, look, accent, minimum size and chrome font"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-014",
+    "reasons": [
+      "state 'data' is not bound",
+      "state 'os_appearance' is not bound",
+      "action 'launch_app': constraint: window: the launched app's startup message, exit, look, accent, minimum size and chrome font"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-SHELL-014",
+    "reasons": [
+      "state 'data' is not bound",
+      "state 'os_appearance' is not bound",
+      "action 'launch_app': constraint: window: the launched app's startup message, exit, look, accent, minimum size and chrome font"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-SHELL-014",
+    "reasons": [
+      "state 'saved_fontFamily' is not bound",
+      "action 'launch_app': constraint: window: the launched app's startup message, exit, look, accent, minimum size and chrome font"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-015",
+    "reasons": [
+      "state 'data' is not bound",
+      "action 'launch_app': constraint: window: the launched app's startup message, exit, look, accent, minimum size and chrome font"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-018",
+    "reasons": [
+      "action 'paste_open': constraint: window: clipboard routing into tabs and text fields"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-SHELL-018",
+    "reasons": [
+      "action 'paste_open': constraint: window: clipboard routing into tabs and text fields"
+    ]
+  },
+  {
+    "case": "P3",
+    "contract": "VR-SHELL-018",
+    "reasons": [
+      "action 'paste_open': constraint: window: clipboard routing into tabs and text fields"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-018",
+    "reasons": [
+      "action 'paste_open': constraint: window: clipboard routing into tabs and text fields"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-SHELL-020",
+    "reasons": [
+      "state 'autoSave' is not bound",
+      "state 'unsaved_edit' is not bound",
+      "action 'run_setup': constraint: window: the installer run over the running app and the documents restored"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-020",
+    "reasons": [
+      "state 'autoSave' is not bound",
+      "state 'unsaved_edit' is not bound",
+      "action 'run_setup': constraint: window: the installer run over the running app and the documents restored"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-SHELL-021",
+    "reasons": [
+      "constraint: engine image.edit skips the grant check edit_image_external applies (require_existing_file) and would start an editor; the command itself is not exposed"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-TEXT-001",
+    "reasons": [
+      "action 'find': constraint: window: find in the source editor (renderer code); search.scan_file is the folder search, not this"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-TEXT-001",
+    "reasons": [
+      "action 'find': constraint: window: find in the source editor (renderer code); search.scan_file is the folder search, not this"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-TEXT-001",
+    "reasons": [
+      "action 'find': constraint: window: find in the source editor (renderer code); search.scan_file is the folder search, not this"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-TEXT-001",
+    "reasons": [
+      "action 'find': constraint: window: find in the source editor (renderer code); search.scan_file is the folder search, not this"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-TEXT-002",
+    "reasons": [
+      "action 'find': constraint: window: find in the source editor (renderer code); search.scan_file is the folder search, not this"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-TEXT-002",
+    "reasons": [
+      "action 'find': constraint: window: find in the source editor (renderer code); search.scan_file is the folder search, not this"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-TEXT-002",
+    "reasons": [
+      "action 'find': constraint: window: find in the source editor (renderer code); search.scan_file is the folder search, not this"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-TEXT-003",
+    "reasons": [
+      "action 'replace_all': constraint: window: replace all in the source editor",
+      "action 'press_save': constraint: window: Save pressed on the editor buffer"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-TEXT-003",
+    "reasons": [
+      "action 'replace_one': constraint: window: replace in the source editor",
+      "action 'press_save': constraint: window: Save pressed on the editor buffer"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-TEXT-003",
+    "reasons": [
+      "action 'replace_all': constraint: window: replace all in the source editor"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-TEXT-004",
+    "reasons": [
+      "action 'open_document': field 'highlighted' constraint: window: syntax colours in the source editor"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-TEXT-004",
+    "reasons": [
+      "action 'open_document': field 'highlighted' constraint: window: syntax colours in the source editor"
+    ]
+  },
+  {
+    "case": "P3",
+    "contract": "VR-TEXT-004",
+    "reasons": [
+      "action 'open_document': field 'highlighted' constraint: window: syntax colours in the source editor"
+    ]
+  },
+  {
+    "case": "P4",
+    "contract": "VR-TEXT-004",
+    "reasons": [
+      "action 'open_document': field 'highlighted' constraint: window: syntax colours in the source editor"
+    ]
+  },
+  {
+    "case": "P5",
+    "contract": "VR-TEXT-004",
+    "reasons": [
+      "action 'open_document': field 'highlighted' constraint: window: syntax colours in the source editor"
+    ]
+  },
+  {
+    "case": "P6",
+    "contract": "VR-TEXT-004",
+    "reasons": [
+      "action 'open_document': field 'highlighted' constraint: window: syntax colours in the source editor"
+    ]
+  },
+  {
+    "case": "P7",
+    "contract": "VR-TEXT-004",
+    "reasons": [
+      "action 'open_document': field 'highlighted' constraint: window: syntax colours in the source editor"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-TEXT-004",
+    "reasons": [
+      "action 'open_document': field 'highlighted' constraint: window: syntax colours in the source editor"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-TEXT-005",
+    "reasons": [
+      "action 'show_structured_view': constraint: window: CSV table or JSON tree view"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-TEXT-005",
+    "reasons": [
+      "action 'show_structured_view': constraint: window: CSV table or JSON tree view"
+    ]
+  },
+  {
+    "case": "P3",
+    "contract": "VR-TEXT-005",
+    "reasons": [
+      "action 'append_on_disk': constraint: no engine or cli call appends to a file as another program would",
+      "action 'wait': constraint: window: the log view following new lines"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-TEXT-006",
+    "reasons": [
+      "action 'format_source': constraint: window: Format action in the source editor"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-TEXT-006",
+    "reasons": [
+      "action 'format_source': constraint: window: Format action in the source editor"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-TEXT-007",
+    "reasons": [
+      "action 'lint': constraint: window: diagnostics shown in the source editor"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-TEXT-007",
+    "reasons": [
+      "action 'lint': constraint: window: diagnostics shown in the source editor"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-TEXT-007",
+    "reasons": [
+      "action 'lint': constraint: window: diagnostics shown in the source editor"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-TEXT-008",
+    "reasons": [
+      "state 'clipboard' is not bound",
+      "action 'paste_clipboard_image': constraint: window: paste into the source editor"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-UPDATE-001",
+    "reasons": [
+      "state 'feed_version' is not bound",
+      "state 'installed_version' is not bound",
+      "action 'check_updates': constraint: the update host (update_host.rs, rightkit_update_*) is not exposed and no feed can be substituted"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-UPDATE-001",
+    "reasons": [
+      "action 'check_updates': constraint: the update host (update_host.rs, rightkit_update_*) is not exposed and no feed can be substituted"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-UPDATE-001",
+    "reasons": [
+      "state 'feed_version' is not bound",
+      "state 'installed_version' is not bound",
+      "action 'check_updates': constraint: the update host (update_host.rs, rightkit_update_*) is not exposed and no feed can be substituted"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-UPDATE-001",
+    "reasons": [
+      "state 'feed_version' is not bound",
+      "state 'installed_version' is not bound",
+      "action 'check_updates': constraint: the update host (update_host.rs, rightkit_update_*) is not exposed and no feed can be substituted"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-UPDATE-001",
+    "reasons": [
+      "state 'network' is not bound",
+      "action 'check_updates': constraint: the update host (update_host.rs, rightkit_update_*) is not exposed and no feed can be substituted"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-UPDATE-002",
+    "reasons": [
+      "state 'feed_version' is not bound",
+      "state 'signature' is not bound",
+      "action 'check_updates': constraint: the update host (update_host.rs, rightkit_update_*) is not exposed and no feed can be substituted",
+      "action 'install_update': constraint: the update host is not exposed; installing needs the installed app"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-UPDATE-002",
+    "reasons": [
+      "state 'feed_version' is not bound",
+      "state 'signature' is not bound",
+      "action 'check_updates': constraint: the update host (update_host.rs, rightkit_update_*) is not exposed and no feed can be substituted",
+      "action 'install_update': constraint: the update host is not exposed; installing needs the installed app"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-UPDATE-003",
+    "reasons": [
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-UPDATE-003",
+    "reasons": [
+      "state 'autoCheckUpdates' is not bound",
+      "state 'feed_version' is not bound",
+      "state 'trigger' is not bound",
+      "action 'check_updates': constraint: the update host (update_host.rs, rightkit_update_*) is not exposed and no feed can be substituted"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-UPDATE-003",
+    "reasons": [
+      "state 'autoCheckUpdates' is not bound",
+      "state 'observed_for' is not bound",
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-UPDATE-004",
+    "reasons": [
+      "state 'credential_items' is not bound",
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page",
+      "action 'stored_credentials': constraint: no call reads the OS credential store, and removal runs only in the launched app's update registration"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-UPDATE-004",
+    "reasons": [
+      "action 'start_app': constraint: window: app startup; the settings bridge over settings-v2.json (viewright_lib settings_host) is not exposed, engine settings.* reach only the older settings.json store, and defaults live in the page"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-UPDATE-005",
+    "reasons": [
+      "action 'manual_download': constraint: window: the About button and the URL it opens in the browser"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-UPDATE-006",
+    "reasons": [
+      "state 'feed_version' is not bound",
+      "state 'installer' is not bound",
+      "action 'check_updates': constraint: the update host (update_host.rs, rightkit_update_*) is not exposed and no feed can be substituted",
+      "action 'install_update': constraint: the update host is not exposed; installing needs the installed app"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-WEB-002",
+    "reasons": [
+      "constraint: the upstream answer cannot be stubbed"
+    ]
+  },
+  {
+    "case": "P2",
+    "contract": "VR-WEB-002",
+    "reasons": [
+      "constraint: the upstream answer cannot be stubbed"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-WEB-002",
+    "reasons": [
+      "constraint: the upstream answer cannot be stubbed"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-WEB-002",
+    "reasons": [
+      "constraint: the upstream answer cannot be stubbed"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-WEB-003",
+    "reasons": [
+      "constraint: a binding cannot repeat a request, and the rate counter needs a KV namespace object"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-WEB-003",
+    "reasons": [
+      "constraint: a binding cannot repeat a request, and the rate counter needs a KV namespace object"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-WEB-005",
+    "reasons": [
+      "action 'join_waitlist': constraint: the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-WEB-005",
+    "reasons": [
+      "action 'join_waitlist': constraint: the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"
+    ]
+  },
+  {
+    "case": "N2",
+    "contract": "VR-WEB-005",
+    "reasons": [
+      "action 'join_waitlist': constraint: the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"
+    ]
+  },
+  {
+    "case": "N3",
+    "contract": "VR-WEB-005",
+    "reasons": [
+      "action 'join_waitlist': constraint: the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-WEB-005",
+    "reasons": [
+      "action 'join_waitlist': constraint: the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"
+    ]
+  },
+  {
+    "case": "B2",
+    "contract": "VR-WEB-005",
+    "reasons": [
+      "action 'join_waitlist': constraint: the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"
+    ]
+  },
+  {
+    "case": "B1",
+    "contract": "VR-WEB-006",
+    "reasons": [
+      "action 'join_waitlist': constraint: the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-WEB-006",
+    "reasons": [
+      "state 'RESEND_API_KEY': constraint: the waitlist handler needs KV namespaces and a mail stub that JSON bindings cannot provide",
+      "action 'join_waitlist': constraint: the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"
+    ]
+  },
+  {
+    "case": "N1",
+    "contract": "VR-WEB-006",
+    "reasons": [
+      "state 'RESEND_API_KEY': constraint: the waitlist handler needs KV namespaces and a mail stub that JSON bindings cannot provide",
+      "action 'join_waitlist': constraint: the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"
+    ]
+  },
+  {
+    "case": "P1",
+    "contract": "VR-WEB-011",
+    "reasons": [
+      "state 'stored_addresses': constraint: no way to seed or read the waitlist KV namespace",
+      "action 'join_waitlist': constraint: the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"
+    ]
+  }
+]

@@ -1,0 +1,34 @@
+{
+ "env": {},
+ "harness_exit": [],
+ "state": {
+  "app": {"values": ["fresh data, gate showing"], "calls": []},
+  "installed_and_launched_once": {"constraint": "window: needs an installed and once-launched app"},
+  "case_folder": {"constraint": "window: the registry entry is written by the installer and app launch, not into the case folder"}
+ },
+ "actions": {
+  "cli": {
+   "calls": [{"as": "c", "via": "cli", "argv": {"$input": "args"}, "cwd": {"$dir": true}}],
+   "observe": {
+    "exit_code": {"call": "c", "pointer": "/exit"},
+    "stdout": {"call": "c", "pointer": "/stdout"},
+    "app": {"call": "c", "pointer": "/json/app"},
+    "bundle_id": {"call": "c", "pointer": "/json/bundle_id"},
+    "tools": {"constraint": "no transform projects the name field across the contract's tools array; a text match on stdout would pass or fail on descriptions"},
+    "path": {"call": "c", "pointer": "/json/path"},
+    "format": {"call": "c", "pointer": "/json/format"},
+    "size": {"call": "c", "pointer": "/json/size"},
+    "modified": {"call": "c", "pointer": "/json/modified"},
+    "code": {"call": "c", "pointer": "/json/error/code"},
+    "accepted": {"call": "c", "pointer": "/json/accepted"},
+    "app_started": {"constraint": "window: whether the call launched the app"},
+    "running_instances": {"constraint": "window: app processes after the call"},
+    "tabs": {"constraint": "window: the tabs open in the app"}
+   }
+  },
+  "installed_path": {"constraint": "needs the installer or Homebrew cask to run; no call installs or uninstalls"}
+ },
+ "cases": {
+  "VR-CLI-006/P1": {"constraint": "window: needs the app running"}
+ }
+}

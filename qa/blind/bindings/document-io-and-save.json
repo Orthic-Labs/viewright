@@ -1,0 +1,82 @@
+{
+ "harness_codes": ["request"],
+ "harness_exit": [],
+ "actions": {
+  "open_document": {
+   "calls": [
+    {"as": "db", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "blind.db"}}},
+    {"as": "listing", "via": "engine", "call": "explorer.list", "args": {"path": {"$dir": true}}},
+    {"as": "grant", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "path"}}},
+    {"as": "read", "via": "engine", "call": "document.read_digest", "args": {"path": {"$call": "grant", "pointer": ""}}}
+   ],
+   "observe": {
+    "source_sha256": {"call": "read", "pointer": ""},
+    "format": {"call": "listing", "pointer": "/entries/0/kind"},
+    "content": {"constraint": "no engine call returns the document text: read_document is reachable only through document.read_digest, which answers the digest"},
+    "encoding": {"constraint": "no engine call returns RawDocument.encoding"},
+    "lossy": {"constraint": "no engine call returns RawDocument.lossy"},
+    "notice_shown": {"constraint": "window: the lossy-decode notice over the open document"}
+   }
+  },
+  "save_binary": {
+   "calls": [
+    {"as": "save", "via": "engine", "call": "document.save_json", "args": {"body": {"path": {"$input": "path"}, "contentBase64": {"$input": "base64"}, "expectedSourceSha256": {"$input": "expected_sha256", "optional": true}}}}
+   ],
+   "observe": {"source_sha256": {"call": "save", "pointer": "/source_sha256"}}
+  },
+  "change_on_disk": {
+   "calls": [
+    {"as": "grant", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "path"}}},
+    {"as": "write", "via": "engine", "call": "document.write", "args": {"path": {"$call": "grant", "pointer": ""}, "raw": {"$input": "text"}}}
+   ],
+   "observe": {}
+  },
+  "read_bytes": {
+   "calls": [],
+   "observe": {"base64": {"file": {"$input": "path"}, "transform": ["base64_encode"]}}
+  },
+  "run_cli": {
+   "calls": [
+    {"as": "cli", "via": "cli", "argv": [
+     {"$input": "args", "transform": [{"pointer": "/0"}]},
+     {"$input": "args", "transform": [{"pointer": "/1"}], "optional": true}
+    ]}
+   ],
+   "observe": {"exit_code": {"call": "cli", "pointer": "/exit"}, "stdout": {"call": "cli", "pointer": "/stdout"}}
+  },
+  "save_text": {"constraint": "no engine call runs write_document (text, encoding, expected_source_sha256); document.write and document.save_json take bytes only"},
+  "save_generated_text": {"constraint": "no engine text-save call (write_document), and a binding cannot build a fill of a given length"},
+  "save_generated_binary": {"constraint": "a binding cannot build a payload of a given length, and no engine call takes a fill and a byte count"},
+  "save_text_and_kill": {"constraint": "no engine text-save call and no way to kill the process during a write"},
+  "file_size": {"constraint": "no call or transform answers a file's size in bytes"},
+  "list_folder": {"constraint": "explorer.list leaves out dot files, where a temporary file could be, so it cannot show that none was left"},
+  "delete_on_disk": {"constraint": "no engine or cli call deletes a file as another program would"},
+  "rename_on_disk": {"constraint": "no engine or cli call renames a file as another program would"},
+  "set_read_only": {"constraint": "no engine or cli call sets a file read-only"},
+  "type_text": {"constraint": "window: text typed into the editor buffer"},
+  "press_save": {"constraint": "window: Save pressed, then the dialog offered and the dirty mark"},
+  "start_save": {"constraint": "window: Save pressed while the write is held; no call holds a write"},
+  "finish_save": {"constraint": "window: the dirty mark and editor buffer after a held write; no call holds or counts writes"},
+  "dismiss_dialog": {"constraint": "window: the conflict dialog closed"},
+  "wait": {"constraint": "window: autosave after idle time, the dirty mark, save dialog and open block edit"},
+  "new_untitled": {"constraint": "window: a new untitled tab"},
+  "open_block_edit": {"constraint": "window: HTML block editor"},
+  "follow_link": {"constraint": "window: link followed in the preview and the prompt shown"},
+  "edit_source": {"constraint": "window: Edit source chosen and the prompt shown"},
+  "close_tab": {"constraint": "window: tab closed and the prompt shown"},
+  "quit": {"constraint": "window: quit and the prompt shown"},
+  "relaunch": {"constraint": "window: restored tabs, their text and dirty marks after a relaunch"},
+  "relaunch_unless_prompted": {"constraint": "window: quit prompt or restored edit after a relaunch"},
+  "clear_webview_profile": {"constraint": "window: drafts live in the web view profile, which the engine never creates"},
+  "launch": {"constraint": "no engine call starts the app; store.open does not report backup files, and nothing records a recent file as the page does on open"},
+  "inspect_database": {"constraint": "no engine call reads the database schema or makes a migration fail"},
+  "list_recents": {"constraint": "no call records a recent file as the page does on open, so store.list_recent would not show the app's own behaviour"},
+  "run_installer": {"constraint": "window: the Windows installer run over the running app; no engine call installs"},
+  "prepare_setup": {"constraint": "window: the running app snapshots its dirty documents; no engine or cli call prepares setup"},
+  "read_without_grant": {"constraint": "no engine call loads a setup recovery snapshot, so the forged-snapshot state cannot be set up"},
+  "add_pdf_annotation": {"constraint": "window: annotation made in the PDF editor"}
+ },
+ "cases": {
+  "VR-SAVE-010/P2": {"constraint": "explorer.list leaves out dot files and no other readable call answers a file's format"}
+ }
+}

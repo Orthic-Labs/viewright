@@ -1,0 +1,52 @@
+{
+ "harness_codes": ["request"],
+ "actions": {
+  "open_document": {
+   "calls": [
+    {"as": "db", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "blind.db"}}},
+    {"as": "listing", "via": "engine", "call": "explorer.list", "args": {"path": {"$dir": true}}},
+    {"as": "grant", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "path"}}},
+    {"as": "read", "via": "engine", "call": "document.read_digest", "args": {"path": {"$call": "grant", "pointer": ""}}}
+   ],
+   "observe": {
+    "format": {"call": "listing", "pointer": "/entries/0/kind"},
+    "width": {"constraint": "only image.decode answers a size; it refuses files that are not pictures, and a binding has no conditional call, so adding it would refuse every text open"},
+    "height": {"constraint": "only image.decode answers a size; it refuses files that are not pictures, and a binding has no conditional call, so adding it would refuse every text open"},
+    "highlighted": {"constraint": "window: syntax colours in the source editor"}
+   }
+  },
+  "show_camera_details": {
+   "calls": [
+    {"as": "exif", "via": "engine", "call": "image.camera", "args": {"path": {"$input": "path"}}}
+   ],
+   "observe": {
+    "camera": {"call": "exif", "pointer": "/camera/model"},
+    "latitude": {"call": "exif", "pointer": "/place"}
+   }
+  },
+  "find": {"constraint": "window: find in the source editor (renderer code); search.scan_file is the folder search, not this"},
+  "replace_one": {"constraint": "window: replace in the source editor"},
+  "replace_all": {"constraint": "window: replace all in the source editor"},
+  "press_save": {"constraint": "window: Save pressed on the editor buffer"},
+  "format_source": {"constraint": "window: Format action in the source editor"},
+  "lint": {"constraint": "window: diagnostics shown in the source editor"},
+  "paste_clipboard_image": {"constraint": "window: paste into the source editor"},
+  "show_structured_view": {"constraint": "window: CSV table or JSON tree view"},
+  "append_on_disk": {"constraint": "no engine or cli call appends to a file as another program would"},
+  "wait": {"constraint": "window: the log view following new lines"},
+  "list_sibling_images": {"constraint": "no engine call runs list_sibling_images"},
+  "edit_image": {"constraint": "window: image editor operations and the size it shows"},
+  "export_image": {"constraint": "window: the image editor's export"},
+  "print_image": {"constraint": "window: print at actual size"},
+  "edit_external": {"constraint": "image.edit skips the grant check of the edit_image_external command, answers no 'launched' field, and starts a real editor on the desktop"},
+  "tab_through_controls": {"constraint": "window: keyboard focus ring on image viewer controls"},
+  "repeat_edit": {"constraint": "window: image editor undo depth"},
+  "drag_crop": {"constraint": "window: crop handle drag and commits per frame"}
+ },
+ "cases": {
+  "VR-IMAGE-004/P1": {"constraint": "missing sample file: big.png, a valid 6000 x 4000 PNG (only described); also window: the size shown after a turn"},
+  "VR-IMAGE-004/P2": {"constraint": "missing sample file: a.png, 1200 px wide tagged 300 dpi (only described); also window: printed size"},
+  "VR-IMAGE-005/P1": {"constraint": "missing sample file: a.jpg with Exif model TestCam and GPS 10.5 N 20.25 E (only described)"},
+  "VR-IMAGE-007/P1": {"constraint": "missing sample file: a.avif, a valid AVIF image (only described)"}
+ }
+}

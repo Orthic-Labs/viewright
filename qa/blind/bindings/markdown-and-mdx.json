@@ -1,0 +1,69 @@
+{
+  "harness_codes": ["request"],
+  "state": {
+    "open": {"calls": [], "values": [["d/note.md"], ["n/a.md"]]},
+    "symlink": {"constraint": "no binding call creates a symbolic link (engine has none; 'write' only writes file content)"}
+  },
+  "actions": {
+    "save_asset": {
+      "calls": [
+        {"as": "g", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "document"}}},
+        {"as": "s", "via": "engine", "call": "markdown.save_asset", "args": {"request": {
+          "documentPath": {"$input": "document"},
+          "payloadBase64": {"$input": "payload"},
+          "hintName": {"$input": "hint"},
+          "mimeKind": {"$input": "mime"},
+          "assetsFolder": {"$input": "folder", "optional": true}
+        }}}
+      ],
+      "observe": {
+        "relativePath": {"call": "s", "pointer": "/relativePath"},
+        "reusedExisting": {"call": "s", "pointer": "/reusedExisting"},
+        "byteLength": {"call": "s", "pointer": "/byteLength"},
+        "rollbackToken": {"call": "s", "pointer": "/rollbackToken"}
+      }
+    },
+    "rollback_asset": {
+      "calls": [
+        {"as": "u", "via": "engine", "call": "markdown.undo_asset", "args": {"token": {"$input": "token"}}}
+      ],
+      "observe": {"removed": {"call": "u", "pointer": ""}}
+    },
+    "overwrite_file": {
+      "calls": [
+        {"as": "g", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "file"}}},
+        {"as": "w", "via": "engine", "call": "document.write", "args": {"path": {"$input": "file"}, "raw": {"$input": "text"}}}
+      ],
+      "observe": {}
+    },
+    "index_folder": {
+      "calls": [
+        {"as": "i", "via": "engine", "call": "markdown.index", "args": {"path": {"$input": "document"}, "recursive": {"$input": "recursive"}, "consent": {"$input": "consent"}}}
+      ],
+      "observe": {
+        "paths": {"call": "i", "pointer": "/files"},
+        "truncated": {"call": "i", "pointer": "/truncated"},
+        "titles": {"constraint": "markdown.index returns a list of file objects; no transform maps each entry to its title"}
+      }
+    },
+    "commit_asset": {"constraint": "no engine call commits a staged asset (markdown_resources::commit_markdown_asset)"},
+    "restart_app": {"constraint": "no binding call kills and restarts the engine process within a case"},
+    "inspect_resources": {"constraint": "markdown.inspect takes requests [{rawUrl, needText}]; the input 'urls' is a list of strings and no reference maps or indexes an input"},
+    "allow_image_origin": {"constraint": "no engine call allows or withdraws an origin by itself; remote.fetch allows and fetches together with a fixed session"},
+    "fetch_image": {"constraint": "engine remote.fetch always allows the origin first and fixes the session, so neither can be the case's; the cases also need a server at img.example.com"},
+    "open_markdown": {"constraint": "window: the rendered Markdown or MDX view (text, elements, images, frame sandbox, errors, network requests, folder scans, menu, print dialog)"},
+    "edit_markdown": {"constraint": "window: typing, undo and redo, table commands in the live or source view, cursor position and the saved file after them"},
+    "find": {"constraint": "window: the Find bar's match count in a Markdown view"},
+    "export_html": {"constraint": "window: the rendered document's HTML export and the file it writes"}
+  },
+  "cases": {
+    "VR-MD-040/N1": {"constraint": "the document must not be granted; state.open is a list no reference can iterate, so the action itself grants 'document'"},
+    "VR-MD-041/B1": {"constraint": "payload is a file whose bytes are the image; no reference or transform sends a file's bytes as base64 to markdown.save_asset"},
+    "VR-MD-041/B2": {"constraint": "payload is a file whose bytes are the image; no reference or transform sends a file's bytes as base64 to markdown.save_asset"},
+    "VR-MD-050/P1": {"constraint": "expects paths to contain a name; markdown.index returns file objects and no transform maps them to their relativePath"},
+    "VR-MD-050/N1": {"constraint": "engine markdown.index calls index_markdown_folder, not index_consented_markdown_folder: no consent gate is reached"},
+    "VR-MD-050/N2": {"constraint": "engine markdown.index calls index_markdown_folder, not index_consented_markdown_folder: no grant gate is reached"},
+    "VR-MD-051/P1": {"constraint": "expects paths to contain a name; markdown.index returns file objects and no transform maps them to their relativePath"},
+    "VR-MD-051/B1": {"constraint": "expects paths to contain and not contain names; markdown.index returns file objects and no transform maps them to their relativePath"}
+  }
+}

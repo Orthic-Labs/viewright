@@ -1,0 +1,154 @@
+{
+ "env": {},
+ "harness_codes": ["request"],
+ "state": {
+  "granted": {
+   "values": [
+    ["\\\\vr-nohost\\share\\docs\\sub\\a.md"],
+    ["\\\\vr-nohost\\share\\docs\\a.md"],
+    ["\\\\vr-nohost\\share\\a.md"]
+   ],
+   "calls": [{"as": "g", "via": "engine", "call": "path.grant_by_text", "args": {"path": "\\\\vr-nohost\\share\\docs\\sub\\a.md"}}]
+  },
+  "pinned_folders": {
+   "values": [["\\\\vr-nohost\\share\\team"]],
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "p", "via": "engine", "call": "store.pin_folder", "args": {"path": "\\\\vr-nohost\\share\\team"}}
+   ]
+  },
+  "links": {"constraint": "no call and no given form makes a symlink or junction in the case folder"},
+  "generate": {"constraint": "missing sample files: thousands of numbered files that given only describes"}
+ },
+ "actions": {
+  "grant_open": {
+   "calls": [{"as": "g", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "file"}, "via": {"$input": "via"}}}],
+   "observe": {"granted_path": {"call": "g", "pointer": ""}}
+  },
+  "read_document": {
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "r", "via": "engine", "call": "document.read_digest", "args": {"path": {"$input": "path"}}}
+   ],
+   "observe": {"content": {"constraint": "no engine call returns the decoded text: document.read_digest answers only the SHA-256"}}
+  },
+  "write_document": {
+   "calls": [{"as": "w", "via": "engine", "call": "document.write", "args": {"path": {"$input": "path"}, "raw": {"$input": "content"}}}],
+   "observe": {}
+  },
+  "save_as": {"constraint": "window: the native save dialog picks the target; no engine call grants a save target"},
+  "regrant_saved_target": {
+   "calls": [{"as": "g", "via": "engine", "call": "path.regrant_saved", "args": {"path": {"$input": "path"}}}],
+   "observe": {"granted_path": {"call": "g", "pointer": ""}}
+  },
+  "exchange_recent_token": {"constraint": "no engine call exchanges a recent-file token (grant_known_file_token is not exposed)"},
+  "issue_recent_tokens": {"constraint": "no engine call issues recent-file tokens: store.list_recent answers raw paths and load_session is not exposed"},
+  "list_folder": {
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "l", "via": "engine", "call": "explorer.list", "args": {"path": {"$input": "dir"}, "keep": {"$input": "keep", "optional": true}}}
+   ],
+   "observe": {
+    "names": {"constraint": "no transform projects the name field across the entries array"},
+    "kinds": {"constraint": "no transform builds name:kind pairs from the entries array"},
+    "truncated": {"call": "l", "pointer": "/truncated"},
+    "count": {"call": "l", "pointer": "/entries", "transform": ["count"]},
+    "first_path": {"constraint": "no transform picks the first file entry (folders come first)"}
+   }
+  },
+  "open_from_sidebar": {
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "x", "via": "engine", "call": "explorer.open", "args": {"path": {"$input": "path"}}}
+   ],
+   "observe": {"granted_path": {"call": "x", "pointer": ""}}
+  },
+  "reveal": {
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "v", "via": "engine", "call": "explorer.reveal", "args": {"path": {"$input": "path"}}}
+   ],
+   "observe": {}
+  },
+  "watch_folder": {
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "w", "via": "engine", "call": "explorer.watch", "args": {"path": {"$input": "dir"}}}
+   ],
+   "observe": {}
+  },
+  "locations": {"constraint": "no engine call for explorer_locations"},
+  "folder_search": {
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "s", "via": "engine", "call": "search.run", "args": {"request": {"root": {"$input": "root"}, "query": {"$input": "query"}, "matchCase": {"$input": "match_case", "optional": true}, "wholeWord": {"$input": "whole_word", "optional": true}, "pattern": {"$input": "pattern", "optional": true}}}}
+   ],
+   "observe": {
+    "files": {"constraint": "no transform projects the path field across the hits array"},
+    "matches": {"call": "s", "pointer": "/hits/0/matches", "transform": ["count"]},
+    "lines": {"constraint": "no transform projects the line field across the matches array"},
+    "longest_line_text": {"call": "s", "pointer": "/hits/0/matches/0/text", "transform": ["count"]},
+    "end": {"call": "s", "pointer": "/end"}
+   }
+  },
+  "open_stream": {"constraint": "no engine call mints a stream token or URL"},
+  "fetch_stream": {"constraint": "no engine call serves a stream URL"},
+  "close_tab": {"constraint": "no engine call revokes a path (revoke_path is not exposed)"},
+  "change_outside": {"constraint": "no call writes, renames or deletes a file in the case folder mid-case, and file watching (watch_files) is not exposed"},
+  "edit_unsaved": {"constraint": "window: unsaved text in an open tab"},
+  "launch_app": {"constraint": "window: the app must be launched; the engine does not run startup, the data root or the earlier-data import, and reports no message or data folder"},
+  "record_open": {
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "r", "via": "engine", "call": "store.record_recent", "args": {"path": {"$input": "path"}, "count": {"$input": "count", "optional": true}}}
+   ],
+   "observe": {}
+  },
+  "list_recent": {
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "n", "via": "engine", "call": "library.recent_limit", "args": {"limit": {"$input": "limit"}}},
+    {"as": "l", "via": "engine", "call": "store.list_recent", "args": {"limit": {"$call": "n", "pointer": ""}}}
+   ],
+   "observe": {
+    "count": {"call": "l", "pointer": "", "transform": ["count"]},
+    "paths": {"constraint": "no transform projects the path field across the rows"}
+   }
+  },
+  "toggle_pin": {
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "p", "via": "engine", "call": "library.pin_folder", "args": {"path": {"$input": "path"}, "kind": {"$input": "kind"}}}
+   ],
+   "observe": {"pinned": {"call": "p", "pointer": ""}}
+  },
+  "list_pins": {
+   "calls": [
+    {"as": "o", "via": "engine", "call": "store.open", "args": {"path": {"$profile": "viewright.db"}}},
+    {"as": "l", "via": "engine", "call": "library.pins", "args": {}}
+   ],
+   "observe": {"paths": {"call": "l", "pointer": ""}}
+  },
+  "set_view": {"constraint": "window: the PDF page and zoom the user sets"},
+  "open_doc": {"constraint": "window: tabs, shown page and zoom"},
+  "new_note": {"constraint": "window: an untitled draft held by the page"},
+  "restart": {"constraint": "window: the tabs and drafts restored after relaunch"},
+  "close": {"constraint": "window: the tab strip and the confirmation prompt"},
+  "reopen_closed": {"constraint": "window: the closed-tab stack and tab strip"},
+  "quit": {"constraint": "window: the quit confirmation"},
+  "clear_history": {"constraint": "window: the Clear all history dialog; the cases also need a file pin and a saved-session read, which no engine call gives (store.purge alone is not the whole check)"}
+ },
+ "cases": {
+  "VR-ACCESS-008/N1": {"constraint": "no engine call pins a file (only store.pin_folder, a folder pin)"},
+  "VR-EXPLORER-006/N1": {"constraint": "no transform totals matches: a search with no hit has no /hits/0, so the expected 0 cannot be read"},
+  "VR-EXPLORER-009/P1": {"constraint": "window: explorer.reveal opens a real File Explorer window on the runner's desktop; on hold"},
+  "VR-EXPLORER-009/N1": {"constraint": "window: explorer.reveal opens a real File Explorer window on the runner's desktop; on hold"},
+  "VR-LIB-001/P1": {"constraint": "no call records N distinct opens from a count"},
+  "VR-LIB-001/B1": {"constraint": "no call records N distinct opens from a count"},
+  "VR-LIB-001/B2": {"constraint": "no call records N distinct opens from a count"},
+  "VR-LIB-002/P1": {"constraint": "no engine call pins a file (toggle_pin is not exposed)"},
+  "VR-LIB-002/P2": {"constraint": "no engine call pins a file (toggle_pin is not exposed)"},
+  "VR-LIB-002/N1": {"constraint": "no engine call pins a file, so a vanished file pin cannot be set up"},
+  "VR-LIB-002/B1": {"constraint": "no engine call pins a file (toggle_pin is not exposed)"}
+ }
+}

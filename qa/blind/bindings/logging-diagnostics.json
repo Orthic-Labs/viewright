@@ -1,0 +1,36 @@
+{
+ "harness_exit": [],
+ "actions": {
+  "run_cli": {
+   "calls": [
+    {"as": "cli", "via": "cli", "argv": [
+     {"$input": "args", "transform": [{"pointer": "/0"}]},
+     {"$input": "args", "transform": [{"pointer": "/1"}], "optional": true}
+    ]}
+   ],
+   "observe": {"stdout": {"call": "cli", "pointer": "/stdout"}}
+  },
+  "launch": {"constraint": "no engine or cli call starts the app or opens its diagnostics log"},
+  "relaunch": {"constraint": "window: the app started again; no engine call writes the log across starts"},
+  "launch_test_profile": {"constraint": "no engine or cli call starts a test build and compares the installed log"},
+  "open_document": {"constraint": "the engine installs no diagnostics log, so an engine open cannot show what the app records or sends"},
+  "network_requests": {"constraint": "no engine or cli call lists the hosts the app contacted"},
+  "force_panic": {"constraint": "no engine call raises a panic with the app's panic hook installed"},
+  "force_window_error": {"constraint": "window: an unhandled error in the page"},
+  "record_native_detail": {"constraint": "no engine call reaches logs::record_detail"},
+  "record_renderer_event": {"constraint": "window: the renderer diagnostics recorder; no engine call reaches it"},
+  "emit_events": {"constraint": "no engine call writes events to the diagnostics log"},
+  "export_log": {"constraint": "no engine call runs rightkit_logs_collect"},
+  "read_log": {"constraint": "no engine or cli call makes the app write its log, so there is no file of the product's to read"},
+  "log_file": {"constraint": "no engine or cli call makes the app write its log"},
+  "list_log_folder": {"constraint": "no engine or cli call makes the app write its log or crash files"},
+  "set_diagnostics": {"constraint": "window: the Privacy toggle; settings.set writes the older document, not the settings-v2.json bridge the toggle patches, and no log is written to show the effect"},
+  "view_diagnostics": {"constraint": "window: Settings > Diagnostics list, message and buttons"},
+  "email_support": {"constraint": "window: Email to support, clipboard and mail client"},
+  "copy_log": {"constraint": "window: Copy log and the clipboard"},
+  "clear_log": {"constraint": "window: Clear pressed and its success or error message; no engine call runs rightkit_logs_clear"},
+  "wait": {"constraint": "window: time passing in the running app"},
+  "call_log_command": {"constraint": "window: the command invoked from a named window; the engine has no log commands or window trust for them"},
+  "uninstall": {"constraint": "window: the Windows uninstaller and its Delete app data box"}
+ }
+}

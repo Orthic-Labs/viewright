@@ -1,0 +1,29 @@
+{
+ "env": {},
+ "state": {
+  "RESEND_API_KEY": {"constraint": "the waitlist handler needs KV namespaces and a mail stub that JSON bindings cannot provide"},
+  "stored_addresses": {"constraint": "no way to seed or read the waitlist KV namespace"}
+ },
+ "actions": {
+  "get_manifest": {
+   "calls": [{"as": "g", "via": "http", "module": "functions/releases/latest.json.ts", "export": "onRequestGet", "style": "pages", "method": "GET", "url": "https://viewright.cc/releases/latest.json", "headers": {"Authorization": {"$input": "authorization", "optional": true}, "Origin": {"$input": "origin", "optional": true}}, "bindings": {}}],
+   "observe": {
+    "status": {"call": "g", "pointer": "/status"},
+    "allow_origin": {"call": "g", "pointer": "/headers/access-control-allow-origin"},
+    "upstream_url": {"constraint": "the runner cannot stub or record the handler's outgoing fetch"},
+    "upstream_headers": {"constraint": "the runner cannot stub or record the handler's outgoing fetch"}
+   }
+  },
+  "join_waitlist": {"constraint": "the worker needs the WAITLIST and RATELIMIT KV namespace objects; http bindings are JSON only and stored records and mail cannot be read back"},
+  "site_page": {"constraint": "the live site is another repository; no handler for these pages is in input"},
+  "privacy_notice": {"constraint": "no engine, cli or http call reads the shipped Privacy Notice"}
+ },
+ "cases": {
+  "VR-WEB-002/P1": {"constraint": "the upstream answer cannot be stubbed"},
+  "VR-WEB-002/P2": {"constraint": "the upstream answer cannot be stubbed"},
+  "VR-WEB-002/N1": {"constraint": "the upstream answer cannot be stubbed"},
+  "VR-WEB-002/N2": {"constraint": "the upstream answer cannot be stubbed"},
+  "VR-WEB-003/B1": {"constraint": "a binding cannot repeat a request, and the rate counter needs a KV namespace object"},
+  "VR-WEB-003/B2": {"constraint": "a binding cannot repeat a request, and the rate counter needs a KV namespace object"}
+ }
+}

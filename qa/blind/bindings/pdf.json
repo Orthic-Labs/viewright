@@ -1,0 +1,48 @@
+{
+ "harness_codes": ["request"],
+ "state": {
+  "granted": {"constraint": "the PDF commands these files are granted for have no engine call, so there is nothing for the grant to serve"},
+  "fault": {"constraint": "no call makes the final rename of a PDF save fail, and there is no engine call for commit_pdf_save"},
+  "s.png": {"constraint": "missing sample file s.png: a small PNG for the image stamp; the contract only describes it"},
+  "a.pdf": {"constraint": "missing sample file a.pdf: a scanned or special-font PDF as the state describes; the case's given block cannot make it"},
+  "big.pdf": {"constraint": "missing sample file big.pdf: a valid 209715200-byte one-page PDF; the case's given block cannot make it"},
+  "w1.pdf": {"constraint": "missing sample file w1.pdf: the seven-file memory workload"},
+  "p.png": {"constraint": "missing sample file p.png: a page image with the described content; there is also no engine call for ocr_page"},
+  "first_recognition_after_launch": {"constraint": "window: recognition as the first one after launching the app"},
+  "deadline_seconds": {"constraint": "no call sets or shortens the OCR deadline, and there is no engine call for ocr_page"},
+  "recogniser": {"constraint": "no call replaces the OCR recogniser with one that never answers"},
+  "recognition_backend": {"constraint": "no call makes the OCR backend present or absent"}
+ },
+ "actions": {
+  "external_write": {
+   "calls": [
+    {"as": "grant", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "path"}}},
+    {"as": "write", "via": "engine", "call": "document.write", "args": {"path": {"$input": "path"}, "raw": {"$input": "text"}}}
+   ],
+   "observe": {}
+  },
+  "pdf_open": {"constraint": "window: which surface shows the PDF, View mode, and the selectable text"},
+  "pdf_ui": {"constraint": "window: PDF viewer and editor gestures, drafts, dirty state, controls, messages and view state"},
+  "pdf_find": {"constraint": "window: Find matches and highlights on the displayed PDF"},
+  "pdf_sign": {"constraint": "window: a signature drawn with the pointer and placed on the page"},
+  "pdf_ocr": {"constraint": "window: pages rendered and recognised text shown and found in the viewer"},
+  "pdf_make_searchable": {"constraint": "window: pages are rendered and recognised in the window before the text layer is saved"},
+  "pdf_inspect": {"constraint": "no engine call for inspect_pdf_page; the only PDF call is pdf.readable (the shared grant check), which does not run the command, so a refusal from it would pass even if the command skipped the check"},
+  "pdf_preview": {"constraint": "no engine call for compose_pdf_preview; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check"},
+  "pdf_prepare": {"constraint": "no engine call for prepare_pdf_save; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check"},
+  "pdf_forms_list": {"constraint": "no engine call for pdf_forms_list; pdf.readable alone does not run the command, so its refusal would pass even if the command skipped the check"},
+  "pdf_commit": {"constraint": "no engine call for commit_pdf_save"},
+  "pdf_save": {"constraint": "no engine call for prepare_pdf_save or commit_pdf_save"},
+  "pdf_save_as_clean": {"constraint": "no engine call for copy_document"},
+  "pdf_pages": {"constraint": "no engine call for prepare_pdf_page_layout"},
+  "pdf_extract": {"constraint": "no engine call for prepare_pdf_page_split"},
+  "pdf_forms_fill": {"constraint": "no engine call for pdf_forms_prepare_save"},
+  "pdf_redact": {"constraint": "no engine call for pdf_redact_prepare_save"},
+  "pdf_fonts": {"constraint": "no engine call for list_pdf_fonts"},
+  "ocr_available": {"constraint": "no engine call for ocr_available"},
+  "ocr_page": {"constraint": "no engine call for ocr_page"},
+  "pdf_read": {"constraint": "no engine, CLI or HTTP call reads a PDF's text, pages, annotations, links, fields or fonts; an independent PDF reader is missing"},
+  "wait": {"constraint": "no call advances the app's clock for the save token's lifetime"},
+  "read_logs": {"constraint": "no engine call returns the diagnostics log, and the engine does not run the PDF or OCR commands that write it"}
+ }
+}

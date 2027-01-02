@@ -1,0 +1,56 @@
+{
+  "harness_codes": ["request"],
+  "state": {
+    "open": {"calls": [], "values": [["d/a.html"], ["p/pages/a.html"]]},
+    "no_marker_above_case_folder": {"calls": [], "values": [true]},
+    "user_home_folder": {"calls": [], "env": {"HOME": {"$path": "home"}, "USERPROFILE": {"$path": "home"}}, "values": ["home"]},
+    "symlink": {"constraint": "no binding call creates a symbolic link (engine has none; 'write' only writes file content)"}
+  },
+  "actions": {
+    "open_linked_document": {
+      "calls": [
+        {"as": "g", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "from"}}},
+        {"as": "o", "via": "engine", "call": "document.open_link", "args": {"from": {"$input": "from", "optional": true}, "target": {"$input": "target"}, "origin": {"$input": "origin", "optional": true}}}
+      ],
+      "observe": {"granted_path": {"call": "o", "pointer": ""}}
+    },
+    "grant_site_root": {
+      "calls": [
+        {"as": "s", "via": "engine", "call": "site.infer", "args": {"document": {"$input": "doc"}}}
+      ],
+      "observe": {
+        "root": {"call": "s", "pointer": "/root", "transform": ["relative_case"]},
+        "markerFound": {"call": "s", "pointer": "/marker"},
+        "token": {"constraint": "engine site.infer reports root and marker only; no call grants the inferred root and returns a token"}
+      }
+    },
+    "choose_site_root": {
+      "calls": [
+        {"as": "g", "via": "engine", "call": "path.grant", "args": {"path": {"$input": "doc"}}},
+        {"as": "c", "via": "engine", "call": "site.choose", "args": {"document": {"$input": "doc"}, "folder": {"$input": "folder"}}}
+      ],
+      "observe": {
+        "root": {"call": "c", "pointer": "/root", "transform": ["relative_case"]},
+        "token": {"call": "c", "pointer": "/token"}
+      }
+    },
+    "revoke_site_root": {"constraint": "no engine call revokes a site-root token (html_assets::revoke_site_root / PathBroker::revoke_site_root)"},
+    "site_request": {"constraint": "no engine call serves a viewright-site:// request (site_root::serve_site_request)"},
+    "read_relative_asset": {"constraint": "no engine call reads a relative asset (tauri_host::html_assets::read_relative_asset)"},
+    "read_relative_script": {"constraint": "no engine call reads a relative script (tauri_host::html_assets::read_relative_script)"},
+    "inspect_app_policy": {"constraint": "no engine call returns the app window's CSP (tauri.conf.json app.security.csp); preview.store gives preview-frame policies only"},
+    "open_html": {"constraint": "window: the rendered preview frame (page text, painted images, script execution, sandbox, network requests, notices, app reach)"},
+    "edit_html": {"constraint": "window: block editor and source drawer edits, draft and dirty state, and the saved file after them"},
+    "follow_link": {"constraint": "window: a click inside a rendered page and the tab or system handler it opens"},
+    "context_menu": {"constraint": "window: the right-click menu items on a preview"},
+    "switch_tab_away": {"constraint": "window: audio, timers and resume of a hidden preview tab"},
+    "open_url": {"constraint": "window: the Open URL dialog, the framed address and the frame's sandbox"},
+    "press_devtools": {"constraint": "window: whether an inspector window opens, what it shows and its controls"}
+  },
+  "cases": {
+    "VR-HTML-040/N2": {"constraint": "the source must not be granted; state.open is a list no reference can iterate, so the action itself grants 'from'"},
+    "VR-HTML-041/P1": {"constraint": "typed path has no 'from'; the action's path.grant of 'from' cannot be made conditional"},
+    "VR-HTML-041/N1": {"constraint": "typed path has no 'from'; the action's path.grant of 'from' cannot be made conditional"},
+    "VR-HTML-041/N2": {"constraint": "typed path has no 'from'; the action's path.grant of 'from' cannot be made conditional"}
+  }
+}
