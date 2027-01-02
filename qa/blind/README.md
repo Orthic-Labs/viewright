@@ -54,8 +54,8 @@ Two reviewers who wrote none of the suite read every existing test. Counted by b
   [`review/part2.json`](review/part2.json). The reviewers searched the documents for design gaps; they did not read them
   in full.
 
-Open question from the window review: does a web link open a ViewRight tab (`docs/FEATURES.md:132`) or the system browser
-(`docs/FEATURES.md:279`)? The documents contradict each other. The other 35 open questions are in
+Open question from the window review: `docs/FEATURES.md:132` says a web link opens in a ViewRight tab, & the existing test
+`qa/go/journeys/web_url_test.go:100` expects the system browser. Nobody traced the product code. The other 35 open questions are in
 [`contracts/unresolved.json`](contracts/unresolved.json).
 
 ## What was run on
