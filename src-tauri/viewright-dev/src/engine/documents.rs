@@ -3,9 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use rightkit_document_workspace::document_io::{
-    decode_hex_path, open_linked_document, parse_write_request, read_document, save_document,
-    write_document_payload, write_document_payload_checked, LinkedDocumentPolicy, WriteBody,
-    WritePayload, SOURCE_SHA256_HEADER,
+    decode_hex_path, parse_write_request, read_document, save_document, write_document_payload,
+    write_document_payload_checked, WriteBody, WritePayload, SOURCE_SHA256_HEADER,
 };
 use rightkit_document_workspace::markdown_index::index_markdown_folder;
 use rightkit_document_workspace::markdown_resources::{
@@ -13,14 +12,15 @@ use rightkit_document_workspace::markdown_resources::{
     MAX_INSPECTION_TEXT_BYTES, MAX_MARKDOWN_TARGET_BYTES,
 };
 use rightkit_document_workspace::settings::{SettingsStore, BRIDGE_KEYS, SETTINGS_KEY};
-use rightkit_document_workspace::tauri_host::dialogs::regrant_saved_file;
+use rightkit_document_workspace::tauri_host::dialogs::{open_link, regrant_saved_file};
 use rightkit_document_workspace::{authorize_existing_for_read, broker_error, DocsBackend};
 use serde_json::{json, Value};
+use viewright_lib::engine::site_policy;
 
 use super::{arg, unknown, Engine, Refusal, Reply, APP};
 
-/// The header a raw save names its file in, as `document_host::config` gives it to the page.
-const PATH_HEADER: &str = "x-viewright-path-hex";
+/// A header for a raw save to name its file in. The app passes its own name; any will do.
+const PATH_HEADER: &str = "x-path";
 
 pub fn answer(engine: &mut Engine, call: &str, args: &Value) -> Reply {
     match call.split_once('.').map_or("", |(area, _)| area) {
@@ -53,20 +53,11 @@ fn document(engine: &Engine, call: &str, args: &Value) -> Reply {
     match call {
         "document.hex_path" => Ok(json!(decode_hex_path(&arg::<String>(args, "hex")?)?)),
         "document.open_link" => {
-            let site: Option<PathBuf> = arg(args, "site")?;
             let (origin, from): (Option<String>, Option<String>) =
                 (arg(args, "origin")?, arg(args, "from")?);
-            let policy = LinkedDocumentPolicy {
-                app_name: APP,
-                is_openable: &|path| {
-                    rightkit_docs::files::is_openable_format(&path.to_string_lossy())
-                },
-                site_root: &|_| site.clone(),
-                grant: &|path| grants.grant_normalized(path),
-            };
             let target: String = arg(args, "target")?;
-            let opened =
-                open_linked_document(grants, &policy, origin.as_deref(), from.as_deref(), &target)?;
+            let (origin, from) = (origin.as_deref(), from.as_deref());
+            let opened = open_link(grants, APP, site_policy(), origin, from, &target)?;
             Ok(json!(opened))
         }
         "document.read_digest" => {

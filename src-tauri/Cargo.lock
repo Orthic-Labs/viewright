@@ -6016,7 +6016,6 @@ name = "viewright-dev"
 version = "0.0.0"
 dependencies = [
  "rightkit-db",
- "rightkit-docs",
  "rightkit-http",
  "rightkit-qa-host",
  "rightkit-tauri-shell",

@@ -5,6 +5,7 @@ package engine
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"io"
 	"os"
@@ -106,7 +107,10 @@ func (a *app) call(name string, with args) (json.RawMessage, *refusal) {
 			OK  json.RawMessage
 			Err *refusal
 		}
-		if err := json.Unmarshal(r.line, &reply); err != nil {
+		// The page reads exactly `code` and `message` of a refusal, so a third field is an error here.
+		exact := json.NewDecoder(bytes.NewReader(r.line))
+		exact.DisallowUnknownFields()
+		if err := exact.Decode(&reply); err != nil {
 			a.t.Fatalf("%s: %v in %s", name, err, r.line)
 		}
 		if reply.Err != nil && reply.Err.Code == "request" {
@@ -157,8 +161,8 @@ func (a *app) refuses(name string, with args, codes ...string) refusal {
 	return *refused
 }
 
-// denied is the code of a path the user has not opened. A path the disk was asked about first is refused
-// with another code, because these tests name servers that do not exist.
+// denied is the code of a path the user has not opened. These tests name servers that do not exist: a path
+// the disk was asked about first would be refused as not found, with another code.
 const denied = "broker_denied"
 
 // folder makes an empty folder and returns its real path, without links or short Windows names.

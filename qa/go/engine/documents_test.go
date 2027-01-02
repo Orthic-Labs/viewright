@@ -64,6 +64,7 @@ type website struct {
 func newWebsite(a *app) website {
 	root := folder(a.t)
 	site := filepath.Join(root, "site")
+	write(a.t, "", site, ".viewright-site-root")
 	return website{
 		root:    site,
 		entry:   opened(a, "x", site, "index.html"),
@@ -76,26 +77,32 @@ func newWebsite(a *app) website {
 func TestLinkOpensADocumentOfTheSameSiteAndNothingOutsideIt(t *testing.T) {
 	a := start(t)
 	site := newWebsite(a)
-	link := func(target string) args { return args{"site": site.root, "from": site.entry, "target": target} }
+	link := func(target string) args { return args{"from": site.entry, "target": target} }
 	a.ask("document.open_link", link(site.sibling))
 	a.ask("path.readable", args{"path": site.sibling})
 
 	a.refuses("document.open_link", link(site.outside), denied)
 	a.refuses("document.open_link", link(site.root+"/../secret.html"), denied)
+	if runtime.GOOS == "windows" { // this form takes `..` as a name, so it is only not found
+		a.refuses("document.open_link", link(`\\?\`+site.root+"/../secret.html"))
+	}
 	a.refuses("path.readable", args{"path": site.outside}, denied)
 
 	a.refuses("document.open_link", link(site.tool), "unsupported_format")
 	a.refuses("path.readable", args{"path": site.tool}, denied)
+
+	// A page in a folder of the site may link up to its start page.
+	a.ask("document.open_link", args{"from": site.sibling, "target": site.entry})
 }
 
 func TestLinkFromADocumentThatIsNotOpenGrantsNothing(t *testing.T) {
 	a := start(t)
 	site := newWebsite(a)
 	target := write(t, "x", site.root, "other.html")
-	a.refuses("document.open_link", args{"site": site.root, "from": site.sibling, "target": target})
+	a.refuses("document.open_link", args{"from": site.sibling, "target": target})
 	a.refuses("path.readable", args{"path": target}, denied)
 	// The same link works from the page that is open.
-	a.ask("document.open_link", args{"site": site.root, "from": site.entry, "target": target})
+	a.ask("document.open_link", args{"from": site.entry, "target": target})
 }
 
 func TestPageInTheSandboxedPreviewCanOpenNothing(t *testing.T) {
@@ -104,7 +111,7 @@ func TestPageInTheSandboxedPreviewCanOpenNothing(t *testing.T) {
 	for _, from := range []any{site.entry, nil} {
 		for _, origin := range []string{"null", " NULL "} {
 			a.refuses("document.open_link",
-				args{"site": site.root, "origin": origin, "from": from, "target": site.sibling}, denied)
+				args{"origin": origin, "from": from, "target": site.sibling}, denied)
 		}
 	}
 	a.refuses("path.readable", args{"path": site.sibling}, denied)
@@ -128,6 +135,7 @@ func TestStaleBinarySaveIsAConflictAndKeepsTheNewerBytes(t *testing.T) {
 		a.refuses("document.write", body, "write_conflict")
 		equal(t, "the file", read(t, file), "changed outside")
 	}
+	a.refuses("document.write", args{"path": file, "base64": "not base64"}, "io")
 	a.ask("document.write", args{"path": file, "raw": "mine", "digest": digest("changed outside")})
 	equal(t, "a save from the current bytes", read(t, file), "mine")
 	a.ask("document.write", args{"path": file, "base64": base("last"), "digest": digest("mine")})
@@ -184,10 +192,11 @@ func TestSaveRequestCarriesTheDigestOfTheOpenedFile(t *testing.T) {
 		equal(t, name, read(t, file), "mine")
 		// The answer is what the next save sends.
 		a.ask(json(saved.Digest))
+		// A malformed digest is refused as such, before the file is compared.
 		call, with = raw("stale")
-		a.refuses(call, with)
+		equal(t, "a malformed digest", a.refuses(call, with, "text").Message, "invalid source digest")
 		call, with = json("")
-		a.refuses(call, with)
+		equal(t, "an empty digest", a.refuses(call, with, "text").Message, "invalid source digest")
 	}
 }
 

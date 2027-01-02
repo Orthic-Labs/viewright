@@ -66,12 +66,8 @@ pub fn answer(state: &mut Engine, call: &str, args: &Value) -> Reply {
             let older: Map<String, Value> = arg(args, "older")?;
             let receipt: PathBuf = arg(args, "receipt")?;
             let service = engine::terms_at(receipt, move || Some(older.clone()))?;
-            let read = service.read().map_err(failed)?;
-            Ok(json!(read.map(|record| json!({
-                "version": record.version,
-                "hash": record.documents_hash,
-                "acceptedAt": record.accepted_at,
-            }))))
+            let (first, again) = (service.read(), service.read());
+            Ok(json!({ "first": first.map_err(failed)?, "again": again.map_err(failed)? }))
         }
         "types.spec" => {
             let spec = engine::file_types("app.viewright");

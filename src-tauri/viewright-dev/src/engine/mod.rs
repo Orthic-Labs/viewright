@@ -10,6 +10,7 @@ mod folders;
 mod host;
 mod pictures;
 
+use std::cell::RefCell;
 use std::io::{BufRead, Write};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -55,6 +56,8 @@ struct Engine {
     reader: Option<rightkit_db::rusqlite::Connection>,
     watches: ExplorerWatchState,
     changes: Arc<Mutex<Vec<String>>>,
+    /// The folders a watch was started for.
+    watched: RefCell<Vec<String>>,
     assets: MarkdownAssetTransactions,
     images: RemoteImages,
     settings: Option<SettingsStore>,
@@ -69,6 +72,7 @@ impl Engine {
             reader: None,
             watches: ExplorerWatchState::new(),
             changes: Arc::default(),
+            watched: RefCell::default(),
             assets: MarkdownAssetTransactions::default(),
             images: RemoteImages::default(),
             settings: None,

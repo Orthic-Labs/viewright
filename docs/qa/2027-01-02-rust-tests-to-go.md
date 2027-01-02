@@ -38,7 +38,8 @@
 
 - `viewright-dev --engine` opens no window. It reads a question, calls the app's real code and prints the answer. It is part of the private test program and is never shipped.
 - The Go tests in `qa/go/engine` hold every case and every expected result.
-- They use the app's real parts: real files, real store, real file permissions. The old tests used stand-ins for several of these, which are gone.
+- They use the app's real parts: real files, real store, real file permissions, and the same link rule the app uses. The old tests used stand-ins for several of these. One is left: the folder watch reports to the test, because the app's own reporter needs a window.
+- They need the built app. Without it, 70 of the 73 skip themselves, so a build alone does not run them. The test runner does, and it counts a skipped test as not passed.
 - Three now check more than before: the folder watch is checked with a real change to a file, the redirect test counts the requests the other server gets, and the camera test reads a real picture file.
 
 ## So it cannot happen again
@@ -58,7 +59,22 @@ I put 39 faults into a copy of the app on the Mac, in two rounds: opening files 
 
 ## For your review
 
-To let the tests reach the real code, some functions are now visible outside their own file. The app uses all of them itself. One has an option only the tests use: `RemoteImages::with_address_policy` lets the redirect test serve a picture from this computer. The app always uses the strict setting, and a test checks that. If you want that option gone, the redirect test goes with it.
+Two things in the app's own code are there for the tests:
+
+1. `src-tauri/src/engine.rs` names eight of the app's own decisions so that the private test program can ask for them. It holds no logic.
+2. `RemoteImages::with_address_policy` lets the redirect test serve a picture from this computer. The app always uses the strict setting, and a test checks that. If you want this option gone, the redirect test goes with it.
+
+Some other functions are now visible outside their own file. The app uses all of those itself.
+
+## Independent review
+
+A separate reviewer compared every old test with its replacement on `e6213186` and blocked it. It found no Rust test left and no change in how the app behaves, but 12 checks that were dropped or weaker, a copy of the link rule in the test entry, and mistakes in this report. Fixed since:
+
+- the link tests now ask the app's own rule;
+- malformed digests, empty camera details, refused folder watches, the command-line tool's output and the stored terms are checked as strictly as before;
+- this report.
+
+Left as it is: "the disk was never asked" is shown by the kind of refusal, not by watching the disk. The old stand-ins could watch; the real parts cannot.
 
 ## Every test, before and after
 

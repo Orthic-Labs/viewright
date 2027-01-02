@@ -25,6 +25,7 @@ use super::{arg, unknown, Engine, Refusal, Reply, APP};
 struct Watcher<'a> {
     watches: &'a ExplorerWatchState,
     changes: &'a Arc<Mutex<Vec<String>>>,
+    started: &'a RefCell<Vec<String>>,
     stopped: RefCell<Vec<String>>,
 }
 
@@ -34,6 +35,7 @@ impl WorkspaceWatcher for Watcher<'_> {
     }
     fn clear_files(&self) {}
     fn watch_dir(&self, folder: &Path, shown: &str) -> Result<(), String> {
+        self.started.borrow_mut().push(shown.to_owned());
         let changes = Arc::clone(self.changes);
         self.watches.watch(folder, shown, move |changed| {
             changes
@@ -132,6 +134,9 @@ fn explorer(engine: &Engine, call: &str, args: &Value) -> Reply {
             .unwrap_or_else(PoisonError::into_inner);
         return Ok(json!(std::mem::take(&mut *changes)));
     }
+    if call == "explorer.watched" {
+        return Ok(json!(engine.watched.take()));
+    }
     if call == "explorer.entry_path" {
         let (dir, name): (String, String) = (arg(args, "dir")?, arg(args, "name")?);
         return Ok(json!(entry_path(&dir, &name, arg(args, "real")?)));
@@ -144,6 +149,7 @@ fn explorer(engine: &Engine, call: &str, args: &Value) -> Reply {
     let watcher = Watcher {
         watches: &engine.watches,
         changes: &engine.changes,
+        started: &engine.watched,
         stopped: RefCell::default(),
     };
     match call {
@@ -220,8 +226,8 @@ fn search(engine: &Engine, call: &str, args: &Value) -> Reply {
     }
 }
 
-/// Scan one file: with `budget`, how many matches it takes; with `stop_after`, how many it visits when
-/// the search is stopped at that match.
+/// Scan one file: with `budget`, how many matches it takes, and where a visit that breaks off after that
+/// many ends; with `stop_after`, how many it visits when the search is stopped at that match.
 fn scan_file(args: &Value) -> Reply {
     let text = String::from_utf8(super::file_bytes(&arg::<String>(args, "path")?)?)
         .map_err(|error| Refusal::coded("request", error))?;
@@ -245,7 +251,7 @@ fn scan_file(args: &Value) -> Reply {
     }
     let budget: u32 = arg(args, "budget")?;
     let mut visited = 0_u32;
-    matcher.visit_spans(&text, &stop, &mut |_, _| {
+    let broken_off = matcher.visit_spans(&text, &stop, &mut |_, _| {
         visited += 1;
         if visited > budget {
             ControlFlow::Break(())
@@ -255,7 +261,12 @@ fn scan_file(args: &Value) -> Reply {
     });
     let mut taken = Vec::new();
     let end = scan_text(&text, &matcher, &stop, budget, &mut taken);
-    Ok(json!({ "end": named(end), "visited": visited, "taken": taken.len() }))
+    Ok(json!({
+        "end": named(end),
+        "brokenOff": named(broken_off),
+        "visited": visited,
+        "taken": taken.len(),
+    }))
 }
 
 fn text(call: &str, args: &Value) -> Reply {

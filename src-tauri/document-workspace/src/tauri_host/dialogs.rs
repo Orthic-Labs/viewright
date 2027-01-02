@@ -12,6 +12,7 @@ use super::DocumentHost;
 use crate::document_io::{self, LinkedDocumentPolicy};
 use crate::{broker_error, WorkspaceError};
 use rightkit_docs::files as documents;
+use rightkit_tauri_shell::site::SitePolicy;
 
 #[tauri::command]
 pub async fn open_file_dialog(
@@ -127,22 +128,42 @@ pub async fn open_linked_document(
     target: String,
     host: State<'_, DocumentHost>,
 ) -> Result<Option<String>, WorkspaceError> {
-    let policy = LinkedDocumentPolicy {
-        app_name: host.app_name,
-        is_openable: &|path: &Path| {
-            html_assets::is_safe_relative_document_link(html_assets::asset_policy(), path)
-        },
-        site_root: &|doc: &Path| {
-            html_assets::infer_site_root(&host.site_policy, doc).map(|(root, _)| root)
-        },
-        grant: &|path| broker.grant_normalized(path),
-    };
     let origin = request
         .headers()
         .get("origin")
         .and_then(|v| v.to_str().ok());
-    document_io::open_linked_document(broker.inner(), &policy, origin, from.as_deref(), &target)
-        .map(Some)
+    let from = from.as_deref();
+    open_link(
+        &broker,
+        host.app_name,
+        &host.site_policy,
+        origin,
+        from,
+        &target,
+    )
+    .map(Some)
+}
+
+/// What a link may open, as the command above decides it.
+pub fn open_link(
+    broker: &PathBroker,
+    app_name: &str,
+    site_policy: &SitePolicy,
+    origin: Option<&str>,
+    from: Option<&str>,
+    target: &str,
+) -> Result<String, WorkspaceError> {
+    let policy = LinkedDocumentPolicy {
+        app_name,
+        is_openable: &|path: &Path| {
+            html_assets::is_safe_relative_document_link(html_assets::asset_policy(), path)
+        },
+        site_root: &|doc: &Path| {
+            html_assets::infer_site_root(site_policy, doc).map(|(root, _)| root)
+        },
+        grant: &|path| broker.grant_normalized(path),
+    };
+    document_io::open_linked_document(broker, &policy, origin, from, target)
 }
 
 /// Re-grant a path that was just written by `write_document`/`write_document_base64` (save-as,

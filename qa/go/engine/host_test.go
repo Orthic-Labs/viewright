@@ -134,13 +134,17 @@ func TestTermsAcceptedInAnOlderVersionAreKeptOnlyForTheShippedOnes(t *testing.T)
 		return args{"legalAcceptanceVersion": version, "legalMaterialSha256": hash,
 			"legalAcceptedAt": at, "legalEligibilityBasis": basis}
 	}
-	type record struct{ Version, Hash, AcceptedAt string }
+	type record struct{ Version, DocumentsHash, AcceptedAt, EligibilityBasis string }
 	readBack := func(name string, settings args) *record {
 		receipt := filepath.Join(folder(t), "legal-receipt.json")
 		with := args{"receipt": receipt, "older": settings}
-		first, again := answer[*record](a, "terms.read", with), answer[*record](a, "terms.read", with)
-		if (first == nil) != (again == nil) || first != nil && *first != *again {
-			t.Errorf("%s: read as %v, then as %v", name, first, again)
+		type reads struct{ First, Again *record }
+		now, later := answer[reads](a, "terms.read", with), answer[reads](a, "terms.read", with)
+		first := now.First
+		for _, again := range []*record{now.Again, later.First} {
+			if (first == nil) != (again == nil) || first != nil && *first != *again {
+				t.Errorf("%s: read as %v, then as %v", name, first, again)
+			}
 		}
 		if _, err := os.Stat(receipt); (err == nil) != (first != nil) {
 			t.Errorf("%s: a receipt is written only for an acceptance that counts (%v)", name, err)
@@ -148,7 +152,7 @@ func TestTermsAcceptedInAnOlderVersionAreKeptOnlyForTheShippedOnes(t *testing.T)
 		return first
 	}
 	kept := readBack("current", older(shipped.Version, shipped.Hash, at, "individual"))
-	if kept == nil || *kept != (record{shipped.Version, shipped.Hash, at}) {
+	if kept == nil || *kept != (record{shipped.Version, shipped.Hash, at, "individual"}) {
 		t.Errorf("the user is asked again: %v", kept)
 	}
 	for name, settings := range map[string]args{
@@ -354,10 +358,10 @@ func TestCommandLineToolPrintsThePublishedContract(t *testing.T) {
 	if err := json.Unmarshal([]byte(source(t, "package.json")), &pkg); err != nil {
 		t.Fatal(err)
 	}
-	golden := strings.TrimRight(source(t, "src-tauri/cli/src/contract.golden.txt"), "\r\n ")
+	golden := strings.TrimSpace(source(t, "src-tauri/cli/src/contract.golden.txt"))
 	code, out := cli(t, "contract", "--json")
 	equal(t, "exit", code, 0)
-	equal(t, "contract", strings.TrimRight(out, "\n"), strings.ReplaceAll(strings.TrimRight(golden, "\n"), "{version}", pkg.Version))
+	equal(t, "contract", out, strings.ReplaceAll(golden, "{version}", pkg.Version))
 }
 
 func TestCommandLineToolDescribesAFileAndRefusesWhatIsNotOne(t *testing.T) {
@@ -374,8 +378,10 @@ func TestCommandLineToolDescribesAFileAndRefusesWhatIsNotOne(t *testing.T) {
 	equal(t, "exit", code, 0)
 	equal(t, "size", info.Size, 4)
 	for _, with := range [][]string{{"info", root}, {"info"}, {"erase", file}} {
-		if code, _ := cli(t, with...); code != 2 {
-			t.Errorf("%q: exit %d, want 2", with, code)
+		code, out := cli(t, with...)
+		var refused struct{ Error struct{ Code string } }
+		if err := json.Unmarshal([]byte(out), &refused); err != nil || code != 2 || refused.Error.Code == "" {
+			t.Errorf("%q: exit %d and %q (%v), want 2 and a code", with, code, out, err)
 		}
 	}
 	code, out = cli(t, "info", "/no/such/file.md")
@@ -413,10 +419,9 @@ func exif(numerator, denominator uint32, date string) string {
 
 type camera struct {
 	Camera struct {
-		Model, Exposure *string
-		CapturedAt      *string `json:"captured_at"`
+		Exposure   *string
+		CapturedAt *string `json:"captured_at"`
 	}
-	Place *any
 }
 
 func TestCameraDetailsShowExposureAndDate(t *testing.T) {
@@ -436,10 +441,15 @@ func TestCameraDetailsShowExposureAndDate(t *testing.T) {
 func TestBrokenCameraDetailsReadAsNothing(t *testing.T) {
 	a := start(t)
 	for _, bytes := range []string{"\xFF\xD8\xFF\xE1\xFF\xFF\x00", ""} {
-		got := answer[camera](a, "image.camera", args{"path": write(t, bytes, folder(t), "a.jpg")})
-		if c := got.Camera; c.Model != nil || c.Exposure != nil || c.CapturedAt != nil || got.Place != nil {
-			t.Errorf("%q: %+v", bytes, got)
+		got := answer[struct {
+			Camera map[string]any
+			Place  any
+		}](a, "image.camera", args{"path": write(t, bytes, folder(t), "a.jpg")})
+		equal(t, "details the app reads", len(got.Camera), 8)
+		for name, value := range got.Camera {
+			equal(t, name, value, nil)
 		}
+		equal(t, "place", got.Place, nil)
 	}
 }
 

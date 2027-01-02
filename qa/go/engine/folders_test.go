@@ -142,6 +142,7 @@ func TestUnopenedNetworkPathsAreRefusedBeforeTheDisk(t *testing.T) {
 		// A folder that is not open is stopped by its text alone: no real path was looked up.
 		list(t, "stopped", answer[[]string](a, "explorer.unwatch", args{"path": dir}), dir)
 	}
+	list(t, "watches started", answer[[]string](a, "explorer.watched", nil))
 }
 
 func TestFoldersOfAGrantedNetworkFileAreOpen(t *testing.T) {
@@ -243,6 +244,7 @@ func TestListedEntryCarriesItsRealPathAndSize(t *testing.T) {
 		t.Fatalf("entries: %+v", got)
 	}
 	equal(t, "folder", got[0].Path, filepath.Join(root, "Sub"))
+	equal(t, "kinds", got[0].Kind+" "+got[1].Kind, "dir md")
 	equal(t, "folder has no size", got[0].Size == nil, true)
 	equal(t, "file", got[1].Path, filepath.Join(root, "Mixed Case.md"))
 	if got[1].Size == nil || *got[1].Size != 4 {
@@ -318,7 +320,7 @@ func TestDenseLineIsSearchedWithBoundedWorkAndStops(t *testing.T) {
 	a := start(t)
 	file := write(t, strings.Repeat("a", 8<<20), folder(t), "dense.txt")
 	type scan struct {
-		End            string
+		End, BrokenOff string
 		Visited, Taken int
 	}
 	for _, kind := range []args{
@@ -327,12 +329,13 @@ func TestDenseLineIsSearchedWithBoundedWorkAndStops(t *testing.T) {
 		{"root": "", "query": "a", "pattern": true},
 	} {
 		got := answer[scan](a, "search.scan_file", args{"path": file, "request": kind, "budget": 5})
-		equal(t, "a budget of five", got, scan{"limit", 6, 5})
+		equal(t, "a budget of five", got, scan{"limit", "limit", 6, 5})
 	}
 	stopped := answer[scan](a, "search.scan_file",
 		args{"path": file, "request": args{"root": "", "query": "a"}, "stop_after": 2})
 	equal(t, "end", stopped.End, "cancelled")
-	if stopped.Visited > 4096+2 {
+	// Of 8,388,608 matches. The app looks at the stop sign at least every 4,096.
+	if stopped.Visited > 4098 {
 		t.Errorf("%d matches visited after the stop", stopped.Visited)
 	}
 }
@@ -360,6 +363,7 @@ func TestShownLineIsCutAt240CharactersAroundTheMatch(t *testing.T) {
 		if len(got.Hits) != 1 || len(got.Hits[0].Matches) != 1 {
 			t.Fatalf("%s: %+v", c.name, got)
 		}
+		equal(t, c.name+", end of the search", got.End, "complete")
 		m := got.Hits[0].Matches[0]
 		equal(t, c.name+", start", m.Start, c.start)
 		equal(t, c.name+", end", m.End, c.end)
