@@ -1,0 +1,1216 @@
+{
+ "schema": "ux-flow/1",
+ "product": "ViewRight",
+ "area": "SET",
+ "title": "Settings, appearance, updates, privacy, diagnostics and file types",
+ "screens": [
+  {
+   "id": "app",
+   "name": "Main window",
+   "shows": [
+    "A way into Settings"
+   ]
+  },
+  {
+   "id": "settings",
+   "name": "Settings",
+   "shows": [
+    "Sections About, File associations, Diagnostics, Theme, Typography, Editor, Privacy"
+   ]
+  },
+  {
+   "id": "os-defaults",
+   "name": "Windows Default apps list",
+   "shows": [
+    "Apps chosen per file type"
+   ]
+  }
+ ],
+ "actions": [
+  {
+   "id": "launch",
+   "from": "app",
+   "to": "app",
+   "do": "launch",
+   "says": "Start ViewRight.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "window",
+      "name": "the ViewRight window",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "open-settings",
+   "from": "app",
+   "to": "settings",
+   "do": "click",
+   "says": "Open Settings.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "dialog",
+      "name": "Settings with its sections",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Settings",
+    "label_known": true
+   }
+  },
+  {
+   "id": "close-settings",
+   "from": "settings",
+   "to": "app",
+   "do": "press",
+   "says": "Close Settings.",
+   "outcomes": [
+    {
+     "see": "not shown",
+     "target": {
+      "role": "dialog",
+      "name": "Settings",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "relaunch",
+   "from": "app",
+   "to": "app",
+   "do": "relaunch",
+   "says": "Quit ViewRight and start it again.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "window",
+      "name": "the ViewRight window",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "choose-dark",
+   "from": "settings",
+   "to": "settings",
+   "do": "choose",
+   "says": "In Theme, choose Dark and an accent colour other than green.",
+   "outcomes": [
+    {
+     "see": "looks",
+     "target": {
+      "role": "window",
+      "name": "the window",
+      "label_known": false
+     },
+     "value": "dark, with the chosen accent colour"
+    }
+   ],
+   "target": {
+    "role": "choice",
+    "name": "Dark",
+    "label_known": true
+   }
+  },
+  {
+   "id": "choose-font",
+   "from": "settings",
+   "to": "settings",
+   "do": "choose",
+   "says": "In Typography, choose another bundled font for documents.",
+   "outcomes": [
+    {
+     "see": "looks",
+     "target": {
+      "role": "document",
+      "name": "document text",
+      "label_known": false
+     },
+     "value": "set in the chosen font"
+    }
+   ],
+   "target": {
+    "role": "choice",
+    "name": "the document font choice",
+    "label_known": false
+   }
+  },
+  {
+   "id": "look-sections",
+   "from": "settings",
+   "to": "settings",
+   "do": "look",
+   "says": "Read down the list of sections.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "list",
+      "name": "About, File associations, Diagnostics, Theme, Typography, Editor and Privacy",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "text field",
+      "name": "a licence key field",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "about-links",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "Open About and click the privacy notice link.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "link",
+      "name": "a link for every legal document, including third-party notices",
+      "label_known": false
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the public privacy notice in the browser",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "link",
+    "name": "the privacy notice",
+    "label_known": false
+   }
+  },
+  {
+   "id": "check-updates",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "In About, check for updates.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "text",
+      "name": "the answer: a newer version is available, or this one is current",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the check for updates button",
+    "label_known": false
+   }
+  },
+  {
+   "id": "check-offline",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "Check for updates with no network.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "notice",
+      "name": "a message that the check failed",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "text",
+      "name": "a claim that this version is current",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the check for updates button",
+    "label_known": false
+   }
+  },
+  {
+   "id": "auto-on",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "Turn on automatic update checks.",
+   "outcomes": [
+    {
+     "see": "selected",
+     "target": {
+      "role": "switch",
+      "name": "Auto-check",
+      "label_known": true
+     }
+    }
+   ],
+   "target": {
+    "role": "switch",
+    "name": "Auto-check",
+    "label_known": true
+   }
+  },
+  {
+   "id": "launch-announce",
+   "from": "app",
+   "to": "app",
+   "do": "relaunch",
+   "says": "Start ViewRight again while a newer version is published.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "notice",
+      "name": "a brief message that an update is available",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "window",
+      "name": "an installer or a restart",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "install-fails",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "Install the offered update while the download cannot be used.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "notice",
+      "name": "the install error",
+      "label_known": false
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "button",
+      "name": "a manual download choice",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the install update button",
+    "label_known": false
+   }
+  },
+  {
+   "id": "manual-download",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "Choose manual download.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the newest ViewRight release page in the browser",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the manual download button",
+    "label_known": false
+   }
+  },
+  {
+   "id": "diag-off",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "In Privacy, turn diagnostics off.",
+   "outcomes": [
+    {
+     "see": "not selected",
+     "target": {
+      "role": "switch",
+      "name": "the diagnostics switch",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "switch",
+    "name": "the diagnostics switch",
+    "label_known": false
+   }
+  },
+  {
+   "id": "diag-view",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "Open Diagnostics.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "text",
+      "name": "that diagnostics are off",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "button",
+      "name": "Email to support",
+      "label_known": true
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "button",
+      "name": "Copy log",
+      "label_known": true
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Diagnostics",
+    "label_known": true
+   }
+  },
+  {
+   "id": "diag-email",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "In Diagnostics, choose Email to support.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "window",
+      "name": "a new message to hello@viewright.cc in the mail program, not yet sent",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Email to support",
+    "label_known": true
+   }
+  },
+  {
+   "id": "diag-clear",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "In Diagnostics, choose Clear log, then Refresh.",
+   "outcomes": [
+    {
+     "see": "count is",
+     "target": {
+      "role": "list",
+      "name": "the recent diagnostic entries",
+      "label_known": false
+     },
+     "value": 0
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Clear log",
+    "label_known": true
+   }
+  },
+  {
+   "id": "set-default",
+   "from": "settings",
+   "to": "settings",
+   "do": "click",
+   "says": "In File associations, make ViewRight the default for a file type.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "status",
+      "name": "ViewRight shown as the default for that type",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the set-default control",
+    "label_known": false
+   }
+  },
+  {
+   "id": "open-os-defaults",
+   "from": "settings",
+   "to": "os-defaults",
+   "do": "click",
+   "says": "In File associations, choose to make ViewRight the default.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "window",
+      "name": "the Windows Default apps list",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the set-default control",
+    "label_known": false
+   }
+  }
+ ],
+ "journeys": [
+  {
+   "id": "UJ-SET-001",
+   "title": "A new install follows the computer's look",
+   "actor": "New user",
+   "goal": "See an app that matches the system",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "facts": {
+     "fresh_install": true,
+     "system_appearance": "dark"
+    }
+   },
+   "path": [
+    {
+     "action": "launch",
+     "picture": "With the computer in dark mode the window is dark, with a green accent; in light mode it is light."
+    }
+   ],
+   "requirements": [
+    "VR-SHELL-014"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 246,
+     "quote": "an Auto setting that follows the OS (the default for new installs)",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-002",
+   "title": "Choose a look and keep it",
+   "actor": "User",
+   "goal": "Make the app dark with their own accent",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "choose-dark"
+    },
+    {
+     "action": "close-settings"
+    },
+    {
+     "action": "relaunch",
+     "picture": "The window is still dark with the chosen accent."
+    }
+   ],
+   "requirements": [
+    "VR-SHELL-014",
+    "VR-SET-004"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 246,
+     "quote": "nine accent colors",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 138,
+     "quote": "relaunch; values persist",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-003",
+   "title": "Change the document font",
+   "actor": "User",
+   "goal": "Read in a preferred font",
+   "state": "pending",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "choose-font"
+    }
+   ],
+   "requirements": [
+    "VR-SET-007"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 71,
+     "quote": "Theme, Typography, Editor, Privacy",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-004",
+   "title": "A retired font choice moves to its replacement",
+   "actor": "Returning user",
+   "goal": "Keep a sensible font after updating",
+   "state": "current",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "facts": {
+     "saved_font": "Sentient"
+    }
+   },
+   "path": [
+    {
+     "action": "launch",
+     "picture": "Text that used Sentient is in Newsreader and text that used Switzer is in Inter."
+    }
+   ],
+   "requirements": [
+    "VR-SHELL-014"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 15,
+     "quote": "Sentient and Switzer are replaced by Newsreader and Inter",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-005",
+   "title": "Older settings carry over on first start",
+   "actor": "Returning user",
+   "goal": "Keep their choices after updating",
+   "state": "current",
+   "kind": "recovery",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "settings.json",
+      "sample": "An older-format settings file in the app data folder, with no settings-v2.json, that sets the Dark look."
+     }
+    ],
+    "facts": {
+     "system_appearance": "light"
+    }
+   },
+   "path": [
+    {
+     "action": "launch",
+     "outcomes": [
+      {
+       "see": "looks",
+       "target": {
+        "role": "window",
+        "name": "the window",
+        "label_known": false
+       },
+       "value": "dark, as the older settings said"
+      },
+      {
+       "see": "file unchanged",
+       "file": "settings.json"
+      },
+      {
+       "see": "file exists",
+       "file": "settings-v2.json"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-SET-001"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 172,
+     "quote": "top-level keys are copied into the new document once",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-006",
+   "title": "Older settings that cannot be read",
+   "actor": "Returning user",
+   "goal": "Understand why choices are missing or cannot change",
+   "state": "disputed",
+   "kind": "failure",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [],
+   "requirements": [
+    "VR-SET-002"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 172,
+     "quote": "the bridge is read-only for that session",
+     "kind": "contract"
+    }
+   ],
+   "question": "When the older settings file cannot be read and settings are read-only for the session, what must the person see, both on screen and when they try to change a setting?"
+  },
+  {
+   "id": "UJ-SET-007",
+   "title": "Find every settings section",
+   "actor": "User",
+   "goal": "Know what can be set, with no licence to enter",
+   "state": "pending",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "look-sections"
+    },
+    {
+     "action": "close-settings"
+    }
+   ],
+   "requirements": [
+    "VR-SET-007"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 71,
+     "quote": "Settings sections About, File associations (Mac/Windows only)",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-008",
+   "title": "Read the legal documents from About",
+   "actor": "User",
+   "goal": "Read what the app promises",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "about-links"
+    }
+   ],
+   "requirements": [
+    "VR-LEGAL-005"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 103,
+     "quote": "About lists every manifest document",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-009",
+   "title": "Check for an update by hand",
+   "actor": "User",
+   "goal": "Learn whether a newer version exists",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "check-updates"
+    }
+   ],
+   "requirements": [
+    "VR-UPDATE-001",
+    "VR-UPDATE-003"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 279,
+     "quote": "update checks",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 112,
+     "quote": "check stays separate from install",
+     "kind": "decision"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-010",
+   "title": "Check for updates with no network",
+   "actor": "User",
+   "goal": "Be told the check failed",
+   "state": "current",
+   "kind": "failure",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "facts": {
+     "network": false
+    }
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "check-offline"
+    }
+   ],
+   "requirements": [
+    "VR-UPDATE-001"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 112,
+     "quote": "check stays separate from install",
+     "kind": "decision"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-011",
+   "title": "Be told of updates at start",
+   "actor": "User",
+   "goal": "Hear of new versions without anything installing itself",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "auto-on"
+    },
+    {
+     "action": "close-settings"
+    },
+    {
+     "action": "launch-announce"
+    }
+   ],
+   "requirements": [
+    "VR-UPDATE-003"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 112,
+     "quote": "automatic checking is off by default and never installs",
+     "kind": "contract"
+    },
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 88,
+     "quote": "a toast announces an eligible update",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-012",
+   "title": "A failed install offers a manual download",
+   "actor": "User",
+   "goal": "Still get the new version",
+   "state": "pending",
+   "kind": "recovery",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "facts": {
+     "newer_version_published": true,
+     "download_signature_valid": false
+    }
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "check-updates"
+    },
+    {
+     "action": "install-fails"
+    },
+    {
+     "action": "manual-download"
+    }
+   ],
+   "requirements": [
+    "VR-UPDATE-005",
+    "VR-UPDATE-006"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/settings-licensing-update.md",
+     "line": 114,
+     "quote": "A failed install on `patch` stages the manual-download URL",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-013",
+   "title": "Turn diagnostics off and have it stay off",
+   "actor": "Privacy-minded user",
+   "goal": "Stop the app keeping a log",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "diag-off"
+    },
+    {
+     "action": "close-settings"
+    },
+    {
+     "action": "relaunch"
+    },
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "diag-view",
+     "picture": "The log file in the app data folder has gained no line since the restart."
+    }
+   ],
+   "requirements": [
+    "VR-LOG-003",
+    "VR-SET-006"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/logging-diagnostics-crash.md",
+     "line": 77,
+     "quote": "\"Off\" is honoured from the first native event after relaunch",
+     "kind": "contract"
+    },
+    {
+     "path": "docs/FEATURES.md",
+     "line": 276,
+     "quote": "can be turned off",
+     "kind": "doc"
+    },
+    {
+     "path": "PRODUCT.md",
+     "line": 203,
+     "quote": "toggleable in Settings",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-014",
+   "title": "Send the log to support",
+   "actor": "User with a problem",
+   "goal": "Share diagnostics only when they choose",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "diag-email"
+    }
+   ],
+   "requirements": [
+    "VR-LOG-001",
+    "VR-LOG-008"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/logging-diagnostics-crash.md",
+     "line": 74,
+     "quote": "sending happens only through the user's Email action",
+     "kind": "decision"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-015",
+   "title": "Clear the log",
+   "actor": "User",
+   "goal": "Empty the diagnostic record",
+   "state": "pending",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "diag-clear"
+    }
+   ],
+   "requirements": [
+    "VR-LOG-012"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/logging-diagnostics-crash.md",
+     "line": 81,
+     "quote": "Clear means the log is empty when success is shown",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-016",
+   "title": "Make ViewRight the default on Mac",
+   "actor": "Mac user",
+   "goal": "Open a file type with ViewRight from Finder",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "set-default"
+    }
+   ],
+   "requirements": [
+    "VR-SHELL-006"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PARITY.md",
+     "line": 87,
+     "quote": "the shell sets a default only if the running bundle id matches",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-SET-017",
+   "title": "Make ViewRight the default on Windows",
+   "actor": "Windows user",
+   "goal": "Open a file type with ViewRight from Explorer",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "open-settings"
+    },
+    {
+     "action": "open-os-defaults"
+    }
+   ],
+   "requirements": [
+    "VR-SHELL-006"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PARITY.md",
+     "line": 87,
+     "quote": "Windows opens the Default apps list",
+     "kind": "doc"
+    }
+   ]
+  }
+ ]
+}

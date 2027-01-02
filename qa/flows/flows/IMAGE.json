@@ -1,0 +1,137 @@
+{
+"schema":"ux-flow/1","product":"ViewRight","area":"IMAGE","title":"Pictures: viewing, editing and export",
+"screens":[
+{"id":"start","name":"App with no picture open","shows":["A way to open a file"]},
+{"id":"viewer","name":"Image tab","shows":["The picture with zoom, paging and editing tools"]},
+{"id":"edited","name":"Image tab with unsaved edits","shows":["The changed picture and an unsaved changes mark"]},
+{"id":"external","name":"External picture editor","shows":["The same picture in another program"]},
+{"id":"question","name":"Question before losing or overwriting work","shows":["A question with choices"]}
+],
+"actions":[
+{"id":"open-image","from":"start","to":"viewer","do":"open file","takes_value":true,"says":"Open the picture","outcomes":[{"see":"shown","target":{"role":"image","name":"the opened picture","label_known":false}}]},
+{"id":"open-refused","from":"start","to":"start","do":"open file","takes_value":true,"says":"Try to open a picture far over the size limit","outcomes":[{"see":"shown","target":{"role":"notice","name":"a message that names the size limit","label_known":false}},{"see":"not shown","target":{"role":"image","name":"the picture","label_known":false}}]},
+{"id":"zoom-in","from":"viewer","to":"viewer","do":"click","target":{"role":"button","name":"zoom in","label_known":false},"says":"Zoom in","outcomes":[{"see":"looks","target":{"role":"image","name":"the picture","label_known":false},"value":"Larger than before and not distorted"}]},
+{"id":"pan","from":"viewer","to":"viewer","do":"drag","target":{"role":"image","name":"the zoomed picture","label_known":false},"says":"Drag the zoomed picture","outcomes":[{"see":"looks","target":{"role":"image","name":"the picture","label_known":false},"value":"A different part of the picture is in view"}]},
+{"id":"fit","from":"viewer","to":"viewer","do":"click","target":{"role":"button","name":"fit","label_known":false},"says":"Choose fit","outcomes":[{"see":"looks","target":{"role":"image","name":"the picture","label_known":false},"value":"The whole picture is inside the view again"}]},
+{"id":"next","from":"viewer","to":"viewer","do":"press","value":"ArrowRight","says":"Press the right arrow key","outcomes":[{"see":"shown","target":{"role":"image","name":"the next picture of the folder","label_known":false}}]},
+{"id":"previous","from":"viewer","to":"viewer","do":"click","target":{"role":"button","name":"previous picture chevron","label_known":false},"says":"Click the previous chevron","outcomes":[{"see":"shown","target":{"role":"image","name":"the previous picture of the folder","label_known":false}}]},
+{"id":"show-details","from":"viewer","to":"viewer","do":"click","target":{"role":"button","name":"picture details","label_known":false},"says":"Look up the picture's camera details","outcomes":[{"see":"shown","target":{"role":"text","name":"camera details and location","label_known":false}}]},
+{"id":"rotate","from":"viewer","to":"edited","do":"click","target":{"role":"button","name":"rotate","label_known":false},"says":"Rotate a quarter turn","outcomes":[{"see":"looks","target":{"role":"image","name":"the picture","label_known":false},"value":"Turned by 90 degrees"},{"see":"shown","target":{"role":"status","name":"unsaved changes mark","label_known":false}}]},
+{"id":"crop","from":"viewer","to":"edited","do":"drag","target":{"role":"button","name":"crop","label_known":false},"says":"Choose crop, drag a box over the left half and apply it","outcomes":[{"see":"looks","target":{"role":"image","name":"the picture","label_known":false},"value":"Only the left half remains"}]},
+{"id":"adjust","from":"viewer","to":"edited","do":"choose","target":{"role":"slider","name":"grayscale","label_known":false},"takes_value":true,"says":"Raise the grayscale adjustment","outcomes":[{"see":"looks","target":{"role":"image","name":"the picture","label_known":false},"value":"No colour is left"}]},
+{"id":"flip","from":"edited","to":"edited","do":"click","target":{"role":"button","name":"flip horizontal","label_known":false},"says":"Flip horizontally","outcomes":[{"see":"looks","target":{"role":"image","name":"the picture","label_known":false},"value":"Mirrored left to right"}]},
+{"id":"add-text","from":"edited","to":"edited","do":"type","target":{"role":"button","name":"add text","label_known":false},"takes_value":true,"says":"Add a text box to the picture and type in it","outcomes":[{"see":"looks","target":{"role":"image","name":"the picture","label_known":false},"value":"The typed words appear on the picture"}]},
+{"id":"undo-edit","from":"edited","to":"edited","do":"press","value":"Ctrl+Z","says":"Undo the last change","outcomes":[{"see":"looks","target":{"role":"image","name":"the picture","label_known":false},"value":"The last change is gone and earlier ones remain"}]},
+{"id":"export","from":"edited","to":"edited","do":"choose","target":{"role":"button","name":"export","label_known":false},"takes_value":true,"says":"Export the picture to a new file","outcomes":[{"see":"shown","target":{"role":"image","name":"the edited picture, still open","label_known":false}}]},
+{"id":"export-resized","from":"edited","to":"edited","do":"choose","target":{"role":"button","name":"export with resize","label_known":false},"takes_value":true,"says":"Export with a new size","outcomes":[{"see":"shown","target":{"role":"image","name":"the edited picture, still open","label_known":false}}]},
+{"id":"save","from":"edited","to":"question","do":"press","value":"Ctrl+S","says":"Save","outcomes":[{"see":"shown","target":{"role":"dialog","name":"says the file changed on disk and asks what to do","label_known":false}}]},
+{"id":"save-big","from":"edited","to":"edited","do":"press","value":"Ctrl+S","says":"Save the edited picture","outcomes":[{"see":"shown","target":{"role":"notice","name":"says how large the picture is and what the limit is","label_known":false}}]},
+{"id":"outside-change","from":"edited","to":"edited","do":"another program writes","takes_value":true,"says":"Another program replaces the open picture's file","outcomes":[{"see":"file exists","file":"w/a.png"}]},
+{"id":"dismiss","from":"question","to":"edited","do":"press","value":"Escape","says":"Close the question without choosing","outcomes":[{"see":"not shown","target":{"role":"dialog","name":"the file changed question","label_known":false}},{"see":"shown","target":{"role":"status","name":"unsaved changes mark","label_known":false}}]},
+{"id":"close-dirty","from":"edited","to":"question","do":"press","value":"Ctrl+W","says":"Close the tab","outcomes":[{"see":"shown","target":{"role":"dialog","name":"asks about the unsaved changes","label_known":false}}]},
+{"id":"print","from":"viewer","to":"viewer","do":"press","value":"Ctrl+P","says":"Print the picture","outcomes":[{"see":"shown","target":{"role":"dialog","name":"print","label_known":false}}]},
+{"id":"edit-external","from":"viewer","to":"external","do":"click","target":{"role":"button","name":"edit in another app","label_known":false},"says":"Send the picture to an external editor","outcomes":[{"see":"shown","target":{"role":"window","name":"the external editor with this picture","label_known":false}}]},
+{"id":"tab-controls","from":"viewer","to":"viewer","do":"press","value":"Tab","says":"Press Tab through the picture controls","outcomes":[{"see":"looks","target":{"role":"toolbar","name":"picture controls","label_known":false},"value":"The control that has keyboard focus has a visible ring"}]}
+],
+"journeys":[
+{"id":"UJ-IMAGE-001","title":"Look closely at a picture","actor":"Person checking a screenshot","goal":"Zoom in, move around and see the whole again","state":"current","kind":"main","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"shot.png","sample":"A 3000 by 2000 PNG with a different letter in each corner"}]},
+"path":[{"action":"open-image","value":{"file":"shot.png"}},{"action":"zoom-in"},{"action":"pan"},{"action":"fit","outcomes":[{"see":"file unchanged","file":"shot.png"}]}],
+"requirements":["VR-IMAGE-001"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/FEATURES.md","line":214,"quote":"zoom, pan, fit","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-002","title":"Page through a folder in natural order","actor":"Person reviewing numbered photos","goal":"Move forward and back without opening each file","state":"current","kind":"main","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"f/p2.png","sample":"A small PNG showing a large 2"},{"name":"f/p10.png","sample":"A small PNG showing a large 10"},{"name":"f/p1.png","sample":"A small PNG showing a large 1"}]},
+"path":[{"action":"open-image","value":{"file":"f/p2.png"}},{"action":"next","picture":"The picture shows 10"},{"action":"previous","picture":"The picture shows 2 again"}],
+"requirements":["VR-IMAGE-002"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/FEATURES.md","line":215,"quote":"folder paging with arrow keys and chevrons","kind":"doc"},{"path":"docs/FEATURES.md","line":216,"quote":"natural sibling sort","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-003","title":"Paging never leaves the folder through a link","actor":"Person viewing a downloaded album","goal":"A link in the folder cannot pull in a picture from elsewhere","state":"current","kind":"boundary","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"d/a.png","sample":"A small PNG showing A"},{"name":"d/b.png","sample":"A small PNG showing B"},{"name":"out/secret.png","sample":"A small PNG showing S"}],"facts":{"link":"d/z.png is a symbolic link to out/secret.png"}},
+"path":[{"action":"open-image","value":{"file":"d/a.png"}},{"action":"next","picture":"Shows B"},{"action":"next","picture":"Never shows S"}],
+"requirements":["VR-IMAGE-002"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/FEATURES.md","line":217,"quote":"same-folder symlink containment checks","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-004","title":"Open a phone photo and read its details","actor":"Person with HEIC photos","goal":"See the photo and where and how it was taken","state":"current","kind":"main","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"photo.heic","sample":"A HEIC photo with made-up camera make, model and GPS position in its metadata"}]},
+"path":[{"action":"open-image","value":{"file":"photo.heic"}},{"action":"show-details","outcomes":[{"see":"file unchanged","file":"photo.heic"}]}],
+"requirements":["VR-IMAGE-001","VR-IMAGE-005"],"issues":[],"workorders":[],
+"sources":[{"path":"CHANGELOG.md","line":31,"quote":"HEIC and TIFF, camera details and location","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-005","title":"Rotate, flip, label and export a copy","actor":"Person preparing a picture to share","goal":"Make a changed copy and keep the original","state":"current","kind":"main","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"a.png","sample":"A 400 by 200 PNG, left half red, right half blue"}]},
+"path":[{"action":"open-image","value":{"file":"a.png"}},{"action":"rotate"},{"action":"flip"},{"action":"add-text","value":"made up label"},{"action":"export","value":"out.png","outcomes":[{"see":"file exists","file":"out.png"},{"see":"file unchanged","file":"a.png"}],"picture":"out.png is 200 by 400, turned, flipped and carries the label"}],
+"requirements":["VR-IMAGE-003"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/FEATURES.md","line":223,"quote":"text overlay","kind":"doc"},{"path":"docs/FEATURES.md","line":224,"quote":"export/save flows","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-006","title":"Crop and export at a smaller size","actor":"Person trimming a screenshot","goal":"Get a small cropped copy","state":"current","kind":"main","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"a.png","sample":"A 400 by 200 PNG, left half red, right half blue"}]},
+"path":[{"action":"open-image","value":{"file":"a.png"}},{"action":"crop"},{"action":"export-resized","value":"small.png at 100 by 100","outcomes":[{"see":"file exists","file":"small.png"},{"see":"file unchanged","file":"a.png"}],"picture":"small.png is 100 by 100 and all red"}],
+"requirements":["VR-IMAGE-003"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/FEATURES.md","line":222,"quote":"resize on export","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-007","title":"Adjust colour and take a step back","actor":"Person trying effects","goal":"Undo a change without losing the others","state":"current","kind":"recovery","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"a.png","sample":"A 400 by 200 PNG, left half red, right half blue"}]},
+"path":[{"action":"open-image","value":{"file":"a.png"}},{"action":"adjust","value":100},{"action":"flip"},{"action":"undo-edit","outcomes":[{"see":"file unchanged","file":"a.png"}],"picture":"Still grey, no longer mirrored"}],
+"requirements":["VR-IMAGE-003"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/FEATURES.md","line":221,"quote":"brightness, contrast, saturation, hue","kind":"doc"},{"path":"PRODUCT.md","line":115,"quote":"undo/redo and folder paging","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-008","title":"Closing an edited picture asks first","actor":"Person who edited and forgot","goal":"Not lose the edit silently","state":"current","kind":"recovery","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"a.png","sample":"A 400 by 200 PNG, left half red, right half blue"}]},
+"path":[{"action":"open-image","value":{"file":"a.png"}},{"action":"rotate"},{"action":"close-dirty","outcomes":[{"see":"file unchanged","file":"a.png"}]}],
+"requirements":["VR-IMAGE-003"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/contracts/text-and-image.md","line":138,"quote":"the dirty prompt appears on close","kind":"contract"}]},
+
+{"id":"UJ-IMAGE-009","title":"Saving over a picture changed elsewhere","actor":"Person with the picture open in two programs","goal":"The other program's work is not overwritten","state":"current","kind":"failure","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"w/a.png","sample":"A 400 by 200 PNG, left half red, right half blue"}]},
+"path":[{"action":"open-image","value":{"file":"w/a.png"}},{"action":"rotate"},{"action":"outside-change","value":"w/a.png replaced with an all green PNG"},{"action":"save","picture":"The file on disk is still the green picture"},{"action":"dismiss","picture":"The file on disk is still the green picture"}],
+"requirements":["VR-SAVE-004"],"issues":[],"workorders":[],
+"sources":[{"path":"CHANGELOG.md","line":61,"quote":"A file changed by another program is no longer overwritten","kind":"doc"},{"path":"docs/contracts/text-and-image.md","line":90,"quote":"Every save of any format, including image","kind":"contract"}]},
+
+{"id":"UJ-IMAGE-010","title":"An edit too large to save says why","actor":"Person enlarging a picture","goal":"Understand why saving failed","state":"current","kind":"failure","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"big.png","sample":"A PNG of random pixels, about 45 MiB on disk, that grows past the save limit once rotated and saved"}]},
+"path":[{"action":"open-image","value":{"file":"big.png"}},{"action":"rotate"},{"action":"save-big","outcomes":[{"see":"file unchanged","file":"big.png"}]}],
+"requirements":[],"issues":[],"workorders":[],
+"sources":[{"path":"CHANGELOG.md","line":75,"quote":"An edited picture that is too large to save says how large it is","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-011","title":"Print a large picture at actual size","actor":"Person printing a scan","goal":"Paper matches the real size","state":"current","kind":"main","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"scan.png","sample":"A 1200 by 600 PNG at 300 pixels per inch, 12 MB or more on disk"}]},
+"path":[{"action":"open-image","value":{"file":"scan.png"},"picture":"The size shown is the file's size on disk"},{"action":"print","picture":"Print preview shows the picture at 4 by 2 inches"}],
+"requirements":["VR-IMAGE-004"],"issues":[],"workorders":[],
+"sources":[{"path":"CHANGELOG.md","line":31,"quote":"printing at actual","kind":"doc"},{"path":"CHANGELOG.md","line":70,"quote":"The size shown for a very large image is the size of the file","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-012","title":"Edit a picture in another program","actor":"Person who needs more tools","goal":"Hand the open picture to the system's editor","state":"current","kind":"main","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"a.png","sample":"A small PNG"}]},
+"path":[{"action":"open-image","value":{"file":"a.png"}},{"action":"edit-external","outcomes":[{"see":"file unchanged","file":"a.png"}],"picture":"Windows opens Paint; macOS opens the default app for PNG"}],
+"requirements":["VR-IMAGE-006"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/contracts/text-and-image.md","line":106,"quote":"Only brokered image files with an allow-listed extension reach the OS opener","kind":"contract"},{"path":"docs/PARITY.md","line":84,"quote":"Opens Paint from the System known-folder path","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-013","title":"A huge picture is refused with the limit","actor":"Person opening an enormous scan","goal":"Learn why it does not open","state":"current","kind":"failure","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"huge.png","sample":"A PNG file of 300 MiB, over both limits the sources mention"}]},
+"path":[{"action":"open-refused","value":{"file":"huge.png"}}],
+"requirements":["VR-SAVE-007"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/contracts/text-and-image.md","line":92,"quote":"image (50 MiB)","kind":"contract"}]},
+
+{"id":"UJ-IMAGE-014","title":"See keyboard focus on picture controls","actor":"Keyboard user","goal":"Know which control Enter will press","state":"pending","kind":"boundary","platforms":["windows","macos"],
+"start":{"screen":"start","files":[{"name":"a.png","sample":"A small PNG"}]},
+"path":[{"action":"open-image","value":{"file":"a.png"}},{"action":"tab-controls"}],
+"requirements":["VR-IMAGE-008"],"issues":["Orthic-Labs/viewright#356"],"workorders":[],
+"sources":[{"path":"docs/contracts/text-and-image.md","line":108,"quote":"Every image-viewer control shows keyboard focus","kind":"contract","dated":"2026-10-29"}]},
+
+{"id":"UJ-IMAGE-015","title":"Pictures between the two size limits","actor":"Person with a 100 MiB TIFF","goal":"Know whether it opens","state":"disputed","kind":"boundary","question":"What byte and pixel limits apply to pictures, including HEIC and TIFF: 50 MiB, or 256 MiB and 200 million pixels?","platforms":["windows","macos"],"start":{"screen":"start"},"path":[],
+"requirements":["VR-IMAGE-010"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/contracts/text-and-image.md","line":92,"quote":"image (50 MiB)","kind":"contract"}]},
+
+{"id":"UJ-IMAGE-016","title":"What Save writes for an edited picture","actor":"Person saving an edited HEIC","goal":"Keep format and photo details","state":"disputed","kind":"main","question":"When an edited picture is saved, does it overwrite the file in its own format with its Exif, and what is written for HEIC, TIFF, SVG and animated GIF?","platforms":["windows","macos"],"start":{"screen":"start"},"path":[],
+"requirements":["VR-IMAGE-012"],"issues":[],"workorders":[],
+"sources":[{"path":"docs/FEATURES.md","line":224,"quote":"export/save flows","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-017","title":"When the photo's location appears","actor":"Person showing photos to others","goal":"Not reveal a location by accident","state":"disputed","kind":"boundary","question":"Must a picture's GPS position be shown only after the person asks for it?","platforms":["windows","macos"],"start":{"screen":"start"},"path":[],
+"requirements":["VR-IMAGE-011"],"issues":[],"workorders":[],
+"sources":[{"path":"CHANGELOG.md","line":31,"quote":"camera details and location","kind":"doc"}]},
+
+{"id":"UJ-IMAGE-018","title":"Open a damaged picture","actor":"Person with a broken download","goal":"Understand that the file is damaged","state":"disputed","kind":"failure","question":"What does the person see when a picture file is damaged or cannot be decoded?","platforms":["windows","macos"],"start":{"screen":"start"},"path":[],
+"requirements":["VR-IMAGE-001"],"issues":[],"workorders":[],
+"sources":[{"path":"README.md","line":21,"quote":"View and page through a folder","kind":"doc"}]}
+]
+}

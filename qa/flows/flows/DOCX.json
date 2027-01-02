@@ -1,0 +1,1735 @@
+{
+ "schema": "ux-flow/1",
+ "product": "ViewRight",
+ "area": "DOCX",
+ "title": "Word documents",
+ "screens": [
+  {
+   "id": "app",
+   "name": "App window with no document in front",
+   "shows": [
+    "Where a file can be opened or a new document made"
+   ]
+  },
+  {
+   "id": "read",
+   "name": "Word document being read",
+   "shows": [
+    "The document as pages",
+    "An Edit button"
+   ]
+  },
+  {
+   "id": "edit",
+   "name": "Word document being edited",
+   "shows": [
+    "Toolbar with an Experimental label",
+    "A Done button"
+   ]
+  },
+  {
+   "id": "find",
+   "name": "Find bar over a Word document being read",
+   "shows": [
+    "Search field and matches"
+   ]
+  },
+  {
+   "id": "replace",
+   "name": "Find and Replace over a Word document being edited",
+   "shows": [
+    "Search and replacement fields"
+   ]
+  },
+  {
+   "id": "close-ask",
+   "name": "Unsaved changes question",
+   "shows": [
+    "Choices to save or not"
+   ]
+  }
+ ],
+ "actions": [
+  {
+   "id": "open-docx",
+   "from": "app",
+   "to": "read",
+   "do": "open file",
+   "says": "Open the Word file.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the document as pages",
+      "label_known": false
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "button",
+      "name": "Edit",
+      "label_known": true
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "button",
+      "name": "Done",
+      "label_known": true
+     }
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "open-refused",
+   "from": "app",
+   "to": "app",
+   "do": "open file",
+   "says": "Open a Word file that is too big once unpacked.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "notice",
+      "name": "a message refusing the file",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "editor",
+      "name": "the Word editor",
+      "label_known": false
+     }
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "type-reading",
+   "from": "read",
+   "to": "read",
+   "do": "type",
+   "says": "Click in the text and type without pressing Edit.",
+   "outcomes": [
+    {
+     "see": "text does not contain",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "zzz"
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "status",
+      "name": "an unsaved-changes mark",
+      "label_known": false
+     }
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "press-edit",
+   "from": "read",
+   "to": "edit",
+   "do": "click",
+   "says": "Choose Edit.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "button",
+      "name": "Done",
+      "label_known": true
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "text",
+      "name": "Experimental",
+      "label_known": true
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Edit",
+    "label_known": true
+   }
+  },
+  {
+   "id": "press-done",
+   "from": "edit",
+   "to": "read",
+   "do": "press",
+   "says": "Press Escape or choose Done.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "button",
+      "name": "Edit",
+      "label_known": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "type-edit",
+   "from": "edit",
+   "to": "edit",
+   "do": "type",
+   "says": "Click after the last word and type.",
+   "outcomes": [
+    {
+     "see": "text contains",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "Updated in ViewRight"
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "status",
+      "name": "the tab marked as having unsaved changes",
+      "label_known": false
+     }
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "save",
+   "from": "edit",
+   "to": "edit",
+   "do": "press",
+   "says": "Press Ctrl+S (Cmd+S on Mac).",
+   "outcomes": [
+    {
+     "see": "not shown",
+     "target": {
+      "role": "status",
+      "name": "the unsaved-changes mark",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "save-as",
+   "from": "edit",
+   "to": "edit",
+   "do": "press",
+   "says": "Choose Save As and give a new name.",
+   "outcomes": [
+    {
+     "see": "file exists",
+     "file": "copy.docx"
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "tab",
+      "name": "copy.docx",
+      "label_known": false
+     }
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "reopen",
+   "from": "edit",
+   "to": "read",
+   "do": "relaunch",
+   "says": "Quit, start ViewRight again and open the saved file.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the document as pages",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "save-fails",
+   "from": "edit",
+   "to": "edit",
+   "do": "press",
+   "says": "Save while the file cannot be written.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "notice",
+      "name": "a message that saving failed",
+      "label_known": false
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "status",
+      "name": "the tab still marked as unsaved",
+      "label_known": false
+     }
+    },
+    {
+     "see": "text contains",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "Updated in ViewRight"
+    }
+   ]
+  },
+  {
+   "id": "external-write",
+   "from": "edit",
+   "to": "edit",
+   "do": "another program writes",
+   "says": "Another program overwrites the open file.",
+   "outcomes": [
+    {
+     "see": "text contains",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "Updated in ViewRight"
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "save-ask",
+   "from": "edit",
+   "to": "edit",
+   "do": "press",
+   "says": "Save, and close the question that appears without choosing.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "status",
+      "name": "the tab still marked as unsaved",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "close-tab",
+   "from": "edit",
+   "to": "close-ask",
+   "do": "click",
+   "says": "Close the tab.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "dialog",
+      "name": "a question about the unsaved changes",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the tab close button",
+    "label_known": false
+   }
+  },
+  {
+   "id": "choose-save",
+   "from": "close-ask",
+   "to": "app",
+   "do": "click",
+   "says": "Choose Save.",
+   "outcomes": [
+    {
+     "see": "not shown",
+     "target": {
+      "role": "tab",
+      "name": "the closed document",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "dialog",
+      "name": "the unsaved changes question",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Save",
+    "label_known": false
+   }
+  },
+  {
+   "id": "open-find",
+   "from": "read",
+   "to": "find",
+   "do": "press",
+   "says": "Press Ctrl+F (Cmd+F on Mac) and type a word from the document.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "each match marked",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "button",
+      "name": "Replace",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "button",
+      "name": "Replace all",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "open-replace",
+   "from": "edit",
+   "to": "replace",
+   "do": "press",
+   "says": "Press Ctrl+F (Cmd+F on Mac) and open Replace.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "text field",
+      "name": "the replacement field",
+      "label_known": false
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "button",
+      "name": "Replace all",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "close-find",
+   "from": "find",
+   "to": "read",
+   "do": "press",
+   "says": "Press Escape.",
+   "outcomes": [
+    {
+     "see": "not shown",
+     "target": {
+      "role": "text field",
+      "name": "the find field",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "replace-all",
+   "from": "replace",
+   "to": "replace",
+   "do": "type",
+   "says": "Search \"draft\", type \"final\" and choose Replace all.",
+   "outcomes": [
+    {
+     "see": "text contains",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "final"
+    },
+    {
+     "see": "text does not contain",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "draft"
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "status",
+      "name": "the tab marked as unsaved",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Replace all",
+    "label_known": false
+   }
+  },
+  {
+   "id": "format",
+   "from": "edit",
+   "to": "edit",
+   "do": "click",
+   "says": "Select a word and make it bold, then insert a table and a page break.",
+   "outcomes": [
+    {
+     "see": "looks",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "the word is bold, a table and a new page are there"
+    }
+   ],
+   "target": {
+    "role": "toolbar",
+    "name": "the Word toolbar",
+    "label_known": false
+   }
+  },
+  {
+   "id": "undo-redo",
+   "from": "edit",
+   "to": "edit",
+   "do": "press",
+   "says": "Undo the last change, then redo it.",
+   "outcomes": [
+    {
+     "see": "looks",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "the page break goes away and then comes back"
+    }
+   ]
+  },
+  {
+   "id": "zoom",
+   "from": "edit",
+   "to": "edit",
+   "do": "click",
+   "says": "Zoom in and then out as far as the controls go.",
+   "outcomes": [
+    {
+     "see": "looks",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "stops growing at 200% and stops shrinking at 50%"
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the zoom controls",
+    "label_known": false
+   }
+  },
+  {
+   "id": "make-list",
+   "from": "edit",
+   "to": "edit",
+   "do": "click",
+   "says": "Start a new bulleted list on an empty line and type two items.",
+   "outcomes": [
+    {
+     "see": "text contains",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "Apples"
+    },
+    {
+     "see": "looks",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "two bulleted items; the existing numbered list is unchanged"
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the bulleted list button",
+    "label_known": false
+   }
+  },
+  {
+   "id": "print",
+   "from": "read",
+   "to": "read",
+   "do": "click",
+   "says": "Choose Print.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "dialog",
+      "name": "the print dialog showing the document text",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Print",
+    "label_known": false
+   }
+  },
+  {
+   "id": "save-pdf",
+   "from": "read",
+   "to": "read",
+   "do": "click",
+   "says": "Choose Save as PDF and name the file.",
+   "outcomes": [
+    {
+     "see": "file exists",
+     "file": "letter.pdf"
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Save as PDF",
+    "label_known": true
+   }
+  },
+  {
+   "id": "look-review",
+   "from": "read",
+   "to": "read",
+   "do": "look",
+   "says": "Look at the pages.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "text",
+      "name": "the comment, the tracked insertion, the header and the footer",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "look-fallback",
+   "from": "read",
+   "to": "read",
+   "do": "look",
+   "says": "Look at what is shown when the pages would be blank.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "text",
+      "name": "the document text, read only",
+      "label_known": false
+     }
+    },
+    {
+     "see": "text does not contain",
+     "target": {
+      "role": "window",
+      "name": "the window",
+      "label_known": false
+     },
+     "value": "zzz"
+    }
+   ]
+  },
+  {
+   "id": "look-cjk",
+   "from": "read",
+   "to": "read",
+   "do": "look",
+   "says": "Look at a Chinese document whose pages rendered.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the rendered pages",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "notice",
+      "name": "the blank-page text overlay",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "new-docx",
+   "from": "app",
+   "to": "edit",
+   "do": "click",
+   "says": "Choose New DOCX.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "editor",
+      "name": "an empty Word document open for editing",
+      "label_known": false
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "tab",
+      "name": "an untitled Word document",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "New DOCX",
+    "label_known": true
+   }
+  }
+ ],
+ "journeys": [
+  {
+   "id": "UJ-DOCX-001",
+   "title": "Read a Word file, then edit and save it",
+   "actor": "Writer",
+   "goal": "Change a Word document",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     }
+    },
+    {
+     "action": "type-reading",
+     "value": "zzz"
+    },
+    {
+     "action": "press-edit"
+    },
+    {
+     "action": "type-edit",
+     "value": " Updated in ViewRight"
+    },
+    {
+     "action": "save",
+     "outcomes": [
+      {
+       "see": "file exists",
+       "file": "letter.docx"
+      }
+     ]
+    },
+    {
+     "action": "reopen",
+     "outcomes": [
+      {
+       "see": "text contains",
+       "target": {
+        "role": "document",
+        "name": "the page",
+        "label_known": false
+       },
+       "value": "Updated in ViewRight"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-001",
+    "VR-DOCX-002",
+    "VR-DOCX-008"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 34,
+     "quote": "One Edit button",
+     "kind": "doc"
+    },
+    {
+     "path": "CHANGELOG.md",
+     "line": 77,
+     "quote": "Typing in a Word document works after pressing Edit",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/FEATURES.md",
+     "line": 200,
+     "quote": "save and Save As through Rust document IO",
+     "kind": "doc"
+    },
+    {
+     "path": "CHANGELOG.md",
+     "line": 74,
+     "quote": "as editing a Word file is",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-002",
+   "title": "Save a Word file under a new name",
+   "actor": "Writer",
+   "goal": "Keep the original and write a changed copy",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     }
+    },
+    {
+     "action": "press-edit"
+    },
+    {
+     "action": "type-edit",
+     "value": " Updated in ViewRight"
+    },
+    {
+     "action": "save-as",
+     "value": "copy.docx",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "letter.docx"
+      }
+     ]
+    },
+    {
+     "action": "press-done"
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-002"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 200,
+     "quote": "save and Save As through Rust document IO",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-003",
+   "title": "Close a Word file with unsaved changes",
+   "actor": "Writer",
+   "goal": "Not lose work when closing",
+   "state": "pending",
+   "kind": "recovery",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     }
+    },
+    {
+     "action": "press-edit"
+    },
+    {
+     "action": "type-edit",
+     "value": " Updated in ViewRight"
+    },
+    {
+     "action": "close-tab"
+    },
+    {
+     "action": "choose-save"
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-005"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 86,
+     "quote": "Save from the toolbar, menu, Ctrl or Cmd+S and the close dialog all reach the same save",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-004",
+   "title": "A failed save keeps the file and the edits",
+   "actor": "Writer",
+   "goal": "Recover from a write that failed",
+   "state": "pending",
+   "kind": "failure",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     }
+    ],
+    "facts": {
+     "target_is_writable": false
+    }
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     }
+    },
+    {
+     "action": "press-edit"
+    },
+    {
+     "action": "type-edit",
+     "value": " Updated in ViewRight"
+    },
+    {
+     "action": "save-fails",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "letter.docx"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-003"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 84,
+     "quote": "on failure the file on disk is unchanged and the pane stays dirty",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-005",
+   "title": "The file changed elsewhere before saving",
+   "actor": "Writer",
+   "goal": "Not overwrite the other change without being asked",
+   "state": "current",
+   "kind": "failure",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     },
+     {
+      "name": "other.docx",
+      "sample": "A Word file reading \"Changed elsewhere\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     }
+    },
+    {
+     "action": "press-edit"
+    },
+    {
+     "action": "type-edit",
+     "value": " Updated in ViewRight"
+    },
+    {
+     "action": "external-write",
+     "value": {
+      "file": "other.docx"
+     }
+    },
+    {
+     "action": "save-ask",
+     "outcomes": [
+      {
+       "see": "file contains",
+       "value": "Changed elsewhere",
+       "file": "letter.docx"
+      }
+     ],
+     "picture": "Before closing it, the app asked whether to overwrite; letter.docx still holds the other program's text."
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-004"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 61,
+     "quote": "A file changed by another program is no longer overwritten",
+     "kind": "doc"
+    },
+    {
+     "path": "CHANGELOG.md",
+     "line": 62,
+     "quote": "closing that question does not count as",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-006",
+   "title": "Find while reading, replace all while editing",
+   "actor": "Writer",
+   "goal": "Locate and change a word everywhere",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     }
+    },
+    {
+     "action": "open-find"
+    },
+    {
+     "action": "close-find"
+    },
+    {
+     "action": "press-edit"
+    },
+    {
+     "action": "open-replace"
+    },
+    {
+     "action": "replace-all",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "letter.docx"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-013"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 202,
+     "quote": "shared Find/Replace provider",
+     "kind": "doc"
+    },
+    {
+     "path": "PRODUCT.md",
+     "line": 164,
+     "quote": "| DOCX                          |  ✓   |   ✓     |   ✓   |",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-007",
+   "title": "Format, insert and undo",
+   "actor": "Writer",
+   "goal": "Use the editing tools",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     }
+    },
+    {
+     "action": "press-edit"
+    },
+    {
+     "action": "format"
+    },
+    {
+     "action": "undo-redo",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "letter.docx"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-014"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 76,
+     "quote": "ViewRight owns toolbar, menus, find, print, save and dirty state",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-008",
+   "title": "Zoom has limits",
+   "actor": "Writer",
+   "goal": "Zoom the page without losing it",
+   "state": "pending",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     }
+    },
+    {
+     "action": "press-edit"
+    },
+    {
+     "action": "zoom"
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-014"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 63,
+     "quote": "zoom clamp 0.5-2",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-009",
+   "title": "Start a list that Word will keep",
+   "actor": "Writer",
+   "goal": "Add a list that looks right in Word",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     }
+    },
+    {
+     "action": "press-edit"
+    },
+    {
+     "action": "make-list"
+    },
+    {
+     "action": "save",
+     "picture": "Open the saved file in Word: the new list still has bullets and the old numbered list keeps its numbers."
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-017"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 38,
+     "quote": "Lists started in a Word file keep their bullets or numbers",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-010",
+   "title": "Print or save a Word file as PDF",
+   "actor": "Reader",
+   "goal": "Share the document as paper or PDF",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     }
+    },
+    {
+     "action": "print"
+    },
+    {
+     "action": "save-pdf",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "letter.docx"
+      }
+     ],
+     "picture": "letter.pdf shows the same text and layout as the pages."
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-015"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 30,
+     "quote": "and Save as PDF",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 13,
+     "quote": "print it",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-011",
+   "title": "See review marks and headers",
+   "actor": "Reviewer",
+   "goal": "Read comments, tracked changes, headers and footers",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "review.docx",
+      "sample": "A Word file with one comment, one tracked insertion, a header and a footer."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "review.docx"
+     }
+    },
+    {
+     "action": "look-review"
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-016"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 30,
+     "quote": "comments, tracked changes, headers and footers in view",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-012",
+   "title": "Read a file whose pages come out blank",
+   "actor": "Reader",
+   "goal": "Still read the words",
+   "state": "current",
+   "kind": "failure",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "blank-render.docx",
+      "sample": "A Word file known to paint only empty pages while its body holds the text \"Minutes of the garden club\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "blank-render.docx"
+     }
+    },
+    {
+     "action": "look-fallback",
+     "outcomes": [
+      {
+       "see": "text contains",
+       "target": {
+        "role": "document",
+        "name": "the read-only text",
+        "label_known": false
+       },
+       "value": "Minutes of the garden club"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-010"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 203,
+     "quote": "read-only extracted-text fallback",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-013",
+   "title": "No blank-page panel over Chinese that rendered",
+   "actor": "Reader",
+   "goal": "Read a Chinese document as pages",
+   "state": "pending",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "cjk.docx",
+      "sample": "A Word file with the paragraph \"花园俱乐部会议记录\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "cjk.docx"
+     }
+    },
+    {
+     "action": "look-cjk"
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-011"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 90,
+     "quote": "it never appears for a document that rendered its text",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-014",
+   "title": "A file that unpacks too large is refused",
+   "actor": "Reader",
+   "goal": "Be told why a huge file will not open",
+   "state": "pending",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "bomb.docx",
+      "sample": "A Word package with 20,001 ZIP entries."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-refused",
+     "value": {
+      "file": "bomb.docx"
+     }
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-006",
+    "VR-DOCX-007"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 82,
+     "quote": "is refused with a typed message before expansion and the editor never mounts",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-015",
+   "title": "Start a new Word document",
+   "actor": "Writer",
+   "goal": "Write and save a new Word file",
+   "state": "pending",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [
+    {
+     "action": "new-docx",
+     "outcomes": [
+      {
+       "see": "file absent",
+       "file": "new.docx"
+      }
+     ]
+    },
+    {
+     "action": "type-edit",
+     "value": "Updated in ViewRight"
+    },
+    {
+     "action": "save-as",
+     "value": "copy.docx"
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-018"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 68,
+     "quote": "\"New DOCX\" builds a stored ZIP in memory",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-016",
+   "title": "Experimental label while reading",
+   "actor": "Reader",
+   "goal": "Know Word support is experimental",
+   "state": "pending",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "letter.docx",
+      "sample": "A one-page Word file reading \"Hello Word. This is a draft.\" with one numbered list of two items."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-docx",
+     "value": {
+      "file": "letter.docx"
+     },
+     "outcomes": [
+      {
+       "see": "shown",
+       "target": {
+        "role": "text",
+        "name": "Experimental",
+        "label_known": true
+       }
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-DOCX-009"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 88,
+     "quote": "show it in read mode too",
+     "kind": "decision"
+    }
+   ]
+  },
+  {
+   "id": "UJ-DOCX-017",
+   "title": "Copy a Word document as Markdown",
+   "actor": "Writer",
+   "goal": "Get the content as Markdown",
+   "state": "disputed",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [],
+   "requirements": [
+    "VR-DOCX-021"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 66,
+     "quote": "for a palette action",
+     "kind": "contract"
+    },
+    {
+     "path": "docs/ROADMAP.md",
+     "line": 67,
+     "quote": "Export/Copy as Markdown",
+     "kind": "doc"
+    }
+   ],
+   "question": "Is 'Copy as Markdown' for a Word document a current feature, and what Markdown must it produce?"
+  },
+  {
+   "id": "UJ-DOCX-018",
+   "title": "Open a damaged or protected Word file",
+   "actor": "Reader",
+   "goal": "Understand why the file will not open",
+   "state": "disputed",
+   "kind": "failure",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [],
+   "requirements": [
+    "VR-DOCX-022"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/docx.md",
+     "line": 13,
+     "quote": "Open a Word file, show it as pages",
+     "kind": "contract"
+    }
+   ],
+   "question": "What must the person see for a DOCX that is not a valid package or is password-encrypted?"
+  }
+ ]
+}

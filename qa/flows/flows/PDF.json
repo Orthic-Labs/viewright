@@ -1,0 +1,3399 @@
+{
+ "schema": "ux-flow/1",
+ "product": "ViewRight",
+ "area": "PDF",
+ "title": "PDF reading, editing, pages, forms, redaction, recognition and printing",
+ "screens": [
+  {
+   "id": "app",
+   "name": "App window with no PDF in front",
+   "shows": [
+    "Where a file can be opened"
+   ]
+  },
+  {
+   "id": "password",
+   "name": "Password prompt",
+   "shows": [
+    "A field asking for the PDF password"
+   ]
+  },
+  {
+   "id": "view",
+   "name": "PDF in View mode",
+   "shows": [
+    "The pages",
+    "Pages, Find, Page, Zoom, Rotate, Print and Edit PDF controls"
+   ]
+  },
+  {
+   "id": "edit",
+   "name": "Edit PDF mode",
+   "shows": [
+    "Done, Edit text, Add text, Highlight, Draw, Image, Font, Size and Color",
+    "An Experimental label"
+   ]
+  },
+  {
+   "id": "find",
+   "name": "PDF with the find bar open",
+   "shows": [
+    "Search field and marked matches"
+   ]
+  },
+  {
+   "id": "present",
+   "name": "Full-screen presentation",
+   "shows": [
+    "One page filling the screen"
+   ]
+  },
+  {
+   "id": "organise",
+   "name": "Page organising controls",
+   "shows": [
+    "Each page with move, turn, delete and extract choices"
+   ]
+  }
+ ],
+ "actions": [
+  {
+   "id": "open-pdf",
+   "from": "app",
+   "to": "view",
+   "do": "open file",
+   "says": "Open the PDF.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the first page of the PDF",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "button",
+      "name": "Done",
+      "label_known": true
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "button",
+      "name": "Edit PDF",
+      "label_known": true
+     }
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "open-locked",
+   "from": "app",
+   "to": "password",
+   "do": "open file",
+   "says": "Open the password-protected PDF.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "dialog",
+      "name": "a prompt asking for the password",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "page",
+      "name": "the page text",
+      "label_known": false
+     }
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "password-right",
+   "from": "password",
+   "to": "view",
+   "do": "type",
+   "says": "Type the right password and confirm.",
+   "outcomes": [
+    {
+     "see": "not shown",
+     "target": {
+      "role": "dialog",
+      "name": "the password prompt",
+      "label_known": false
+     }
+    },
+    {
+     "see": "text contains",
+     "target": {
+      "role": "document",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "Quarterly plan"
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "password-wrong",
+   "from": "password",
+   "to": "password",
+   "do": "type",
+   "says": "Type a wrong password and confirm.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "dialog",
+      "name": "the password prompt",
+      "label_known": false
+     }
+    },
+    {
+     "see": "text does not contain",
+     "target": {
+      "role": "window",
+      "name": "the window",
+      "label_known": false
+     },
+     "value": "Quarterly plan"
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "zoom-in",
+   "from": "view",
+   "to": "view",
+   "do": "click",
+   "says": "Zoom in.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the page drawn larger",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "dialog",
+      "name": "a second password prompt",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Zoom",
+    "label_known": true
+   }
+  },
+  {
+   "id": "rotate",
+   "from": "view",
+   "to": "view",
+   "do": "click",
+   "says": "Rotate the view.",
+   "outcomes": [
+    {
+     "see": "looks",
+     "target": {
+      "role": "page",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "turned a quarter turn"
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Rotate",
+    "label_known": true
+   }
+  },
+  {
+   "id": "pages-panel",
+   "from": "view",
+   "to": "view",
+   "do": "click",
+   "says": "Open the page thumbnails and click page 3.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "thumbnail",
+      "name": "one small picture per page",
+      "label_known": false
+     }
+    },
+    {
+     "see": "text contains",
+     "target": {
+      "role": "document",
+      "name": "the visible page",
+      "label_known": false
+     },
+     "value": "Page three"
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Pages",
+    "label_known": true
+   }
+  },
+  {
+   "id": "reopen",
+   "from": "view",
+   "to": "view",
+   "do": "relaunch",
+   "says": "Quit ViewRight, start it again and open the same PDF.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the first page of the PDF",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "present",
+   "from": "view",
+   "to": "present",
+   "do": "click",
+   "says": "Choose full-screen presentation.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "one page filling the whole screen",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "toolbar",
+      "name": "the PDF toolbar",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the full-screen presentation control",
+    "label_known": false
+   }
+  },
+  {
+   "id": "leave-present",
+   "from": "present",
+   "to": "view",
+   "do": "press",
+   "says": "Press Escape.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "button",
+      "name": "Edit PDF",
+      "label_known": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "click-link",
+   "from": "view",
+   "to": "view",
+   "do": "click",
+   "says": "Click a link on the page.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the first page of the PDF",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "link",
+    "name": "a link printed on the page",
+    "label_known": false
+   },
+   "takes_value": true
+  },
+  {
+   "id": "print",
+   "from": "view",
+   "to": "view",
+   "do": "click",
+   "says": "Choose Print.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "dialog",
+      "name": "the print dialog offering this document",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Print",
+    "label_known": true
+   }
+  },
+  {
+   "id": "open-find",
+   "from": "view",
+   "to": "find",
+   "do": "press",
+   "says": "Press Ctrl+F (Cmd+F on Mac).",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "text field",
+      "name": "the find field",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "button",
+      "name": "Replace",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "find-term",
+   "from": "find",
+   "to": "find",
+   "do": "type",
+   "says": "Type the search text.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "status",
+      "name": "the number of matches",
+      "label_known": false
+     }
+    },
+    {
+     "see": "looks",
+     "target": {
+      "role": "page",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "every match is highlighted over exactly its letters"
+    }
+   ],
+   "target": {
+    "role": "text field",
+    "name": "the find field",
+    "label_known": false
+   },
+   "takes_value": true
+  },
+  {
+   "id": "find-none",
+   "from": "find",
+   "to": "find",
+   "do": "type",
+   "says": "Type a word that is not in the document.",
+   "outcomes": [
+    {
+     "see": "text contains",
+     "target": {
+      "role": "status",
+      "name": "the match count",
+      "label_known": false
+     },
+     "value": "0"
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "button",
+      "name": "Replace",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "text field",
+    "name": "the find field",
+    "label_known": false
+   },
+   "takes_value": true
+  },
+  {
+   "id": "edit-pdf",
+   "from": "view",
+   "to": "edit",
+   "do": "click",
+   "says": "Choose Edit PDF.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "button",
+      "name": "Done",
+      "label_known": true
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "toolbar",
+      "name": "Edit text, Add text, Highlight, Draw and Image tools",
+      "label_known": false
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "text",
+      "name": "Experimental",
+      "label_known": true
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Edit PDF",
+    "label_known": true
+   }
+  },
+  {
+   "id": "done",
+   "from": "edit",
+   "to": "view",
+   "do": "click",
+   "says": "Choose Done.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "button",
+      "name": "Edit PDF",
+      "label_known": true
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "button",
+      "name": "Done",
+      "label_known": true
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Done",
+    "label_known": true
+   }
+  },
+  {
+   "id": "edit-line",
+   "from": "edit",
+   "to": "edit",
+   "do": "replace text",
+   "says": "With Edit text, click a line, replace its words and click outside it.",
+   "outcomes": [
+    {
+     "see": "text contains",
+     "target": {
+      "role": "page",
+      "name": "the edited page",
+      "label_known": false
+     },
+     "value": "CAR YOU LIST, YOU WIN."
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "status",
+      "name": "the tab marked as having unsaved changes",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "text",
+    "name": "a line of text on the page",
+    "label_known": false
+   },
+   "takes_value": true
+  },
+  {
+   "id": "escape-draft",
+   "from": "edit",
+   "to": "edit",
+   "do": "press",
+   "says": "Click a line, type something else and press Escape.",
+   "outcomes": [
+    {
+     "see": "text contains",
+     "target": {
+      "role": "page",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "CAR YOU LIST."
+    },
+    {
+     "see": "text does not contain",
+     "target": {
+      "role": "page",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "discard me"
+    }
+   ]
+  },
+  {
+   "id": "click-away-type",
+   "from": "edit",
+   "to": "edit",
+   "do": "type",
+   "says": "Choose Add text, click an empty spot, type a line and click outside it.",
+   "outcomes": [
+    {
+     "see": "text contains",
+     "target": {
+      "role": "page",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "Approved on Friday"
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "status",
+      "name": "the tab marked as having unsaved changes",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Add text",
+    "label_known": true
+   },
+   "takes_value": true
+  },
+  {
+   "id": "style-text",
+   "from": "edit",
+   "to": "edit",
+   "do": "choose",
+   "says": "With the added text selected, choose the font Source Serif 4, size 34 and a red colour.",
+   "outcomes": [
+    {
+     "see": "looks",
+     "target": {
+      "role": "page",
+      "name": "the added line",
+      "label_known": false
+     },
+     "value": "serif letters, 34 pt, red"
+    }
+   ],
+   "target": {
+    "role": "choice",
+    "name": "Font",
+    "label_known": true
+   }
+  },
+  {
+   "id": "type-long",
+   "from": "edit",
+   "to": "edit",
+   "do": "replace text",
+   "says": "Replace a line with text far too long for the space beside it.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "notice",
+      "name": "an overflow mark on the page",
+      "label_known": false
+     }
+    },
+    {
+     "see": "disabled",
+     "target": {
+      "role": "button",
+      "name": "Save",
+      "label_known": false
+     }
+    },
+    {
+     "see": "looks",
+     "target": {
+      "role": "page",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "neighbouring words have not moved or shrunk"
+    }
+   ],
+   "target": {
+    "role": "text",
+    "name": "a line of text on the page",
+    "label_known": false
+   },
+   "takes_value": true
+  },
+  {
+   "id": "type-missing",
+   "from": "edit",
+   "to": "edit",
+   "do": "replace text",
+   "says": "Edit a line and type a character the font cannot write, then click outside.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "notice",
+      "name": "the reason the edit is refused",
+      "label_known": false
+     }
+    },
+    {
+     "see": "text does not contain",
+     "target": {
+      "role": "page",
+      "name": "the saved-looking page text",
+      "label_known": false
+     },
+     "value": "□"
+    }
+   ],
+   "target": {
+    "role": "text",
+    "name": "a line of text on the page",
+    "label_known": false
+   },
+   "takes_value": true
+  },
+  {
+   "id": "click-uneditable",
+   "from": "edit",
+   "to": "edit",
+   "do": "click",
+   "says": "Click content that cannot be edited.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "notice",
+      "name": "a message saying why this cannot be edited",
+      "label_known": false
+     }
+    },
+    {
+     "see": "text does not contain",
+     "target": {
+      "role": "notice",
+      "name": "the message",
+      "label_known": false
+     },
+     "value": "Couldn't find text"
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "text field",
+      "name": "a text editing box",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "text",
+    "name": "skewed or scanned words on the page",
+    "label_known": false
+   }
+  },
+  {
+   "id": "undo",
+   "from": "edit",
+   "to": "edit",
+   "do": "press",
+   "says": "Press Ctrl+Z (Cmd+Z on Mac) with no text box focused.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the latest change removed from the page",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "annotate",
+   "from": "edit",
+   "to": "edit",
+   "do": "click",
+   "says": "Highlight a line, draw a stroke, add a note of free text and place an image stamp.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the highlight, the ink stroke, the free text and the stamp",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "Highlight",
+    "label_known": true
+   }
+  },
+  {
+   "id": "sign",
+   "from": "edit",
+   "to": "edit",
+   "do": "drag",
+   "says": "Draw a signature and place it at the foot of the page.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "image",
+      "name": "the drawn signature on the page",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the signature control",
+    "label_known": false
+   }
+  },
+  {
+   "id": "fill-form",
+   "from": "edit",
+   "to": "edit",
+   "do": "type",
+   "says": "Type into a form field, on the page or in the field list.",
+   "outcomes": [
+    {
+     "see": "text contains",
+     "target": {
+      "role": "list",
+      "name": "the form field list",
+      "label_known": false
+     },
+     "value": "Rowan Example"
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "text",
+      "name": "the label taken from the words beside a nameless field",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "text field",
+    "name": "a form field",
+    "label_known": false
+   },
+   "takes_value": true
+  },
+  {
+   "id": "redact",
+   "from": "edit",
+   "to": "edit",
+   "do": "drag",
+   "says": "Choose redaction and drag a box over the secret line, then apply it.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the area blacked out or emptied",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the redaction control",
+    "label_known": false
+   }
+  },
+  {
+   "id": "save",
+   "from": "edit",
+   "to": "edit",
+   "do": "press",
+   "says": "Press Ctrl+S (Cmd+S on Mac).",
+   "outcomes": [
+    {
+     "see": "not shown",
+     "target": {
+      "role": "status",
+      "name": "the unsaved-changes mark",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "save-refused",
+   "from": "edit",
+   "to": "edit",
+   "do": "press",
+   "says": "Press Ctrl+S (Cmd+S on Mac) after the file was changed elsewhere.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "dialog",
+      "name": "a message that the PDF changed on disk",
+      "label_known": false
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "status",
+      "name": "the tab still marked as having unsaved changes",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "save-as",
+   "from": "edit",
+   "to": "edit",
+   "do": "press",
+   "says": "Choose Save As and give a new file name.",
+   "outcomes": [
+    {
+     "see": "file exists",
+     "file": "copy.pdf"
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "tab",
+      "name": "copy.pdf",
+      "label_known": false
+     }
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "save-as-view",
+   "from": "view",
+   "to": "view",
+   "do": "press",
+   "says": "Choose Save As and give a new file name.",
+   "outcomes": [
+    {
+     "see": "file exists",
+     "file": "copy.pdf"
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "external-write",
+   "from": "edit",
+   "to": "edit",
+   "do": "another program writes",
+   "says": "Another program overwrites the open PDF.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the unsaved edit still on screen",
+      "label_known": false
+     }
+    }
+   ],
+   "takes_value": true
+  },
+  {
+   "id": "organise",
+   "from": "view",
+   "to": "organise",
+   "do": "click",
+   "says": "Open the page organising controls.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "thumbnail",
+      "name": "each page with move, turn, delete and extract choices",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the page organising control",
+    "label_known": false
+   }
+  },
+  {
+   "id": "rearrange",
+   "from": "organise",
+   "to": "organise",
+   "do": "drag",
+   "says": "Delete page 2, move the last page to the front and turn it.",
+   "outcomes": [
+    {
+     "see": "count is",
+     "target": {
+      "role": "thumbnail",
+      "name": "page thumbnails",
+      "label_known": false
+     },
+     "value": 2
+    },
+    {
+     "see": "looks",
+     "target": {
+      "role": "thumbnail",
+      "name": "the first thumbnail",
+      "label_known": false
+     },
+     "value": "the former last page, turned"
+    }
+   ],
+   "target": {
+    "role": "thumbnail",
+    "name": "a page thumbnail",
+    "label_known": false
+   }
+  },
+  {
+   "id": "extract",
+   "from": "organise",
+   "to": "organise",
+   "do": "click",
+   "says": "Select pages 3 and 1 in that order, extract them and name the new file.",
+   "outcomes": [
+    {
+     "see": "file exists",
+     "file": "picked.pdf"
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the extract control",
+    "label_known": false
+   }
+  },
+  {
+   "id": "save-pages",
+   "from": "organise",
+   "to": "organise",
+   "do": "press",
+   "says": "Save the page changes.",
+   "outcomes": [
+    {
+     "see": "not shown",
+     "target": {
+      "role": "status",
+      "name": "the unsaved-changes mark",
+      "label_known": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "list-notes",
+   "from": "view",
+   "to": "view",
+   "do": "click",
+   "says": "Open the list of notes and highlights and click one.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "list",
+      "name": "the notes and highlights in the document",
+      "label_known": false
+     }
+    },
+    {
+     "see": "text contains",
+     "target": {
+      "role": "document",
+      "name": "the visible page",
+      "label_known": false
+     },
+     "value": "Page three"
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the notes and highlights list",
+    "label_known": false
+   }
+  },
+  {
+   "id": "recognise-page",
+   "from": "view",
+   "to": "view",
+   "do": "click",
+   "says": "Recognise the text of this page.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "text",
+      "name": "selectable recognised text over the scanned words",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the recognise-page control",
+    "label_known": false
+   }
+  },
+  {
+   "id": "recognise-all",
+   "from": "view",
+   "to": "view",
+   "do": "click",
+   "says": "Recognise the text of the whole document.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "status",
+      "name": "progress through the pages",
+      "label_known": false
+     }
+    },
+    {
+     "see": "shown",
+     "target": {
+      "role": "text",
+      "name": "selectable recognised text on every page",
+      "label_known": false
+     }
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the recognise-whole-document control",
+    "label_known": false
+   }
+  },
+  {
+   "id": "make-searchable",
+   "from": "view",
+   "to": "view",
+   "do": "click",
+   "says": "Make the scanned pages searchable and save to a new file.",
+   "outcomes": [
+    {
+     "see": "file exists",
+     "file": "searchable.pdf"
+    },
+    {
+     "see": "looks",
+     "target": {
+      "role": "page",
+      "name": "the page",
+      "label_known": false
+     },
+     "value": "looks the same as the scan did"
+    }
+   ],
+   "target": {
+    "role": "button",
+    "name": "the make-searchable control",
+    "label_known": false
+   }
+  },
+  {
+   "id": "look-scan",
+   "from": "view",
+   "to": "view",
+   "do": "look",
+   "says": "Look at the toolbar of a scanned page on a computer with no text recognition.",
+   "outcomes": [
+    {
+     "see": "shown",
+     "target": {
+      "role": "page",
+      "name": "the first page of the PDF",
+      "label_known": false
+     }
+    },
+    {
+     "see": "not shown",
+     "target": {
+      "role": "button",
+      "name": "a recognise-text button",
+      "label_known": false
+     }
+    }
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "id": "UJ-PDF-001",
+   "title": "Read a PDF and move around it",
+   "actor": "Reader",
+   "goal": "Read without changing the file",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "pages-panel"
+    },
+    {
+     "action": "zoom-in"
+    },
+    {
+     "action": "rotate",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      },
+      {
+       "see": "not shown",
+       "target": {
+        "role": "status",
+        "name": "an unsaved-changes mark",
+        "label_known": false
+       }
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-001",
+    "VR-PDF-027"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 150,
+     "quote": "pdf.js viewer plus annotation editor layer",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 24,
+     "quote": "viewing, printing, search",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-002",
+   "title": "Come back to the same place",
+   "actor": "Reader",
+   "goal": "Reopen a PDF where they left it",
+   "state": "current",
+   "kind": "recovery",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "pages-panel"
+    },
+    {
+     "action": "zoom-in"
+    },
+    {
+     "action": "reopen",
+     "outcomes": [
+      {
+       "see": "text contains",
+       "target": {
+        "role": "document",
+        "name": "the visible page",
+        "label_known": false
+       },
+       "value": "Page three"
+      },
+      {
+       "see": "shown",
+       "target": {
+        "role": "page",
+        "name": "the same zoom as before quitting",
+        "label_known": false
+       }
+      },
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-027"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 150,
+     "quote": "pdf.js viewer",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-003",
+   "title": "Present a PDF full screen",
+   "actor": "Presenter",
+   "goal": "Show pages full screen and return",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "present"
+    },
+    {
+     "action": "leave-present"
+    }
+   ],
+   "requirements": [
+    "VR-PDF-027"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 182,
+     "quote": "present full screen",
+     "kind": "doc"
+    },
+    {
+     "path": "CHANGELOG.md",
+     "line": 26,
+     "quote": "present full screen",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-004",
+   "title": "Follow a web link in a PDF",
+   "actor": "Reader",
+   "goal": "Open a link printed in the document",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "links.pdf",
+      "sample": "A one-page PDF with a link \"Example site\" to https://example.com/."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "links.pdf"
+     }
+    },
+    {
+     "action": "click-link",
+     "value": "Example site",
+     "outcomes": [
+      {
+       "see": "shown",
+       "target": {
+        "role": "page",
+        "name": "https://example.com/ opened in the system browser or a ViewRight web tab",
+        "label_known": false
+       }
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-028"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 179,
+     "quote": "PDF links are clickable",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/ARCHITECTURE.md",
+     "line": 70,
+     "quote": "Explicit web navigation is allowlisted to `http` and `https`",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-005",
+   "title": "A link to a local file or script does nothing",
+   "actor": "Reader",
+   "goal": "Stay safe from a hostile link",
+   "state": "pending",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "bad-links.pdf",
+      "sample": "A one-page PDF with a link whose target is a file: address and one whose target is a javascript: action."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "bad-links.pdf"
+     }
+    },
+    {
+     "action": "click-link",
+     "value": "the file: link",
+     "outcomes": [
+      {
+       "see": "not shown",
+       "target": {
+        "role": "window",
+        "name": "any file, program or new window opened by the link",
+        "label_known": false
+       }
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-028"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/ARCHITECTURE.md",
+     "line": 70,
+     "quote": "Explicit web navigation is allowlisted to `http` and `https`",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-006",
+   "title": "Open a protected PDF",
+   "actor": "Reader",
+   "goal": "Read a password-protected PDF, typing the password once",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "locked.pdf",
+      "sample": "A one-page encrypted PDF with user password \"river-42\" whose page reads \"Quarterly plan\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-locked",
+     "value": {
+      "file": "locked.pdf"
+     }
+    },
+    {
+     "action": "password-wrong",
+     "value": "wrong"
+    },
+    {
+     "action": "password-right",
+     "value": "river-42"
+    },
+    {
+     "action": "zoom-in",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "locked.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-024"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 89,
+     "quote": "asks for its password once",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/FEATURES.md",
+     "line": 159,
+     "quote": "password prompt",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-007",
+   "title": "A protected PDF cannot be edited",
+   "actor": "Reader",
+   "goal": "Learn that a protected PDF is read only",
+   "state": "current",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "locked.pdf",
+      "sample": "A one-page encrypted PDF with user password \"river-42\" whose page reads \"Quarterly plan\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-locked",
+     "value": {
+      "file": "locked.pdf"
+     }
+    },
+    {
+     "action": "password-right",
+     "value": "river-42",
+     "outcomes": [
+      {
+       "see": "disabled",
+       "target": {
+        "role": "button",
+        "name": "Edit PDF",
+        "label_known": true
+       }
+      },
+      {
+       "see": "file unchanged",
+       "file": "locked.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-024"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 772,
+     "quote": "encrypted PDF cannot be edited",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-008",
+   "title": "Find words in a PDF",
+   "actor": "Reader",
+   "goal": "Find every occurrence, even of words drawn in pieces",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "open-find"
+    },
+    {
+     "action": "find-term",
+     "value": "LIST"
+    },
+    {
+     "action": "find-none",
+     "value": "zebra"
+    }
+   ],
+   "requirements": [
+    "VR-PDF-025"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 87,
+     "quote": "finds words drawn in pieces, marks every match",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/ARCHITECTURE.md",
+     "line": 129,
+     "quote": "| PDF | yes | no |",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-009",
+   "title": "Highlights stay on the matched letters",
+   "actor": "Reader",
+   "goal": "See matches marked correctly after unusual letters and double spaces",
+   "state": "pending",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "dotted.pdf",
+      "sample": "A one-page PDF with the line \"İstanbul  harbour map\" (capital I with dot, two spaces after it)."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "dotted.pdf"
+     }
+    },
+    {
+     "action": "open-find"
+    },
+    {
+     "action": "find-term",
+     "value": "harbour map"
+    }
+   ],
+   "requirements": [
+    "VR-PDF-026"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/pdf.md",
+     "line": 45,
+     "quote": "A find fix said to exist is not in HEAD",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-010",
+   "title": "Fix a line of existing text and save",
+   "actor": "Editor",
+   "goal": "Correct wording in a PDF",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "edit-line",
+     "value": "CAR YOU LIST, YOU WIN.",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ]
+    },
+    {
+     "action": "save",
+     "outcomes": [
+      {
+       "see": "file contains",
+       "value": "CAR YOU LIST, YOU WIN.",
+       "file": "deck.pdf"
+      }
+     ]
+    },
+    {
+     "action": "done"
+    }
+   ],
+   "requirements": [
+    "VR-PDF-001",
+    "VR-PDF-003",
+    "VR-PDF-012",
+    "VR-PDF-023"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 15,
+     "quote": "click exact visible text & edit it inline",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 22,
+     "quote": "reopen saved result",
+     "kind": "doc"
+    },
+    {
+     "path": "CHANGELOG.md",
+     "line": 74,
+     "quote": "Editing a PDF is marked Experimental",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-011",
+   "title": "Add a line of styled text",
+   "actor": "Editor",
+   "goal": "Write a new line in a chosen font, size and colour",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "click-away-type",
+     "value": "Approved on Friday"
+    },
+    {
+     "action": "style-text"
+    },
+    {
+     "action": "save-as",
+     "value": "copy.pdf",
+     "outcomes": [
+      {
+       "see": "file contains",
+       "value": "Approved on Friday",
+       "file": "copy.pdf"
+      },
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-007",
+    "VR-PDF-008",
+    "VR-PDF-014"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 16,
+     "quote": "add text at a clicked page position",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 17,
+     "quote": "change font family, size, & color",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 866,
+     "quote": "Save As leaves source unchanged",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-012",
+   "title": "Leave editing without writing the file",
+   "actor": "Editor",
+   "goal": "Back out of edits safely",
+   "state": "current",
+   "kind": "recovery",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "escape-draft"
+    },
+    {
+     "action": "click-away-type",
+     "value": "Approved on Friday"
+    },
+    {
+     "action": "done",
+     "outcomes": [
+      {
+       "see": "text contains",
+       "target": {
+        "role": "page",
+        "name": "the page",
+        "label_known": false
+       },
+       "value": "Approved on Friday"
+      },
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      },
+      {
+       "see": "shown",
+       "target": {
+        "role": "status",
+        "name": "the tab marked as having unsaved changes",
+        "label_known": false
+       }
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-002"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 113,
+     "quote": "It never saves",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 116,
+     "quote": "Escape discards active draft",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-013",
+   "title": "Undo back to the saved document",
+   "actor": "Editor",
+   "goal": "Take back changes until nothing is changed",
+   "state": "current",
+   "kind": "recovery",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "edit-line",
+     "value": "CAR YOU LIST, YOU WIN."
+    },
+    {
+     "action": "undo",
+     "outcomes": [
+      {
+       "see": "text contains",
+       "target": {
+        "role": "page",
+        "name": "the page",
+        "label_known": false
+       },
+       "value": "CAR YOU LIST."
+      },
+      {
+       "see": "not shown",
+       "target": {
+        "role": "status",
+        "name": "the unsaved-changes mark",
+        "label_known": false
+       }
+      },
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-020"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 90,
+     "quote": "Undoing the last change to a PDF shows it as saved again",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/FEATURES.md",
+     "line": 176,
+     "quote": "unified undo",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-014",
+   "title": "Redo a PDF text edit",
+   "actor": "Editor",
+   "goal": "Put back an undone change",
+   "state": "disputed",
+   "kind": "recovery",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [],
+   "requirements": [
+    "VR-PDF-021"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/pending/PDF-EDITOR-LATER.md",
+     "line": 20,
+     "quote": "Redo across source-text & annotation commands",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/contracts/pdf.md",
+     "line": 98,
+     "quote": "undo and redo cover source edits and annotations in one history",
+     "kind": "contract"
+    }
+   ],
+   "question": "After undoing a PDF source-text edit (alone or mixed with annotations), should Redo bring it back, or is redo deferred and what should the person see?"
+  },
+  {
+   "id": "UJ-PDF-015",
+   "title": "Text that does not fit is refused",
+   "actor": "Editor",
+   "goal": "Avoid a broken layout",
+   "state": "current",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "type-long",
+     "value": "CAR YOU LIST and every other vehicle in the whole county, all year long, without exception",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-006"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 137,
+     "quote": "reduces text/size or cancels it",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 135,
+     "quote": "Current release does not reflow paragraphs",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-016",
+   "title": "A letter the font lacks is refused",
+   "actor": "Editor",
+   "goal": "Never save empty boxes",
+   "state": "current",
+   "kind": "failure",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "type-missing",
+     "value": "漢",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-009"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 78,
+     "quote": "a letter the",
+     "kind": "doc"
+    },
+    {
+     "path": "CHANGELOG.md",
+     "line": 79,
+     "quote": "is refused with the reason",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-017",
+   "title": "Right-to-left text is refused",
+   "actor": "Editor",
+   "goal": "Learn that Arabic or Hebrew cannot be written",
+   "state": "current",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "type-missing",
+     "value": "שלום",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-010"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 496,
+     "quote": "right-to-left",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-018",
+   "title": "Uneditable content says why",
+   "actor": "Editor",
+   "goal": "Understand why some text cannot be changed",
+   "state": "current",
+   "kind": "failure",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "skew.pdf",
+      "sample": "A one-page PDF with a line of text drawn with a skew transform."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "skew.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "click-uneditable",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "skew.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-005"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 125,
+     "quote": "Unsupported content remains viewable",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 126,
+     "quote": "UI maps a typed reason to actionable copy",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-019",
+   "title": "Save when another program changed the PDF",
+   "actor": "Editor",
+   "goal": "Not lose the other program's changes or their own",
+   "state": "current",
+   "kind": "failure",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     },
+     {
+      "name": "other.pdf",
+      "sample": "A different one-page PDF reading \"Written by another program\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "edit-line",
+     "value": "CAR YOU LIST, YOU WIN."
+    },
+    {
+     "action": "external-write",
+     "value": {
+      "file": "other.pdf"
+     }
+    },
+    {
+     "action": "save-refused",
+     "outcomes": [
+      {
+       "see": "file contains",
+       "value": "Written by another program",
+       "file": "deck.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-011"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 61,
+     "quote": "A file changed by another program is no longer overwritten",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/contracts/pdf.md",
+     "line": 100,
+     "quote": "a stale source",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-020",
+   "title": "Save As an unedited PDF gives an exact copy",
+   "actor": "Reader",
+   "goal": "Copy a PDF without altering it",
+   "state": "current",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "save-as-view",
+     "value": "copy.pdf",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ],
+     "picture": "Compare copy.pdf with deck.pdf byte for byte: they must be identical."
+    }
+   ],
+   "requirements": [
+    "VR-PDF-017"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 36,
+     "quote": "Save As preserves original PDF bytes",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-021",
+   "title": "Mark up a PDF",
+   "actor": "Reviewer",
+   "goal": "Highlight, draw, note and stamp, keeping the existing content",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "review.pdf",
+      "sample": "A 2-page PDF with text, one existing link and one existing note."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "review.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "annotate"
+    },
+    {
+     "action": "save",
+     "picture": "After reopening in another reader: all four new marks are there, and the original link and note remain."
+    }
+   ],
+   "requirements": [
+    "VR-PDF-018",
+    "VR-PDF-019"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 180,
+     "quote": "FreeText, Ink, Highlight, & Stamp annotations",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 24,
+     "quote": "preserves Highlight, Ink, FreeText, image Stamp, links",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-022",
+   "title": "Review the notes in a PDF",
+   "actor": "Reviewer",
+   "goal": "Jump between notes and highlights",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "noted.pdf",
+      "sample": "A 3-page PDF with one highlight and one note on page 3, headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "noted.pdf"
+     }
+    },
+    {
+     "action": "list-notes"
+    }
+   ],
+   "requirements": [],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 25,
+     "quote": "list notes and highlights",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-023",
+   "title": "Fill in a form and save",
+   "actor": "Form filler",
+   "goal": "Complete a PDF form",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "form.pdf",
+      "sample": "A one-page AcroForm PDF with an unnamed text field printed beside the words \"Full name\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "form.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "fill-form",
+     "value": "Rowan Example"
+    },
+    {
+     "action": "save",
+     "outcomes": [
+      {
+       "see": "file contains",
+       "value": "Rowan Example",
+       "file": "form.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-034"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 181,
+     "quote": "fill in AcroForm fields on the page or in a list",
+     "kind": "doc"
+    },
+    {
+     "path": "CHANGELOG.md",
+     "line": 25,
+     "quote": "fill in forms on the page",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-024",
+   "title": "Fill a signed or XFA form",
+   "actor": "Form filler",
+   "goal": "Fill a form that is signed or uses XFA",
+   "state": "disputed",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [],
+   "requirements": [
+    "VR-PDF-035"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/pending/PDF-EDITOR-LATER.md",
+     "line": 73,
+     "quote": "Cryptographic signing of PDFs and PDF signature fields",
+     "kind": "doc"
+    }
+   ],
+   "question": "Should ViewRight refuse to fill XFA forms and digitally signed PDFs, and with what message?"
+  },
+  {
+   "id": "UJ-PDF-025",
+   "title": "Sign a page with a drawn signature",
+   "actor": "Signer",
+   "goal": "Put a drawn signature on a page",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "sign"
+    },
+    {
+     "action": "save-as",
+     "value": "copy.pdf",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-036"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 182,
+     "quote": "draw & place a signature",
+     "kind": "doc"
+    },
+    {
+     "path": "CHANGELOG.md",
+     "line": 25,
+     "quote": "draw a signature",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-026",
+   "title": "Redact a line",
+   "actor": "Editor",
+   "goal": "Remove sensitive words from the file itself",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "secret.pdf",
+      "sample": "A one-page PDF with the lines \"Code word BLUEFIN\" and \"Lunch at noon\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "secret.pdf"
+     }
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "redact"
+    },
+    {
+     "action": "save-as",
+     "value": "copy.pdf",
+     "outcomes": [
+      {
+       "see": "text does not contain",
+       "target": {
+        "role": "document",
+        "name": "the saved copy.pdf, searched and extracted in another reader",
+        "label_known": false
+       },
+       "value": "BLUEFIN"
+      },
+      {
+       "see": "file contains",
+       "value": "Lunch at noon",
+       "file": "copy.pdf"
+      },
+      {
+       "see": "file unchanged",
+       "file": "secret.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-037"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "PRODUCT.md",
+     "line": 274,
+     "quote": "redaction, and OCR",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-027",
+   "title": "Rearrange and delete pages",
+   "actor": "Editor",
+   "goal": "Reorder, turn and remove pages",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "organise"
+    },
+    {
+     "action": "rearrange"
+    },
+    {
+     "action": "save-pages"
+    }
+   ],
+   "requirements": [
+    "VR-PDF-032"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 182,
+     "quote": "move, turn, delete & extract pages",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-028",
+   "title": "Extract pages into a new PDF",
+   "actor": "Editor",
+   "goal": "Make a PDF from chosen pages",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "organise"
+    },
+    {
+     "action": "extract",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ],
+     "picture": "picked.pdf has two pages: old page 3 then old page 1."
+    }
+   ],
+   "requirements": [
+    "VR-PDF-033"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 182,
+     "quote": "delete & extract pages",
+     "kind": "doc"
+    },
+    {
+     "path": "CHANGELOG.md",
+     "line": 26,
+     "quote": "and extract pages",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-029",
+   "title": "Add pages from another PDF",
+   "actor": "Editor",
+   "goal": "Merge a second PDF into the open one",
+   "state": "disputed",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [],
+   "requirements": [
+    "VR-PDF-046"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 185,
+     "quote": "Not built:",
+     "kind": "doc"
+    }
+   ],
+   "question": "Is merging another PDF into the open one a ViewRight feature (page insert is listed as not built), and what would the person see?"
+  },
+  {
+   "id": "UJ-PDF-030",
+   "title": "Recognise a scanned page and search it",
+   "actor": "Reader of scans",
+   "goal": "Select and find words on a scan",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "scan.pdf",
+      "sample": "A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "scan.pdf"
+     }
+    },
+    {
+     "action": "recognise-page",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "scan.pdf"
+      }
+     ]
+    },
+    {
+     "action": "open-find"
+    },
+    {
+     "action": "find-term",
+     "value": "Garden"
+    }
+   ],
+   "requirements": [
+    "VR-PDF-040"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 163,
+     "quote": "manual per-page OCR",
+     "kind": "doc"
+    },
+    {
+     "path": "CHANGELOG.md",
+     "line": 67,
+     "quote": "Text recognition works from the first click",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-031",
+   "title": "Recognise a whole scanned document",
+   "actor": "Reader of scans",
+   "goal": "Recognise every page at once",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "scan.pdf",
+      "sample": "A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "scan.pdf"
+     }
+    },
+    {
+     "action": "recognise-all",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "scan.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-040"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 163,
+     "quote": "sequential whole-document OCR for scanned pages, with progress",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-032",
+   "title": "Save a searchable copy of a scan",
+   "actor": "Reader of scans",
+   "goal": "Keep the recognised text inside a PDF",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "scan.pdf",
+      "sample": "A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "scan.pdf"
+     }
+    },
+    {
+     "action": "make-searchable",
+     "outcomes": [
+      {
+       "see": "file contains",
+       "value": "Garden minutes",
+       "file": "searchable.pdf"
+      },
+      {
+       "see": "file unchanged",
+       "file": "scan.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-044"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 26,
+     "quote": "make scanned pages searchable",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-033",
+   "title": "Make searchable over the original",
+   "actor": "Reader of scans",
+   "goal": "Know which file gets the text layer",
+   "state": "disputed",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [],
+   "requirements": [
+    "VR-PDF-045"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "CHANGELOG.md",
+     "line": 26,
+     "quote": "make scanned pages searchable",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 27,
+     "quote": "automatic persistent",
+     "kind": "doc"
+    }
+   ],
+   "question": "Does 'make searchable' write over the original PDF or only into a new file the person chooses?"
+  },
+  {
+   "id": "UJ-PDF-034",
+   "title": "Clicking scanned words explains they cannot be rewritten",
+   "actor": "Editor",
+   "goal": "Edit a scan and learn the limit, then add text instead",
+   "state": "current",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "scan.pdf",
+      "sample": "A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "scan.pdf"
+     }
+    },
+    {
+     "action": "recognise-page"
+    },
+    {
+     "action": "edit-pdf"
+    },
+    {
+     "action": "click-uneditable"
+    },
+    {
+     "action": "click-away-type",
+     "value": "Approved on Friday",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "scan.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-022"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 9,
+     "quote": "scanned-image text rewriting is not exposed in the UI",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/contracts/pdf.md",
+     "line": 106,
+     "quote": "clicking it explains that editing is not supported",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-035",
+   "title": "No recognise button without recognition support",
+   "actor": "Reader of scans",
+   "goal": "Not be offered a feature that cannot work",
+   "state": "pending",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "scan.pdf",
+      "sample": "A 2-page PDF made of page images only, each showing the printed words \"Garden minutes\"."
+     }
+    ],
+    "facts": {
+     "text_recognition_available": false
+    }
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "scan.pdf"
+     }
+    },
+    {
+     "action": "look-scan"
+    }
+   ],
+   "requirements": [
+    "VR-PDF-042"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/pdf.md",
+     "line": 108,
+     "quote": "If the backend is absent, `ocrAvailable` is false and no recognise button shows",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-036",
+   "title": "Print a PDF",
+   "actor": "Reader",
+   "goal": "Put the PDF on paper",
+   "state": "current",
+   "kind": "main",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "deck.pdf",
+      "sample": "A 3-page PDF with a text layer: page 1 has the line \"CAR YOU LIST.\" in an embedded Latin font with free space to its right, and a second word beside another line; page 3 is headed \"Page three\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "deck.pdf"
+     }
+    },
+    {
+     "action": "print",
+     "outcomes": [
+      {
+       "see": "file unchanged",
+       "file": "deck.pdf"
+      }
+     ]
+    }
+   ],
+   "requirements": [
+    "VR-PDF-039"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 100,
+     "quote": "[Rotate] [Print]",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/PDF-EDITOR-NOW.md",
+     "line": 24,
+     "quote": "printing",
+     "kind": "doc"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-037",
+   "title": "Open a very large PDF",
+   "actor": "Reader",
+   "goal": "Read a PDF over 150 MB",
+   "state": "pending",
+   "kind": "boundary",
+   "platforms": [
+    "windows",
+    "macos"
+   ],
+   "start": {
+    "screen": "app",
+    "files": [
+     {
+      "name": "huge.pdf",
+      "sample": "A valid 200 MiB PDF (large page images), first page headed \"Atlas\"."
+     }
+    ]
+   },
+   "path": [
+    {
+     "action": "open-pdf",
+     "value": {
+      "file": "huge.pdf"
+     }
+    }
+   ],
+   "requirements": [
+    "VR-PDF-029"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/contracts/pdf.md",
+     "line": 110,
+     "quote": "PDFs are range-loaded",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "id": "UJ-PDF-038",
+   "title": "Which engine shows a read-only PDF on Mac",
+   "actor": "Mac reader",
+   "goal": "Read a PDF on an installed Mac app",
+   "state": "disputed",
+   "kind": "boundary",
+   "platforms": [
+    "macos"
+   ],
+   "start": {
+    "screen": "app"
+   },
+   "path": [],
+   "requirements": [
+    "VR-PDF-031"
+   ],
+   "issues": [],
+   "workorders": [],
+   "sources": [
+    {
+     "path": "docs/FEATURES.md",
+     "line": 35,
+     "quote": "PDFs are read & edited with PDF.js on Mac & Windows",
+     "kind": "doc"
+    },
+    {
+     "path": "docs/contracts/pdf.md",
+     "line": 92,
+     "quote": "On an installed Mac, a read-only PDF opens in the PDFKit pane",
+     "kind": "contract"
+    }
+   ],
+   "question": "On an installed Mac, is a read-only PDF shown by the system PDFKit pane (handing off to pdf.js for editing) or by pdf.js as on Windows, and so which toolbar and behaviour does the person see?"
+  }
+ ]
+}
